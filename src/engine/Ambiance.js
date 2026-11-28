@@ -9,13 +9,13 @@ import { clamp, lerp, smoothstep } from './noise.js';
 
 const K = (h, o) => ({ h, ...o });
 export const KEYS = [
-  K(0,  { zen: 0x0b0d2e, hor: 0x2c2f7a, fog: 0x2b2e76, sun: 0x7d8cff, sunI: 0.6, hs: 0x5a63c9, hg: 0x1c1840, hi: 1.05, deep: 0x141c66, shal: 0x2d58a8, night: 1, bloom: 0.6, tint: 0x8088ff, sat: 1.14, exp: 1.05 }),
+  K(0,  { zen: 0x080c2a, hor: 0x1f3070, fog: 0x22316e, sun: 0x8fa6ff, sunI: 0.7, hs: 0x4668c8, hg: 0x141a40, hi: 1.0, deep: 0x0c1850, shal: 0x2a62a8, night: 1, bloom: 0.7, tint: 0x7896ff, sat: 1.14, exp: 1.05 }),
   K(5,  { zen: 0x5d62b4, hor: 0xd59cc2, fog: 0xd3a2c6, sun: 0xff9e86, sunI: 1.3, hs: 0xd6a8d8, hg: 0x553a66, hi: 1.1, deep: 0x34509e, shal: 0x6fc8d2, night: 0.5, bloom: 0.55, tint: 0xffb0d0, sat: 1.08, exp: 1.0 }),
   K(7,  { zen: 0x9fb2e6, hor: 0xf3c4d2, fog: 0xf0c3d1, sun: 0xffc4a2, sunI: 2.4, hs: 0xf6d0dc, hg: 0x7a5a70, hi: 1.2, deep: 0x2f62b0, shal: 0x7fd8d2, night: 0.04, bloom: 0.42, tint: 0xffc8dc, sat: 1.06, exp: 1.0 }),
-  K(10, { zen: 0x5d9fe8, hor: 0xbdd8f2, fog: 0xc6ddf2, sun: 0xfff0dc, sunI: 3.0, hs: 0xd3e6ff, hg: 0x7c8a6a, hi: 1.25, deep: 0x1d60b8, shal: 0x5cd8d0, night: 0, bloom: 0.3, tint: 0xe2ecff, sat: 1.08, exp: 1.0 }),
-  K(13, { zen: 0x4f93e6, hor: 0xcfe3f6, fog: 0xd4e6f6, sun: 0xfffaf0, sunI: 3.3, hs: 0xe1eeff, hg: 0x86906e, hi: 1.3, deep: 0x1a5fb6, shal: 0x58dccf, night: 0, bloom: 0.28, tint: 0xffffff, sat: 1.05, exp: 1.0 }),
-  K(17, { zen: 0x8fa8d8, hor: 0xf6d7a6, fog: 0xf3d3a2, sun: 0xffc070, sunI: 2.8, hs: 0xffe2b8, hg: 0x806050, hi: 1.15, deep: 0x5458c4, shal: 0x86b8d8, night: 0, bloom: 0.42, tint: 0xffe0b0, sat: 1.1, exp: 1.0 }),
-  K(19, { zen: 0x6a6ab8, hor: 0xf5a98a, fog: 0xe8a890, sun: 0xff8a5a, sunI: 1.8, hs: 0xe8a8b8, hg: 0x5a3a58, hi: 1.05, deep: 0x3a64a8, shal: 0x6cc4cc, night: 0.3, bloom: 0.6, tint: 0xffb8a0, sat: 1.12, exp: 1.0 }),
+  K(10, { zen: 0x5d9fe8, hor: 0xbdd8f2, fog: 0xc6ddf2, sun: 0xfff0dc, sunI: 3.0, hs: 0xd3e6ff, hg: 0x7c8a6a, hi: 1.25, deep: 0x12509e, shal: 0x56e0d0, night: 0, bloom: 0.3, tint: 0xe2ecff, sat: 1.12, exp: 1.0 }),
+  K(13, { zen: 0x4f93e6, hor: 0xcfe3f6, fog: 0xd4e6f6, sun: 0xfffaf0, sunI: 3.3, hs: 0xe1eeff, hg: 0x86906e, hi: 1.3, deep: 0x0e4a98, shal: 0x50e4d2, night: 0, bloom: 0.3, tint: 0xffffff, sat: 1.16, exp: 1.0 }),
+  K(17, { zen: 0x7f96d8, hor: 0xf8d2a0, fog: 0xf3cfa4, sun: 0xffb45e, sunI: 3.2, hs: 0xb6aee8, hg: 0x66548c, hi: 1.1, deep: 0x2c4aa6, shal: 0x6ccfd0, night: 0, bloom: 0.45, tint: 0xffe2bc, sat: 1.12, exp: 1.0 }),
+  K(19, { zen: 0x6a6ab8, hor: 0xf5a98a, fog: 0xe8a890, sun: 0xff8a5a, sunI: 1.9, hs: 0xb4a0d8, hg: 0x4e3e74, hi: 1.05, deep: 0x3a64a8, shal: 0x6cc4cc, night: 0.3, bloom: 0.6, tint: 0xffb8a0, sat: 1.12, exp: 1.0 }),
   K(21, { zen: 0x2c2c86, hor: 0x7466c8, fog: 0x6c62c0, sun: 0xb07aff, sunI: 0.9, hs: 0x8278e0, hg: 0x2c2458, hi: 1.05, deep: 0x1e2a82, shal: 0x3a6ab8, night: 0.85, bloom: 0.6, tint: 0xa090ff, sat: 1.15, exp: 1.05 }),
 ];
 KEYS.push({ ...KEYS[0], h: 24 });
@@ -65,7 +65,7 @@ export class Ambiance {
           float h = smoothstep(-0.02, 0.32, d.y);
           vec3 c = mix(uHor, uZen, pow(h, 0.6));
           float s = max(dot(d, normalize(uSunDir)), 0.0);
-          c += uSun * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
+          c += uSun * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18 + pow(s, 3.0) * 0.08 * (1.0 - h));
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -193,5 +193,8 @@ export class Ambiance {
     U.uHFog.value = clamp(0.1 + dawnMist * 0.5 + s.night * 0.12 + (W.fog || 0) * 0.55 + (W.rain || 0) * 0.12 - (W.heat || 0) * 0.15 - (W.dust || 0) * 0.1, 0, 1);
     U.uHFogTop.value = 0.75 + (W.fog || 0) * 0.9 + dawnMist * 0.3;
     U.uHFog.value *= 1 - (this.low || 0) * 0.75 * (1 - (W.fog || 0));
+    // La brume prend la couleur de la lumière qui la traverse
+    const fc = U.uHFogCol.value, lit = clamp(this.sun.intensity / 3, 0, 1) * 0.4;
+    fc.set(lerp(s.fog.r, s.sun.r, lit), lerp(s.fog.g, s.sun.g, lit), lerp(s.fog.b, s.sun.b, lit), 1);
   }
 }

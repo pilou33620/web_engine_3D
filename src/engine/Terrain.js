@@ -228,7 +228,7 @@ export class Terrain {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, transparent: true, depthWrite: false });
     const wu = this.waterUniforms;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, wu, { uTime: U.uTime, uCloudShadow: U.uCloudShadow, uCloudOff: U.uCloudOff, uHFog: U.uHFog, uHFogTop: U.uHFogTop, uFowTex: U.uFowTex, uFowExtent: U.uFowExtent, uFowOn: U.uFowOn, uSunDir: U.uSunDir, uNight: U.uNight });
+      Object.assign(sh.uniforms, wu, { uTime: U.uTime, uCloudShadow: U.uCloudShadow, uCloudOff: U.uCloudOff, uHFog: U.uHFog, uHFogCol: U.uHFogCol, uHFogTop: U.uHFogTop, uFowTex: U.uFowTex, uFowExtent: U.uFowExtent, uFowOn: U.uFowOn, uSunDir: U.uSunDir, uNight: U.uNight });
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = `varying vec3 vWPos;

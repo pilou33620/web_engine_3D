@@ -46,12 +46,15 @@ export class Clouds {
           float n = fbm(vUv * (high > 0.5 ? 3.2 : 2.4) + vData.y * 17.0 + vec2(uTime * 0.02, 0.0));
           float r = length(p * vec2(1.0, high > 0.5 ? 1.25 : 1.0)) * 2.0;
           float m = smoothstep(1.0, 0.3, r + (n - 0.5) * (high > 0.5 ? 1.1 : 0.9));
-          if (high > 0.5) m = smoothstep(0.0, 0.35, m);
+          // Cumulus stylisés : contour net, base aplatie
+          // (le fondu radial évite que le contour net révèle les bords du panneau)
+          if (high > 0.5) m = smoothstep(0.0, 0.16, m * smoothstep(1.0, 0.72, length(p) * 2.0)) * smoothstep(0.14, 0.26, vUv.y + (n - 0.5) * 0.1);
           vec3 c = mix(uShade, uLit, smoothstep(0.05, 0.85, vUv.y + (n - 0.5) * 0.3));
           if (high > 0.5) {
             // Cumulus : dessous bleuté, sommet blanc éclatant, liseré lumineux
             float ty = vUv.y + (n - 0.5) * 0.45;
-            c = mix(uShadeHi, uLitHi, smoothstep(0.12, 0.72, ty));
+            // Ombrage en trois aplats (dessous, flanc, sommet)
+            c = mix(uShadeHi, uLitHi, (smoothstep(0.24, 0.34, ty) + smoothstep(0.44, 0.54, ty) + smoothstep(0.62, 0.72, ty)) / 3.0);
             c += uLitHi * 0.14 * smoothstep(0.62, 0.95, ty) * smoothstep(0.2, 0.6, m);
           }
           float a = m * vData.z * mix(uLow, uHigh, high) * smoothstep(vData.x * 0.4, vData.x * 1.6, vCamD);
@@ -88,7 +91,7 @@ export class Clouds {
         // Cumulus en grappes de 6 boules (gros nuages bien formés)
         const k = i - this.nLow, ci = Math.floor(k / 6), j = k % 6;
         const cr = makeRng(seed + ':cumulus' + ci);
-        const a = ci / 18 * Math.PI * 2 + cr() * 0.3, r = E * (1.35 + cr() * 1.2), S = 14 + cr() * 14, y0 = 4.5 + cr() * 6;
+        const a = ci / 18 * Math.PI * 2 + cr() * 0.3, r = E * (1.35 + cr() * 1.2), S = 16 + cr() * 16, y0 = 4.5 + cr() * 6;
         const ox = (cr() - 0.5) * 2, oz = (cr() - 0.5) * 2; void ox; void oz;
         const spread = [[0, 0, 1], [-0.55, -0.1, 0.75], [0.55, -0.08, 0.78], [-0.25, 0.32, 0.7], [0.3, 0.3, 0.66], [0.05, 0.55, 0.5]][j];
         const ang = a + Math.PI / 2;
@@ -111,7 +114,7 @@ export class Clouds {
       this.u.uLit.value.copy(A.fog).lerp(A.sun, 0.25).multiplyScalar(0.95 + this.e.ambiance.sun.intensity * 0.03 + flash * 2.5);
       this.u.uShade.value.copy(A.fog).multiplyScalar(0.9 + flash * 1.5).lerp(A.hg, 0.08);
       const sunK = this.e.ambiance.sun.intensity;
-      this.u.uLitHi.value.setRGB(1, 1, 1).lerp(A.sun, 0.25).multiplyScalar(Math.min(1.15, 0.35 + sunK * 0.25) + flash * 2.5);
+      this.u.uLitHi.value.setRGB(1, 1, 1).lerp(A.sun, 0.25).multiplyScalar(Math.min(1.15, 0.35 + sunK * 0.25) + flash * 2.5).lerp(A.hs, A.night * 0.6);
       this.u.uShadeHi.value.copy(A.zen).lerp(A.fog, 0.45).lerp(new THREE.Color(1, 1, 1).multiplyScalar(1 - A.night * 0.75), 0.45).multiplyScalar(0.85 + flash * 1.5);
     }
     const fog = W ? W.fog : 0, cloud = W ? W.cloud : 0.2;

@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────
 //  Post-traitement : occlusion ambiante (GTAO, qualités Haute/Ultra), rayons de soleil,
 //  halo (bloom), tonemapping, puis finition : saturation, teinte d'ambiance,
-//  voile (sable/chaleur/froid), ondulation de chaleur, vignette, grain. (aucun flou)
+//  voile (sable/chaleur/froid), ondulation de chaleur, aberration, vignette, grain.
+//  Flou « maquette » (tilt-shift) : net au centre, flou vers le haut et le bas de l'écran.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { U } from './shared.js';
@@ -48,15 +49,31 @@ const RaysShader = {
 const _v = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
+/** Flou gaussien séparable dont le rayon croît avec la distance à la bande nette (aucun test de profondeur → pas de halos). */
+const TiltShader = {
+  uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } },
+  vertexShader: VERT,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uDir; varying vec2 vUv;
+    void main(){
+      float r = smoothstep(0.16, 0.52, abs(vUv.y - 0.52));
+      vec4 acc = texture2D(tDiffuse, vUv); float w = 1.0;
+      if (r > 0.004) for (int i = 1; i <= 5; i++) {
+        float f = float(i), g = exp(-f * f * 0.11);
+        acc += (texture2D(tDiffuse, vUv + uDir * f * r) + texture2D(tDiffuse, vUv - uDir * f * r)) * g; w += 2.0 * g;
+      }
+      gl_FragColor = acc / w;
+    }`,
+};
+
 const FinishShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
     uSat: { value: 1.08 }, uContrast: { value: 1.04 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintAmt: { value: 0.08 },
     uVig: { value: 0.2 }, uGrain: { value: 0.025 }, uHeat: { value: 0 },
-    uVeil: { value: new THREE.Color(1, 1, 1) }, uVeilAmt: { value: 0 },
+    uVeil: { value: new THREE.Color(1, 1, 1) }, uVeilAmt: { value: 0 }, uShade: { value: new THREE.Color(1, 1, 1) },
   },
   vertexShader: VERT,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uTintAmt, uVig, uGrain, uHeat, uVeilAmt; uniform vec3 uTint, uVeil; uniform vec2 uRes; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uTintAmt, uVig, uGrain, uHeat, uVeilAmt; uniform vec3 uTint, uVeil, uShade; uniform vec2 uRes; varying vec2 vUv;
     void main(){
       vec2 d = vUv - 0.5; float r2 = dot(d, d);
       // Ondulation de l'air chaud (déformation, pas de flou), plus forte en bas de l'écran
@@ -65,8 +82,13 @@ const FinishShader = {
       uv.x += sin(vUv.y * 140.0 + uTime * 6.0) * 0.0011 * hk + sin(vUv.y * 61.0 - uTime * 3.7) * 0.0008 * hk;
       uv.y += cos(vUv.x * 90.0 + uTime * 4.3) * 0.0006 * hk;
       vec3 col = texture2D(tDiffuse, uv).rgb;
+      // Aberration chromatique légère, seulement vers les bords
+      vec2 ca = d * r2 * 0.007;
+      col.r = texture2D(tDiffuse, uv + ca).r; col.b = texture2D(tDiffuse, uv - ca).b;
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(l), col, uSat);
+      // Étalonnage : les ombres tirent vers la couleur du ciel
+      col += (uShade - dot(uShade, vec3(0.299, 0.587, 0.114))) * (1.0 - l) * (1.0 - l) * 0.1;
       col = (col - 0.5) * uContrast + 0.5;
       col = mix(col, col * uTint * 1.12, uTintAmt);
       // Voile atmosphérique (sable, chaleur, froid), plus dense vers le haut de l'écran
@@ -82,6 +104,7 @@ export class PostFX {
   constructor(engine, q) {
     this.e = engine;
     this.q = q;
+    this.tilt = 1; // force du flou « maquette » (0 = désactivé)
     this.build();
   }
 
@@ -107,6 +130,9 @@ export class PostFX {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.35, 0.55, 0.92);
     this.bloom.enabled = this.q.bloom;
     this.composer.addPass(this.bloom);
+    // Tilt-shift en HDR (avant le tonemapping) : les hautes lumières floues restent lumineuses
+    this.tiltH = new ShaderPass(TiltShader); this.tiltV = new ShaderPass(TiltShader);
+    this.composer.addPass(this.tiltH); this.composer.addPass(this.tiltV);
     this.composer.addPass(new OutputPass());
     this.finish = new ShaderPass(FinishShader);
     this.composer.addPass(this.finish);
@@ -127,8 +153,14 @@ export class PostFX {
     const amb = this.e.ambiance?.s;
     const fu = this.finish.uniforms;
     fu.uTime.value = t;
+    // Rayon du flou proportionnel à la hauteur de l'écran (même rendu quelle que soit la résolution)
+    // En vue rasante (paysage, horizon) le flou s'efface en grande partie
+    const px = fu.uRes.value, tr = this.tilt * 0.0026 * (1 - (this.e.ambiance?.low || 0) * 0.7);
+    this.tiltH.enabled = this.tiltV.enabled = this.q.bloom && this.tilt > 0;
+    this.tiltH.uniforms.uDir.value.set(tr * px.y / px.x, 0); this.tiltV.uniforms.uDir.value.set(0, tr);
     if (amb) {
       this.bloom.strength = amb.bloom;
+      fu.uShade.value.copy(amb.zen);
       fu.uSat.value = amb.sat;
       fu.uTint.value.copy(amb.tint);
       const W = this.e.weather?.s;

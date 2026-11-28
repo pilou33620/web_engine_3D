@@ -24,6 +24,7 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.3) }, // direction du soleil (monde)
   uHFog: { value: 0.12 },       // densité du brouillard de vallée
   uHFogTop: { value: 0.8 },     // hauteur du brouillard de vallée
+  uHFogCol: { value: new THREE.Vector4(1, 1, 1, 0) }, // teinte de la brume (rgb) ; a = 0 → couleur du brouillard de scène
   uFowTex: { value: blankFow }, // masque d'exploration (1 = exploré)
   uFowOn: { value: 0 },         // brouillard de guerre actif
   uFowExtent: { value: 50 },    // demi-taille couverte par le masque
@@ -40,7 +41,7 @@ export const NOISE_GLSL = `
 
 /** Déclarations pour le brouillard de vallée et le brouillard de guerre. */
 export const ATMOS_PARS = `
-  uniform float uHFog, uHFogTop, uFowExtent, uFowOn; uniform sampler2D uFowTex;`;
+  uniform float uHFog, uHFogTop, uFowExtent, uFowOn; uniform sampler2D uFowTex; uniform vec4 uHFogCol;`;
 
 /** Code à insérer après <fog_fragment> : wp = nom de la variable de position monde (vec3). */
 export function atmosGLSL(wp, fogK = 1, fowK = 1, washK = 0.42) {
@@ -50,9 +51,16 @@ export function atmosGLSL(wp, fogK = 1, fowK = 1, washK = 0.42) {
     #else
       vec3 aFog = vec3(0.8, 0.85, 0.9);
     #endif
-    // Brouillard de vallée : épouse les terres basses, les plateaux en sortent
-    float hf = (1.0 - smoothstep(-0.15, uHFogTop, ${wp}.y)) * uHFog * (0.6 + 0.4 * vnoise(${wp}.xz * 0.12 + vec2(uTime * 0.02, uTime * 0.013)));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, aFog, clamp(hf * ${fogK.toFixed(2)}, 0.0, 0.9));
+    // Brume de hauteur : densité exponentielle intégrée le long du rayon caméra → fragment
+    // (elle remplit les vallées, s'épaissit en vue rasante, les plateaux en sortent)
+    vec3 aRay = ${wp} - cameraPosition;
+    float aB = 1.8 / uHFogTop, aY = max(${wp}.y, -0.3), aDy = cameraPosition.y - aY;
+    float aDens = abs(aDy) > 0.05 ? (exp(-aB * aY) - exp(-aB * cameraPosition.y)) / (aB * aDy) : exp(-aB * aY);
+    vec2 aQ = ${wp}.xz * 0.11 + vec2(uTime * 0.02, uTime * 0.013);
+    float aWisp = 0.5 + 0.7 * vnoise(aQ) + 0.4 * vnoise(aQ * 2.7 - uTime * 0.03);
+    // Trajet plafonné : en vue rasante l'horizon ne doit pas disparaître
+    float hf = 1.0 - exp(-uHFog * aDens * min(length(aRay), 30.0) * 1.5 * aWisp);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(aFog, uHFogCol.rgb, uHFogCol.a), clamp(hf * ${fogK.toFixed(2)}, 0.0, 0.9));
     // Brouillard de guerre : zones inexplorées délavées et voilées
     vec2 fuv = ${wp}.xz / (2.0 * uFowExtent) + 0.5;
     float un = (1.0 - texture2D(uFowTex, clamp(fuv, 0.0, 1.0)).r) * uFowOn;
@@ -170,7 +178,7 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
         ${snow ? 'roughnessFactor = mix(roughnessFactor, 0.35, frostM * 0.6);' : ''}`)
       .replace('#include <fog_fragment>', '#include <fog_fragment>\n' + atmosGLSL('vWP'));
   };
-  mat.customProgramCacheKey = () => `surf7-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}`;
+  mat.customProgramCacheKey = () => `surf8-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}`;
   return mat;
 }
 
