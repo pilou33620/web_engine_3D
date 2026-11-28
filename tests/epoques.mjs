@@ -1,7 +1,9 @@
-// Ouvre la démo à chaque époque : échoue à la moindre erreur, vérifie que la ville est posée, prend une capture.
+// Ouvre la démo à chaque époque dans Chromium : échoue à la moindre erreur, vérifie que la ville est posée, que chaque modèle
+// de l'époque s'assemble, que le monde vivant est là (remparts, fort, flottes, agents, tours) et que les événements se jouent.
+//   node tests/epoques.mjs [dossier des captures] [époques, séparées par des virgules] [pres : captures rapprochées]
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = (process.argv[2] || '/tmp'), eres = (process.argv[3] || 'gaulois,romain,ancien,lumieres,empire,industrie,moderne').split(',');
+const out = process.argv[2] || '/tmp', eres = (process.argv[3] || 'gaulois,romain,ancien,lumieres,empire,industrie,moderne').split(',');
 const b = await chromium.launch();
 let echec = 0;
 for (const ep of eres) {
@@ -12,18 +14,31 @@ for (const ep of eres) {
   await p.goto(`${new URL('../index.html', import.meta.url)}?epoque=${ep}`);
   await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 120000 });
   await p.evaluate(() => { hexa.setQuality?.('basse'); hexa.fow.revealAll(); hexa.ambiance.setHour(11); });
-  await p.waitForTimeout(6000);
-  const n = await p.evaluate(() => ({ bat: hexa.buildings.items.size, types: new Set([...hexa.buildings.items.values()].map(i => i.type)).size, ere: document.querySelector('#ere').textContent }));
+  await p.waitForTimeout(5000);
+  const n = await p.evaluate((ep) => {
+    const B = hexa.buildings, A = hexa.anciens, E = A.etat;
+    let modeles = 0; for (const id of Object.keys(B.models)) if (id.startsWith(ep + '_')) for (let v = 0; v < B.models[id].length; v++) { B.model(id, v); modeles++; }
+    let maillages = 0; hexa.scene.getObjectByName('anciens').traverse(o => { if (o.isMesh) maillages++; });
+    const evts = E && E.villes.length ? ['incendie', 'couronnement', 'fete', 'revolte', 'epidemie', 'calme'].filter(g => A.evenement(g)).length : 0;
+    return { bat: B.items.size, types: new Set([...B.items.values()].map(i => i.type)).size, modeles, maillages, evts,
+      remparts: E?.villes[0]?.fortif || 0, forts: E?.forts.length || 0, sieges: E?.sieges.length || 0, flottes: E?.flottes.length || 0,
+      agents: A.agents.length, tours: A.tours.length, ennemis: A.ennemis.length, ere: document.querySelector('#ere').textContent };
+  }, ep);
+  await p.waitForTimeout(1500);
   await p.screenshot({ path: `${out}/${ep}.png` });
-  if (process.argv[4]) {
-    await p.evaluate(() => { const T = [...hexa.buildings.items.values()][0].cell; hexa.rig.focus(T.x, T.z, 8); });
-    await p.keyboard.press('2'); await p.waitForTimeout(2500);
-    await p.screenshot({ path: `${out}/${ep}-pres.png` });
-    await p.evaluate(() => hexa.ambiance.setHour(22.5)); await p.keyboard.press('1'); await p.waitForTimeout(2500);
-    await p.screenshot({ path: `${out}/${ep}-nuit.png` });
+  if (process.argv[4]) for (const quoi of ['ville', 'fort', 'mer', 'defense']) {
+    const vu = await p.evaluate((quoi) => {
+      const A = hexa.anciens, E = A.etat, de = i => (i == null ? null : A.constructor.pos(i));
+      const c = quoi === 'defense' ? A.tours[0]?.groupe.position : de(quoi === 'ville' ? E?.villes[0]?.case : quoi === 'fort' ? E?.forts[0]?.case : E?.flottes[0]?.case);
+      if (c) hexa.rig.focus(c.x, c.z, quoi === 'ville' ? 9 : 7);
+      return !!c;
+    }, quoi);
+    if (!vu) continue;
+    await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/${ep}-${quoi}.png` });
   }
   const attendu = { gaulois: 20, romain: 20, ancien: 71, lumieres: 71, empire: 71, industrie: 71, moderne: 10 }[ep];
-  const ok = !errs.length && n.types >= attendu - 6;
+  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) || (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20));
+  const ok = !errs.length && n.types >= attendu - 6 && vivant;
   if (!ok) echec = 1;
   console.log(ok ? 'OK ' : 'ÉCHEC', ep, JSON.stringify(n), errs.slice(0, 3).join(' | '));
   await p.close();

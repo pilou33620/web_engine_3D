@@ -70,6 +70,12 @@ export class Buildings {
   setPlotStyle(style) {
     if (STYLE.plots === style && this._styled) return;
     STYLE.plots = style; this._styled = true; this.e.plotStyle = style;
+    this.resetModels();
+    this.e.emit('plotstyle', style);
+  }
+
+  /** Jette tous les modèles assemblés : ils le seront de nouveau à la demande (style des parcelles, saison). */
+  resetModels() {
     for (const type in this.meshes) for (const m of this.meshes[type]) {
       if (!m) continue;
       for (const o of [m.body, m.win, m.neon, ...m.parts.map(p => p.inst)]) if (o) this.group.remove(o);
@@ -77,13 +83,12 @@ export class Buildings {
     this.meshes = {};
     this.buildModels();
     for (const t of Object.keys(CATALOG)) this.dirty.add(t);
-    this.e.emit('plotstyle', style);
   }
 
   model(type, variant = 0) { const arr = this.models[type], v = variant % arr.length; return arr[v] ||= MODELS[type](makeRng(type + v), v); }
 
   canPlace(cell, type) {
-    if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail) return false;
+    if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail || cell.reserve) return false; // reserve : un ouvrage d'Anciens.js
     const def = CATALOG[type];
     if (def.rule === 'coast' && !cell.coast) return false;
     return true;
@@ -94,7 +99,7 @@ export class Buildings {
     if (type === 'fusee') return -Math.PI / 2; // tour de lancement derrière la fusée (vue par défaut)
     if (CATALOG[type].rule === 'coast') {
       const i = cell.n.findIndex(n => n && n.h < 0 && n.biome !== 'marsh');
-      if (i >= 0) return Math.PI / 2 - i * Math.PI / 3;
+      if (i >= 0) return Math.PI / 2 - i * Math.PI / 3 - (CATALOG[type].quai || 0); // quai : l'angle du côté de l'eau dans le modèle (0 : +z)
     }
     return Math.floor(rng() * 6) * Math.PI / 3;
   }
@@ -180,7 +185,7 @@ export class Buildings {
       body: mk(mod._geo.body, this.bodyMat, true),
       win: mk(mod._geo.win, this.winMat, false),
       neon: mk(mod._geo.neon, this.neonMat, false),
-      parts: mod.parts.map(p => ({ def: p, inst: mk(p.geo, this.bodyMat, true) })),
+      parts: mod.parts.map(p => ({ def: p, inst: mk(p.geo, p.glow ? this.winMat : this.bodyMat, !p.glow) })), // glow : une pièce lumineuse (faisceau de phare)
     };
     return m;
   }

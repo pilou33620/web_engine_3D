@@ -23,7 +23,8 @@ import { populateDemo } from '../engine/Populate.js';
 import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
-import { EPOQUES, typesDe, populateEpoque } from '../engine/Epoques.js';
+import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
+import { Anciens } from '../engine/Anciens.js';
 import { STYLE } from '../engine/models.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -54,6 +55,7 @@ e.lights = e.add(new LightPools(e));
 e.fow = e.add(new FogOfWar(e));
 e.horizon = new Horizon(e);
 e.ambient = e.add(new Ambient(e));
+e.anciens = e.add(new Anciens(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
 const tool = new BuildTool(e);
 window.hexa = e; // accès console pour expérimenter
 e.THREE = THREE;
@@ -70,7 +72,7 @@ function newMap() {
   $('#info').classList.remove('on');
   e.resetPerf(6);
   setTimeout(() => {
-    e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
+    e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
     const grid = generateMap(opts);
     const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
     STYLE.roads = passe ? 'terre' : 'goudron';
@@ -265,6 +267,19 @@ seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
   setTimeout(() => buildTray(thumbnails()), 80);
 });
 $$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
+seg($('#saison'), [['0', 'Hiver'], ['1', 'Printemps'], ['2', 'Été'], ['3', 'Automne']], '2', (v) => { setSaison(e, +v); setTimeout(() => buildTray(thumbnails()), 30); });
+// Événements de web_royaumes, joués sur la capitale (de 1700 à 1816)
+function incendier(c) {
+  const it = c.building; if (!it || !CATALOG[it.type + '_ruine']) return false;
+  e.buildings.remove(c); e.buildings.add(c, it.type + '_ruine', { rot: it.rot, animate: false });
+  return e.anciens.evenement('incendie', c);
+}
+seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
+  const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));
+  const ok = v === 'incendie' ? brulables.length > 0 && incendier(brulables[Math.floor(Math.random() * brulables.length)].cell) : e.anciens.evenement(v);
+  toast(ok ? 'Événement : ' + v : 'Les événements se jouent de 1700 à 1816');
+  if (ok) closePanels();
+});
 $('#populate').checked = true;
 $('#populate').addEventListener('change', (ev) => { opts.populate = ev.target.checked; });
 $('#generate').addEventListener('click', () => {
@@ -310,12 +325,13 @@ e.on('select', (c) => {
     <h3>${head}</h3>
     ${it ? `<p class="en ${en < 0 ? 'neg' : ''}">${en > 0 ? '+' : ''}${en} <small>énergie</small></p>` : ''}
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    <div class="row">${it?.type === 'fusee' ? '<button class="btn" data-a="launch">Relancer</button>' : ''}${it ? '<button class="btn ghost" data-a="del">Démolir</button>' : ''}<button class="btn ghost" data-a="focus">Centrer</button></div>`;
+    <div class="row">${it?.type === 'fusee' ? '<button class="btn" data-a="launch">Relancer</button>' : ''}${it && CATALOG[it.type + '_ruine'] ? '<button class="btn ghost" data-a="burn">Incendier</button>' : ''}${it ? '<button class="btn ghost" data-a="del">Démolir</button>' : ''}<button class="btn ghost" data-a="focus">Centrer</button></div>`;
   $('#info').classList.add('on');
   $('#info .close').onclick = () => $('#info').classList.remove('on');
   $$('#info [data-a]').forEach(btn => btn.onclick = () => {
     const a = btn.dataset.a;
     if (a === 'del') { e.buildings.remove(c); tool.undoStack.push({ kind: 'remove', cell: c, it }); $('#info').classList.remove('on'); updateStats(); }
+    if (a === 'burn') { incendier(c); $('#info').classList.remove('on'); }
     if (a === 'focus') e.rig.focus(c.x, c.z, Math.min(e.rig.dist, 22));
     if (a === 'launch') e.buildings.launch(c) && toast('Décollage dans 2 secondes…');
   });

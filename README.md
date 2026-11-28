@@ -38,7 +38,8 @@ src/engine/                   le moteur (réutilisable)
   shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
   Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : modèles de web_engine convertis au rendu du moteur
-src/anciens/                  modèles de web_engine/lib/rendu, copiés tels quels (modeles.js, antiques.js, toon.js) ; scene.js et modernes.js n'y sont que des remplaçants
+  Anciens.js     monde vivant des époques passées : remparts, fort assiégé, flottes, agents, tours de défense, événements
+src/anciens/                  modules de web_engine/lib/rendu copiés tels quels, et leurs remplaçants (voir « Époques »)
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 src/demo/main.js              assemblage + interface
 ```
@@ -65,7 +66,20 @@ Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `
 La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),
 `empire` (1789), `industrie` (1816) et `moderne` (les bâtiments du moteur). Les époques modernes de web_engine (1900 → 2035) ne sont pas reprises.
 
-- **Bâtiments :** les 71 bâtiments de 1700 à 1816 (dans le style de chaque époque), leur armée, et les 40 modèles de l'Antiquité (bâtiments et armées).
-- **Rendu :** celui du moteur. Facettes plates, neige, brouillard, fenêtres allumées la nuit, fumées, ailes du moulin, drapeaux, personnages et bêtes animés.
-- **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale.
-- **Mettre à jour les modèles :** `npm run anciens` recopie les trois fichiers depuis `../web_engine/lib/rendu`, puis `npm run build` et `npm test`.
+- **Bâtiments (`Epoques.js`) :** les 71 bâtiments de 1700 à 1816 dans le style de chaque époque, leur version incendiée, leur armée, les quatre agents,
+  et les 40 modèles de l'Antiquité ; les tours, pièges et ennemis du tower defense de chaque ère. Ils sont instanciés comme les bâtiments du moteur.
+- **Vie :** artisans, passants, charrettes et bêtes de chaque bâtiment, ailes du moulin, drapeaux, fumées, barrière de la douane qui s'ouvre, phare qui éclaire la nuit.
+- **Monde vivant (`Anciens.js`) :** remparts de la capitale (porte sur chaque route), fort assiégé et son camp, flottes en mer, espion, agents,
+  tours qui tirent sur une colonne d'ennemis. Ce sont les modules de web_engine eux-mêmes qui tournent sur la grille du moteur (mêmes hexagones), avec ses matériaux.
+- **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
+  « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
+- **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
+- **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale
+  et, si `e.anciens = e.add(new Anciens(e))` existe, son monde vivant ; `e.anciens.evenement('incendie', cell)` ; `setSaison(e, 0)`.
+
+### Les fichiers de `src/anciens/`
+- **Copiés tels quels de `web_engine/lib/rendu` (`npm run anciens` les recopie) :** `modeles`, `antiques`, `remparts`, `forts`, `sieges`, `guerre_commun`, `marine`,
+  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, et `toon0` (le `toon.js` d'origine).
+- **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain), `toon` (ses matériaux),
+  `vie` (ses particules et sa météo), `modernes` (l'assembleur, sans les bâtiments modernes), `monde`, `etiquettes`, `nuit`, `eau`, `traces` (presque vides).
+- Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.

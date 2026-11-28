@@ -229,3 +229,5 @@ body.photo .unphoto { display: block; }
 #epoque { flex-wrap: wrap; }
 #epoque button { flex: 1 0 22%; }
 .item .en.none { display: none; }
+#evenements { flex-wrap: wrap; }
+#evenements button { flex: 1 0 30%; }

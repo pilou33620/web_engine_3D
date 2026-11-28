@@ -8,7 +8,13 @@ import * as THREE from 'three';
 import { MODELS, Geo } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { hexDistance } from './hex.js';
-import { maillageBatiment, maillageArmee, brasBarriere } from '../anciens/modeles.js';
+import { U } from './shared.js';
+import { maillageBatiment, maillageArmee, brasBarriere, PIECES_EMPIRE } from '../anciens/modeles.js';
+import { animationsAncien } from '../anciens/animations.js';
+import { maillageAgent, TYPES_AGENT } from '../anciens/agents.js';
+import { tour, piege, ennemi, ERES, STYLES, ROLES, PIEGES, GENRES } from '../anciens/defense.js';
+import { CONT } from '../anciens/toon.js';
+import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
 
@@ -23,9 +29,13 @@ export const EPOQUES = [
   { id: 'moderne', an: '2000', nom: 'Moderne' },
 ];
 /** Les types du catalogue d'une époque. */
-export const typesDe = (epoque) => Object.keys(CATALOG).filter(id => (CATALOG[id].epoque || 'moderne') === epoque);
+export const typesDe = (epoque) => Object.keys(CATALOG).filter(id => (CATALOG[id].epoque || 'moderne') === epoque && !CATALOG[id].hidden);
 
-Object.assign(CATEGORIES, { habitat: 'Habitat', ressources: 'Ressources', artisanat: 'Artisanat', commerce: 'Commerce', services: 'Services', militaire: 'Militaire', admin: 'Expansion', batiments: 'Bâtiments', armee: 'Armée' });
+/** La saison des bâtiments de 1700 à 1816 (champs, vignes, arbres, jardins) : 0 hiver, 1 printemps, 2 été, 3 automne. */
+let SAISON = 2;
+export function setSaison(engine, s) { SAISON = climat.saison = s; engine.buildings.resetModels(); }
+
+Object.assign(CATEGORIES, { habitat: 'Habitat', ressources: 'Ressources', artisanat: 'Artisanat', commerce: 'Commerce', services: 'Services', militaire: 'Militaire', admin: 'Expansion', batiments: 'Bâtiments', armee: 'Armée', agents: 'Agents', defense: 'Défense' });
 
 const S = 0.1; // une case de web_engine vaut 10 ; ici un hexagone a un rayon de 1
 const ROY = '#2f5fa8', VITRE = new THREE.Color(0x3a4652), LAMPE = new THREE.Color(0xffe2a8);
@@ -33,19 +43,26 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const M = () => ({ body: new Geo(), win: new Geo(), neon: new Geo(), parts: [], emitters: [], height: 0.3, roofs: [] });
 
 /** Verse une géométrie de web_engine (non indexée, couleurs par sommet) dans le modèle, à l'échelle : facettes plates ; les vitres vont dans win. */
-function verse(m, g, mat = null, vitres = true) {
-  const P = g.attributes.position.array, C = g.attributes.color.array;
+function verse(m, g, mat = null, vitres = true, s = S, teinte = null) {
+  const P = g.attributes.position.array, C = g.attributes.color?.array || (teinte = teinte || new THREE.Color(0x888888), null);
   for (let i = 0; i < P.length; i += 9) {
     _a.fromArray(P, i); _b.fromArray(P, i + 3); _c.fromArray(P, i + 6);
     if (mat) { _a.applyMatrix4(mat); _b.applyMatrix4(mat); _c.applyMatrix4(mat); }
-    _a.multiplyScalar(S); _b.multiplyScalar(S); _c.multiplyScalar(S);
+    _a.multiplyScalar(s); _b.multiplyScalar(s); _c.multiplyScalar(s);
     _n.subVectors(_b, _a).cross(_c.clone().sub(_a)).normalize();
-    const vitre = vitres && Math.abs(C[i] - VITRE.r) + Math.abs(C[i + 1] - VITRE.g) + Math.abs(C[i + 2] - VITRE.b) < 1e-3;
+    const vitre = vitres && C && Math.abs(C[i] - VITRE.r) + Math.abs(C[i + 1] - VITRE.g) + Math.abs(C[i + 2] - VITRE.b) < 1e-3;
     const G = vitre ? m.win : m.body;
     G.pos.push(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, _c.x, _c.y, _c.z);
-    for (let k = 0; k < 3; k++) { G.nor.push(_n.x, _n.y, _n.z); if (vitre) G.col.push(LAMPE.r, LAMPE.g, LAMPE.b); else G.col.push(C[i + k * 3], C[i + k * 3 + 1], C[i + k * 3 + 2]); }
+    for (let k = 0; k < 3; k++) { G.nor.push(_n.x, _n.y, _n.z); if (vitre) G.col.push(LAMPE.r, LAMPE.g, LAMPE.b); else if (C) G.col.push(C[i + k * 3], C[i + k * 3 + 1], C[i + k * 3 + 2]); else G.col.push(teinte.r, teinte.g, teinte.b); }
     m.height = Math.max(m.height, _a.y, _b.y, _c.y);
   }
+}
+
+/** Verse tout un groupe de web_engine (tour, ennemi, agent… déjà à l'échelle du plateau), figé dans sa pose de repos. */
+function verseGroupe(m, groupe) {
+  groupe.updateMatrixWorld(true);
+  groupe.traverse(o => { if (o.isMesh && o.material.visible && !o.material.transparent && !o.isInstancedMesh) verse(m, o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, o.matrixWorld, false, 1, o.material.vertexColors ? null : o.material.color); });
+  return m;
 }
 
 // ── Pièces animées
@@ -57,6 +74,9 @@ function geoAiles() {
   for (let j = 0; j < 4; j++) { g.box(0.05, 0.44, 0.014, 0x8b5a2b, { rz: j * Math.PI / 2 }); g.box(0.16, 0.012, 0.006, 0xe9dcc0, { x: -Math.sin(j * Math.PI / 2) * 0.3, y: Math.cos(j * Math.PI / 2) * 0.3, z: 0.01, rz: j * Math.PI / 2 }); }
   return ailes = g.build();
 }
+let faisceau = null;
+/** Les deux faisceaux du phare : des cônes pâles, visibles la nuit. */
+const FAISCEAU = () => faisceau ||= new Geo().cone(0.05, 1.2, 6, 0xfff2b0, { rz: Math.PI / 2, x: 1.2 }).cone(0.05, 1.2, 6, 0xfff2b0, { rz: -Math.PI / 2, x: -1.2 }).build();
 /** Un drapeau qui bat au vent autour de sa hampe (k : taille). */
 function drapeau(m, x, y, z, couleur = ROY, k = 1) {
   const geo = new Geo().box(0.22 * k, 0.13 * k, 0.006, couleur, { x: 0.11 * k, y: -0.065 * k }).build();
@@ -87,10 +107,21 @@ function mouvement(p) {
   }
 }
 
+/** Ajoute au modèle les pièces mobiles déclarées par piece() (web_engine) : chacune garde son mouvement. */
+function pieces(m, liste) {
+  for (const p of liste) {
+    const P = lot(), pm = M(); p.dessin(P);
+    for (const g of P.g) verse(pm, g, null, false);
+    if (pm.body.empty) continue;
+    const pivot = p.pos.map(v => v * S); m.height = Math.max(m.height, pivot[1] + pm.height);
+    m.parts.push(p.a === 'tourne' ? { id: p.a, geo: pm.body.build(), pivot, axis: p.axe, speed: p.v } : { id: p.a, geo: pm.body.build(), pivot, move: mouvement(p) });
+  }
+}
+
 // ── Les modèles
 /** Un bâtiment de 1700 à 1816 (modeles.js), dans le style de son époque. */
-function ancien(cle, epoque, niveau) {
-  const r = maillageBatiment({ cle, epoque, couleur: ROY, niveau }), m = M();
+function ancien(cle, epoque, niveau, ruine = false) {
+  const r = maillageBatiment({ cle, epoque, couleur: ROY, niveau, saison: SAISON, ruine }), m = M();
   verse(m, r.mesh.children[0].geometry);
   for (const a of r.anim) {
     const [x, y, z] = a.pos.map(v => v * S);
@@ -98,8 +129,16 @@ function ancien(cle, epoque, niveau) {
     else if (a.type === 'cheminee') m.emitters.push({ x, y, z, type: 'exhaust', rate: 1.2 });
     else if (a.type === 'ailes') m.parts.push({ id: 'ailes', geo: geoAiles(), pivot: [x, y, z], axis: 'z', speed: 'windfast' });
     else if (a.type === 'drapeau') drapeau(m, x, y, z, a.couleur);
-    else if (a.type === 'barriere') verse(m, brasBarriere(a.couleur).children[0].geometry, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(...a.pos)); // fermée
+    else if (a.type === 'barriere') { // le bras de la douane s'ouvre au passage de la charrette (même cycle que animations.js)
+      const b = M(), B = PIECES_EMPIRE.barriere; verse(b, brasBarriere(a.couleur).children[0].geometry, null, false);
+      m.parts.push({ id: 'barriere', geo: b.body.build(), pivot: [x, y, z], move: (t, o) => o.makeRotationY(-Math.PI / 2 * (1 - B.ouverte((t % B.T) / B.T))).setPosition(x, y, z) });
+    } else if (a.type === 'phare') { // la lanterne s'allume la nuit ; après 1700, deux faisceaux tournent
+      m.win.ball(0.045, 0xfff2b0, { x, y, z }, 1);
+      if (a.faisceau !== false) m.parts.push({ id: 'faisceau', geo: FAISCEAU(), glow: true, pivot: [x, y, z], move: (t, o) => U.uNight.value > 0.35 ? o.makeRotationY(t * 0.8).setPosition(x, y, z) : o.makeScale(0, 0, 0) });
+    }
   }
+  if (ruine) m.emitters.push({ x: 0, y: 0.15, z: 0, type: 'smoke', rate: 0.8 }); // les ruines fument encore
+  else { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, ROY)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment
   return m;
 }
 /** L'armée d'un royaume, à l'allure de son époque. */
@@ -115,13 +154,7 @@ function antique(cle) {
   ANT[cle](L, ex);
   for (const g of L.g) verse(m, g);
   for (const [x, y, z, vapeur] of ex.fum) m.emitters.push({ x: x * S, y: y * S, z: z * S, type: 'exhaust', rate: vapeur ? 2 : 1.2 });
-  for (const p of ex.pieces) {
-    const P = lot(), pm = M(); p.dessin(P);
-    for (const g of P.g) verse(pm, g, null, false);
-    if (pm.body.empty) continue;
-    const pivot = p.pos.map(v => v * S); m.height = Math.max(m.height, pivot[1] + pm.height);
-    m.parts.push(p.a === 'tourne' ? { id: p.a, geo: pm.body.build(), pivot, axis: p.axe, speed: p.v } : { id: p.a, geo: pm.body.build(), pivot, move: mouvement(p) });
-  }
+  pieces(m, ex.pieces);
   return m;
 }
 
@@ -145,38 +178,66 @@ const ANCIENS = [
 const COTE = new Set(['port', 'pecheur', 'phare', 'chantier_naval', 'cale_seche', 'pecheurs']);
 const inscrire = (id, def, modele) => { CATALOG[id] = { energy: 0, ...def }; MODELS[id] = modele; };
 
+/** Le tower defense de web_engine (defense.js) : tours (trois niveaux), pièges et ennemis de l'ère, figés dans leur pose de repos. */
+function defense(ep, ere) {
+  const E = ERES.find(e => e.cle === ere), N = STYLES[E.style];
+  for (const role of ROLES) inscrire(`${ep}_tour_${role}`, { name: N.tours[role][0], cat: 'defense', epoque: ep, variants: 3 }, (rng, v = 0) => verseGroupe(M(), tour(role, ere, v + 1).groupe));
+  PIEGES.forEach((role, k) => inscrire(`${ep}_piege_${role}`, { name: N.pieges[k], cat: 'defense', epoque: ep }, () => verseGroupe(M(), piege(role, ere).groupe)));
+  for (const genre of GENRES) inscrire(`${ep}_ennemi_${genre}`, { name: N.ennemis[genre], cat: 'defense', epoque: ep }, () => verseGroupe(M(), ennemi(genre, ere).groupe));
+}
 for (const { id: ep, palier } of EPOQUES) {
   if (!palier) continue;
   for (const [cle, name, cat, pop] of ANCIENS) {
     // l'hôtel de ville a cinq niveaux : autant de variantes
-    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...(COTE.has(cle) && { rule: 'coast' }), ...(cle === 'hotel' && { variants: 5 }) }, (rng, v = 4) => ancien(cle, ep, v + 1));
+    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }) }, (rng, v = 4) => ancien(cle, ep, v + 1));
+    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true }, () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
+  const NOMS = { espion: 'Espion', gentilhomme: 'Gentilhomme', pretre: 'Prêtre', diplomate: 'Diplomate' };
+  for (const type of TYPES_AGENT) inscrire(`${ep}_agent_${type}`, { name: NOMS[type], cat: 'agents', epoque: ep }, () => verseGroupe(M(), maillageAgent({ type, couleur: ROY, epoque: ep })));
+  defense(ep, ep);
 }
 for (const { cle, nom, groupe } of ANTIQUES) {
   const ep = groupe.includes('aul') ? 'gaulois' : 'romain';
-  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...(COTE.has(cle) && { rule: 'coast' }) }, () => antique(cle));
+  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }) }, () => antique(cle));
 }
+defense('gaulois', 'antiquite'); defense('romain', 'antiquite');
 
-/** Peuple la carte pour une époque passée : une capitale où chaque bâtiment de l'époque est posé une fois, ses chemins, ses armées. */
+/** Peuple la carte pour une époque passée : une capitale où chaque bâtiment de l'époque est posé une fois, ses chemins, ses armées,
+ *  puis le monde vivant (engine.anciens) : remparts, fort assiégé, flottes, espion, agents, tours de défense. */
 export function populateEpoque(engine, rng, epoque) {
   const { grid, buildings: B, roads } = engine;
   const plat = c => c && c.h >= 0 && c.h < 0.5 && !c.lava && c.biome !== 'marsh';
-  // la capitale : au milieu du plus de terrain plat possible, avec une côte à portée (port, pêcheurs)
-  let T = null, mieux = -1;
+  // la capitale : en terrain ouvert (les falaises alentour cachent la ville), avec une côte à portée (port, pêcheurs)
+  let T = null, mieux = -Infinity;
   for (const c of grid.cells) {
     if (!plat(c)) continue;
-    const w = grid.within(c, 5), s = w.filter(plat).length + (w.some(n => n.coast && plat(n)) ? 12 : 0) + rng();
+    const w = grid.within(c, 5), s = w.filter(plat).length - 2 * w.filter(n => n.h >= 0.5).length + (w.some(n => n.coast && plat(n)) ? 12 : 0) + rng();
     if (s > mieux) { mieux = s; T = c; }
   }
   if (!T) return { towns: [] };
-  for (const d of [0, 2, 4]) { let cur = T; for (let s = 0; s < 5; s++) { const nx = cur.n[d]; if (!plat(nx) || Math.abs(nx.h - cur.h) > 0.3) break; nx.road = true; cur = nx; } }
+  const routes = [];
+  for (const d of [0, 2, 4]) { const r = [T]; let cur = T; for (let s = 0; s < 5; s++) { const nx = cur.n[d]; if (!plat(nx) || Math.abs(nx.h - cur.h) > 0.3) break; nx.road = true; r.push(cur = nx); } routes.push(r); }
   const libres = grid.within(T, 12).filter(c => plat(c) && !c.road && c !== T).sort((a, b) => hexDistance(a, T) - hexDistance(b, T) + (rng() - 0.5));
-  const poser = (id, pred = () => true) => { const i = libres.findIndex(c => pred(c) && B.canPlace(c, id)); if (i >= 0) B.add(libres.splice(i, 1)[0], id, { animate: false, rng }); };
-  const types = typesDe(epoque), mairie = types.find(id => /_(hotel|chef|forum)$/.test(id)), troupes = id => /armee/.test(CATALOG[id].cat + id);
+  const prendre = pred => { const i = libres.findIndex(pred); return i >= 0 ? libres.splice(i, 1)[0] : null; };
+  const ere = EPOQUES.find(x => x.id === epoque), types = typesDe(epoque).filter(id => !['defense', 'agents'].includes(CATALOG[id].cat));
+  const mairie = types.find(id => /_(hotel|chef|forum)$/.test(id)), troupes = id => /armee/.test(CATALOG[id].cat + id);
+  // les ouvrages du monde vivant d'abord : ils gardent leurs cases (et celles du camp de siège autour du fort)
+  const defense = routes.slice().sort((a, b) => b.length - a.length)[0];
+  for (const c of defense.slice(1)) for (const n of c.n) if (plat(n) && !n.road && n !== T && hexDistance(n, T) > 1) { n.reserve = true; }
+  const fort = ere.palier ? prendre(c => !c.reserve && hexDistance(c, T) >= 6 && c.n.every(plat)) : null;
+  if (fort) for (const c of grid.within(fort, 3)) c.reserve = true;
+  const agents = ere.palier ? prendre(c => !c.reserve && hexDistance(c, T) === 2) : null;
+  if (agents) agents.reserve = true;
+  const poser = (id, pred = () => true) => { const c = prendre(c => !c.reserve && pred(c) && B.canPlace(c, id)); if (c) B.add(c, id, { animate: false, rng }); return c; };
   if (mairie) B.add(T, mairie, { animate: false, rng, variant: 4 });
   for (const id of types) if (id !== mairie && !troupes(id)) poser(id);
   for (const id of types) if (troupes(id)) poser(id, c => hexDistance(c, T) > 2); // les armées campent hors les murs
+  // la mer devant la ville : trois mouillages, du plus proche au plus loin
+  const eau = grid.within(T, 14).filter(c => c.h < -0.3 && c.n.every(n => n && n.h < 0)).sort((a, b) => hexDistance(a, T) - hexDistance(b, T));
+  const mer = [eau[0], eau.find(c => hexDistance(c, eau[0]) >= 3), eau.find(c => hexDistance(c, eau[0]) >= 6)].filter(Boolean);
+  for (const c of grid.cells) c.reserve = false;
+  engine.anciens?.poser({ epoque, palier: ere.palier, antique: !ere.palier, capitale: T, routes, fort, mer, agents, defense });
   roads.rebuild();
   return { towns: [T] };
 }
