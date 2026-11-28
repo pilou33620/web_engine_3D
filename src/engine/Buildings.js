@@ -29,11 +29,13 @@ export const CATALOG = {
   pivot:      { name: 'Pivot d\'irrigation', cat: 'agri',    energy: -1 },
   verger:     { name: 'Verger',            cat: 'agri',      energy: 0 },
   serre:      { name: 'Serres',            cat: 'agri',      energy: -1 },
-  ferme:      { name: 'Ferme',             cat: 'agri',      energy: 0 },
+  ferme:      { name: 'Ferme',             cat: 'agri',      energy: 0, variants: 2 },
+  silos:      { name: 'Silos à grain',     cat: 'agri',      energy: -1, variants: 2 },
   dome:       { name: 'Dôme de recherche', cat: 'science',   energy: -4 },
   labo:       { name: 'Laboratoire',       cat: 'science',   energy: -3 },
   antennes:   { name: 'Radiotélescopes',   cat: 'science',   energy: -2 },
   meteo:      { name: 'Station météo',     cat: 'science',   energy: -1 },
+  observatoire: { name: 'Observatoire',    cat: 'science',   energy: -2 },
   fusee:      { name: 'Pas de tir',        cat: 'science',   energy: -10 },
 };
 export const CATEGORIES = { energie: 'Énergie', industrie: 'Industrie', ville: 'Ville', agri: 'Agriculture', science: 'Science', outils: 'Outils' };
@@ -485,9 +487,9 @@ export class PowerLines {
       const x = c.x + Math.cos(ang + Math.PI / 2) * off, z = c.z + Math.sin(ang + Math.PI / 2) * off;
       this.pylons.push({ x, y: c.h, z, ry: -ang, wood });
       const s = new THREE.Vector3(Math.cos(ang + Math.PI / 2), 0, Math.sin(ang + Math.PI / 2));
-      tops.push([new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, 0.23), new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, -0.23)]);
+      tops.push([[0.885, 0.23], [0.885, -0.23], [1.07, 0.166], [1.07, -0.166]].map(([h, o]) => new THREE.Vector3(x, c.h + h, z).addScaledVector(s, o))); // bas des isolateurs
     });
-    for (let i = 0; i < tops.length - 1; i++) for (let k = 0; k < 2; k++) this.segments.push([tops[i][k], tops[i + 1][k]]);
+    for (let i = 0; i < tops.length - 1; i++) for (let k = 0; k < 4; k++) this.segments.push([tops[i][k], tops[i + 1][k]]);
     // Câbles complets (pour les impulsions d'énergie qui circulent de la centrale vers la ville)
     for (let k = 0; k < 2; k++) {
       const pts = [];

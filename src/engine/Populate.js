@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  Peuplement automatique de la carte de démonstration :
 //  villes reliées par des routes, train, énergie, industrie, agriculture,
-//  port et cargos, phare, centre spatial, ponts, montgolfières, voiliers.
+//  port et cargos, phare, centre spatial, observatoire, ponts, montgolfières, voiliers.
 // ─────────────────────────────────────────────────────────────
 import { hexDistance, DIRS } from './hex.js';
 import { makeBridge } from './Buildings.js';
@@ -63,13 +63,12 @@ export function populateDemo(engine, rng) {
     return c ? B.add(c, type, { animate: false, rng }) : null;
   };
 
-  // ── 2. Train entre les deux premières villes
-  if (towns.length >= 2) {
-    const s = near(towns[0], 4, 6, c => free(c) && low(c))[0], g = near(towns[1], 3, 5, c => free(c) && low(c))[0];
-    if (s && g) {
-      const p = grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > 0.15) ? Infinity : b.road ? 6 : 1);
-      if (p && p.length > 5) { const line = rails.add(p); V.addTrain(line, 4); }
-    }
+  // ── 2. Train entre deux villes (pente douce d'abord, puis tolérance plus large)
+  rail: for (const slope of [0.15, 0.3]) for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
+    if (!towns[j]) continue;
+    const s = near(towns[i], 4, 6, c => free(c) && low(c))[0], g = near(towns[j], 3, 5, c => free(c) && low(c))[0];
+    const p = s && g && grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > slope) ? Infinity : b.road ? 6 : 1);
+    if (p && p.length > 5) { V.addTrain(rails.add(p), 5); break rail; }
   }
 
   // ── 3. Énergie
@@ -116,7 +115,7 @@ export function populateDemo(engine, rng) {
   const farm = near(farmT, 3, 7, c => free(c) && low(c) && ['grass', 'meadow', 'savanna', 'forest'].includes(c.biome))[0];
   if (farm) {
     B.add(farm, 'ferme', { animate: false, rng });
-    const plan = ['champ', 'champ', 'pivot', 'champ', 'verger', 'champ', 'pivot', 'serre', 'champ', 'verger', 'pivot', 'serre', 'champ'];
+    const plan = ['silos', 'champ', 'champ', 'pivot', 'champ', 'verger', 'champ', 'pivot', 'serre', 'champ', 'verger', 'pivot', 'serre', 'champ'];
     let i = 0;
     for (const c of near(farm, 1, 4, c => free(c) && low(c) && c.biome !== 'marsh')) { if (i >= plan.length) break; B.add(c, plan[i++], { animate: false, rng }); }
   }
@@ -155,6 +154,9 @@ export function populateDemo(engine, rng) {
     B.add(space, 'fusee', { animate: false, rng });
     place(space, 1, 3, 'dome', low); place(space, 1, 3, 'antennes', low); place(space, 1, 3, 'antennes', low); place(space, 1, 3, 'labo', low);
   }
+  // Observatoire sur un sommet à l'écart des villes (sinon près du centre spatial)
+  const peak = land.filter(c => free(c) && c.h > 0.9 && c.biome !== 'snow' && (!grid.volcano || hexDistance(c, grid.volcano) > 6) && towns.every(t => hexDistance(t, c) > 5)).sort((a, b) => b.h - a.h + (rng() - 0.5) * 0.4)[0];
+  if (peak) B.add(peak, 'observatoire', { animate: false, rng }); else if (space) place(space, 2, 4, 'observatoire', low);
   place(towns[1] || big, 2, 5, 'meteo', low);
   place(big, 2, 4, 'dome', low);
 

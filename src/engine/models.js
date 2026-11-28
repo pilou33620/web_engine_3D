@@ -116,13 +116,32 @@ const M = () => ({ body: new Geo(), win: new Geo(), neon: new Geo(), parts: [], 
 export const STYLE = { plots: 'goudron' };
 
 /** Socle de parcelle : hexagone d'asphalte + liseré orange lumineux (rien en style « herbe »). */
-function plot(m, r = 0.84) {
+function plot(m, r = 0.84, ry = 0) {
   m.usesPlot = true;
   if (STYLE.plots === 'herbe') return 0.035;
-  m.body.hexp(r, 0.035, PAL.asph);
-  m.neon.hexRing(r - 0.005, r - 0.055, 0.037, PAL.orange);
-  m.body.hexRing(r - 0.09, r - 0.11, 0.036, 0xd8d2e0);
+  m.body.hexp(r, 0.035, PAL.asph, { ry });
+  m.neon.hexRing(r - 0.005, r - 0.055, 0.037, PAL.orange, { ry });
+  m.body.hexRing(r - 0.09, r - 0.11, 0.036, 0xd8d2e0, { ry });
   return 0.035;
+}
+/** Conteneur maritime : caisse + cadre plus sombre (long de x). */
+function container(g, x, y, z, c, ry = 0) {
+  g.box(0.17, 0.072, 0.074, c, { x, y, z, ry });
+  g.box(0.172, 0.008, 0.076, new THREE.Color(c).multiplyScalar(0.72).getHex(), { x, y: y + 0.032, z, ry });
+}
+const CONT = [0xd8433a, 0x3a6fd8, 0xf2b033, 0x3fa86b, 0xf07a2e, 0xe8e2d8, 0x2f8f9a];
+/** Toit à la Mansart (grange) : faîtage le long de x. */
+function gambrel(g, w, d, h, c, t) {
+  const P = [[-d / 2, 0], [-d * 0.3, h * 0.62], [0, h], [d * 0.3, h * 0.62], [d / 2, 0]], tris = [];
+  for (let i = 0; i < 4; i++) {
+    const [z0, y0] = P[i], [z1, y1] = P[i + 1];
+    tris.push([-w / 2, y0, z0], [-w / 2, y1, z1], [w / 2, y1, z1], [-w / 2, y0, z0], [w / 2, y1, z1], [w / 2, y0, z0]);
+  }
+  for (const sx of [-1, 1]) for (let i = 1; i < 4; i++) {
+    const a = [sx * w / 2, 0, P[0][0]], b = [sx * w / 2, P[i][1], P[i][0]], cc = [sx * w / 2, P[i + 1][1], P[i + 1][0]];
+    tris.push(a, ...(sx > 0 ? [b, cc] : [cc, b]));
+  }
+  return g.add(fromTris(tris), c, t);
 }
 
 /** Rangée de fenêtres sur une face (z = +d/2) d'un bloc. */
@@ -139,12 +158,18 @@ function rot(x, z, a = 0) { const c = Math.cos(a), s = Math.sin(a); return { x: 
 // ── Ville ─────────────────────────────────────────────────────
 function house(m, x, z, ry, rng, y0 = 0) {
   const w = 0.2 + rng() * 0.08, d = 0.18 + rng() * 0.06, h = 0.14 + rng() * 0.1;
-  const roofC = rng.pick([PAL.roofR, PAL.roofR, PAL.roofP, PAL.roofV, PAL.roofB]);
+  const roofC = rng.pick([PAL.roofR, PAL.roofR, PAL.roofP, PAL.roofV, PAL.roofB, 0xf0a04a, PAL.teal]);
   const wall = rng.pick([PAL.white, PAL.white, PAL.offw, 0xf3e3d0, 0xe8eef6]);
   const P = (lx, lz) => { const r = rot(lx, lz, ry); return { x: x + r.x, z: z + r.z }; };
   m.body.box(w, h, d, wall, { x, y: y0, z, ry });
   m.body.box(w + 0.012, 0.012, d + 0.012, 0xd8d0c4, { x, y: y0, z, ry });           // soubassement
-  m.body.roof(w + 0.03, d + 0.04, 0.1, roofC, { x, y: y0 + h, z, ry });
+  if (rng() < 0.3) m.body.add(new THREE.ConeGeometry(0.707, 0.11, 4).rotateY(Math.PI / 4).translate(0, 0.055, 0), roofC, { x, y: y0 + h, z, ry, sx: w + 0.03, sz: d + 0.04 }); // toit à 4 pans
+  else m.body.roof(w + 0.03, d + 0.04, 0.1, roofC, { x, y: y0 + h, z, ry });
+  if (rng() < 0.25) {                                                                     // garage accolé
+    const g = P(w / 2 + 0.045, 0.01), gd = P(w / 2 + 0.045, d * 0.4 + 0.012);
+    m.body.box(0.09, 0.085, d * 0.8, wall, { x: g.x, y: y0, z: g.z, ry }); m.body.box(0.1, 0.01, d * 0.8 + 0.01, 0xcfc8bc, { x: g.x, y: y0 + 0.085, z: g.z, ry });
+    m.body.box(0.065, 0.06, 0.006, 0x9da2ac, { x: gd.x, y: y0, z: gd.z, ry });
+  }
   // Porte + perron
   const dp = P(-w * 0.22, d / 2 + 0.004); m.body.box(0.045, Math.min(0.1, h * 0.62), 0.01, 0x7a4a2e, { x: dp.x, y: y0, z: dp.z, ry });
   const st = P(-w * 0.22, d / 2 + 0.02); m.body.box(0.06, 0.012, 0.03, 0xcfc8bc, { x: st.x, y: y0, z: st.z, ry });
@@ -160,7 +185,7 @@ function house(m, x, z, ry, rng, y0 = 0) {
 export const MODELS = {
   maisons(rng) {
     const m = M(); const y = plot(m, 0.86);
-    const slots = [[0, 0], [0.42, 0.18], [-0.38, 0.28], [0.1, -0.45], [-0.32, -0.3], [0.38, -0.3], [-0.05, 0.5]];
+    const slots = [[0, 0], [0.42, 0.18], [-0.38, 0.28], [0.1, -0.45], [-0.32, -0.3], [0.45, -0.21], [-0.05, 0.5]];
     for (const [x, z] of slots) if (rng() < 0.85) house(m, x + (rng() - 0.5) * 0.06, z + (rng() - 0.5) * 0.06, rng.int(0, 5) * Math.PI / 3 + (rng() - 0.5) * 0.3, rng, y);
     m.body.ball(0.08, 0x6aa548, { x: 0.25, y: y + 0.1, z: 0.45 });
     m.height = 0.4; return m;
@@ -235,17 +260,17 @@ export const MODELS = {
       m.body.cyl(0.04, 0.06, 0.22 * s, 6, PAL.offw, { x, y, z });
       const bowl = [[0, 0], [0.1, 0.012], [0.2, 0.05], [0.28, 0.12], [0.27, 0.135], [0.19, 0.07], [0.09, 0.03], [0, 0.02]].map(([a, b]) => [a * s, b * s]);
       const ry = rng() * 6;
-      m.body.lathe(bowl, 16, (xx, yy, zz, t) => {                                          // dos tressé, face blanche
+      m.body.lathe(bowl, 16, (xx, yy, zz, t) => {                                          // dos nervuré, face blanche
         const j = Math.floor(t / 2) % 7, seg = Math.floor(t / 14);
-        if (j <= 3) return (seg + j) % 2 ? 0x8a5a36 : 0x5e3c24;
+        if (j <= 3) return (seg + j) % 2 ? 0xc9ced8 : 0xb4bac6;
         return t % 2 ? PAL.white : 0xeef0f4;
       }, { x, y: y + 0.2 * s, z, rx: 0.65, ry });
-      m.body.add(new THREE.TorusGeometry(0.28 * s, 0.012 * s, 4, 20).rotateX(Math.PI / 2).translate(0, 0.128 * s, 0), 0x7a4e30, { x, y: y + 0.2 * s, z, rx: 0.65, ry });
-      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.body.add(new THREE.BoxGeometry(0.006 * s, 0.006 * s, 0.26 * s).translate(0, 0.07 * s, 0.13 * s).rotateY(a), 0x6e4428, { x, y: y + 0.2 * s, z, rx: 0.65, ry }); }
+      m.body.add(new THREE.TorusGeometry(0.28 * s, 0.012 * s, 4, 20).rotateX(Math.PI / 2).translate(0, 0.128 * s, 0), 0xf5f2ed, { x, y: y + 0.2 * s, z, rx: 0.65, ry });
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.body.add(new THREE.BoxGeometry(0.006 * s, 0.006 * s, 0.26 * s).translate(0, 0.07 * s, 0.13 * s).rotateY(a), 0x8e929c, { x, y: y + 0.2 * s, z, rx: 0.65, ry }); }
       // Fourche (deux bras) + plateau tournant + nervures arrière
-      m.body.cyl(0.09 * s, 0.1 * s, 0.03 * s, 10, 0x8a6a4a, { x, y: y + 0.17 * s, z });
-      for (const sd of [-1, 1]) { const o = rot(sd * 0.2 * s, 0, ry); m.body.seg([x + o.x, y + 0.18 * s, z + o.z], [x + o.x * 1.2, y + 0.3 * s, z + o.z * 1.2], 0.012 * s, 0x6e5238); }
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const o = rot(Math.cos(a) * 0.22 * s, Math.sin(a) * 0.22 * s, ry); m.body.seg([x, y + 0.2 * s, z], [x + o.x, y + 0.24 * s, z + o.z], 0.006 * s, 0x6e5238); }
+      m.body.cyl(0.09 * s, 0.1 * s, 0.03 * s, 10, 0x9da2ac, { x, y: y + 0.17 * s, z });
+      for (const sd of [-1, 1]) { const o = rot(sd * 0.2 * s, 0, ry); m.body.seg([x + o.x, y + 0.18 * s, z + o.z], [x + o.x * 1.2, y + 0.3 * s, z + o.z * 1.2], 0.012 * s, 0x8e929c); }
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const o = rot(Math.cos(a) * 0.22 * s, Math.sin(a) * 0.22 * s, ry); m.body.seg([x, y + 0.2 * s, z], [x + o.x, y + 0.24 * s, z + o.z], 0.006 * s, 0x8e929c); }
     }
     m.height = 0.6; return m;
   },
@@ -303,39 +328,37 @@ export const MODELS = {
   eolienne(rng) {
     const m = M();
     m.body.cyl(0.07, 0.09, 0.05, 8, PAL.offw);
-    m.body.add(new THREE.CylinderGeometry(0.022, 0.045, 1.45, 10).translate(0, 0.725, 0), (x, yy) => (yy > 0.12 && yy < 0.24 ? PAL.red : PAL.white), { y: 0.05 });
-    m.body.box(0.07, 0.07, 0.17, PAL.white, { y: 1.47, z: 0.02 });
-    m.neon.box(0.025, 0.025, 0.025, 0xff3b3b, { y: 1.55 });
+    m.body.add(new THREE.CylinderGeometry(0.02, 0.046, 1.45, 10, 8).translate(0, 0.725, 0), (x, yy) => (yy > 0.24 && yy < 0.41 ? PAL.red : PAL.white), { y: 0.05 }); // bande calée sur un anneau du mât
+    // Nacelle profilée : corps, arrière effilé, radiateur
+    m.body.box(0.075, 0.075, 0.16, PAL.white, { y: 1.47, z: 0.0 });
+    m.body.add(new THREE.CylinderGeometry(0.03, 0.053, 0.08, 4).rotateY(Math.PI / 4).rotateX(-Math.PI / 2), 0xe7e2d9, { y: 1.5075, z: -0.12 });
+    m.body.box(0.05, 0.02, 0.05, 0xc9cdd6, { y: 1.545, z: -0.04 });
+    m.neon.box(0.025, 0.025, 0.025, 0xff3b3b, { y: 1.565, z: -0.04 });
     const rotor = new Geo();
-    rotor.ball(0.04, PAL.white);
+    rotor.add(new THREE.ConeGeometry(0.04, 0.09, 8).rotateX(Math.PI / 2), PAL.white, { z: 0.02 });   // nez du moyeu
+    rotor.cyl(0.04, 0.04, 0.04, 8, 0xe7e2d9, { rx: Math.PI / 2, z: -0.04 });
     for (let k = 0; k < 3; k++) {
-      const a = k * Math.PI * 2 / 3;
-      rotor.add(new THREE.BoxGeometry(0.045, 0.62, 0.012).translate(0, 0.33, 0), (x, yy, z) => (Math.hypot(x, yy) > 0.55 ? PAL.red : PAL.white), { rz: a });
+      // Pale effilée et légèrement vrillée
+      rotor.add(new THREE.CylinderGeometry(0.007, 0.034, 0.7, 4, 5).rotateY(Math.PI / 4).scale(1, 1, 0.25).rotateY(0.3).translate(0, 0.37, 0),
+        (x, yy) => (Math.hypot(x, yy) > 0.6 ? PAL.red : PAL.white), { rz: k * Math.PI * 2 / 3 });
     }
-    m.parts.push({ id: 'rotor', geo: rotor.build(), pivot: [0, 1.5, 0.12], axis: 'z', speed: 'windfast' });
+    m.parts.push({ id: 'rotor', geo: rotor.build(), pivot: [0, 1.5075, 0.12], axis: 'z', speed: 'windfast' });
     m.height = 1.7; return m;
   },
   solaire(rng) {
     const m = M(); const y = plot(m);
-    if (STYLE.plots === 'herbe') {
-      for (let r = -2; r <= 2; r++) for (let c = -3; c <= 3; c++) {
-        const x = c * 0.2 + (r % 2 ? 0.1 : 0), z = r * 0.24;
-        if (Math.abs(z) > 0.6 || Math.abs(x) > 0.78 - Math.abs(z) * 0.577) continue;
-        m.body.box(0.012, 0.06, 0.012, PAL.grey, { x, y: 0, z });
-        m.body.box(0.19, 0.012, 0.15, 0xe8ecf2, { x, y: 0.07, z, rx: -0.35 });
-        m.body.box(0.17, 0.006, 0.13, 0x4f8ee8, { x, y: 0.079, z: z + 0.003, rx: -0.35 });
-        m.neon.box(0.17, 0.002, 0.004, 0x9cc8ff, { x, y: 0.084, z: z - 0.02, rx: -0.35 });
+    for (let r = -2; r <= 2; r++) {
+      const z = r * 0.25 - 0.02, half = Math.min(0.6, (0.74 - Math.abs(z)) * 1.732), n = Math.max(1, Math.round(half / 0.21));
+      for (let k = 0; k < n; k++) {                                                          // tables de 4 modules, séparées par une allée
+        const x = (k - (n - 1) / 2) * (half * 2 / n), L = half * 2 / n - 0.03;
+        for (const dx of [-L * 0.35, L * 0.35]) { m.body.box(0.012, 0.075, 0.012, PAL.grey, { x: x + dx, y, z: z - 0.03 }); m.body.box(0.012, 0.035, 0.012, PAL.grey, { x: x + dx, y, z: z + 0.05 }); }
+        m.body.box(L, 0.012, 0.19, 0xe8ecf2, { x, y: y + 0.052, z, rx: 0.42 });
+        m.body.add(new THREE.BoxGeometry(L - 0.012, 0.006, 0.178, Math.round(L / 0.05), 1, 2).translate(0, 0.003, 0),
+          (xx, yy, zz, i) => ((Math.floor((xx - x + 2) / 0.05) + (zz > z ? 1 : 0)) % 2 ? 0x2f58c4 : 0x2648a8), { x, y: y + 0.064, z: z - 0.005, rx: 0.42 });
+        m.neon.box(L - 0.012, 0.002, 0.004, 0x9cc8ff, { x, y: y + 0.105, z: z - 0.08, rx: 0.42 });   // reflet du ciel sur l'arête haute
       }
-      m.height = 0.2; m.panelGlow = true; m.grassField = true; return m;
     }
-    const spots = [[0, 0], [0.42, 0.24], [-0.42, 0.24], [0, -0.48], [0.42, -0.24], [-0.42, -0.24], [0, 0.48]];
-    for (const [x, z] of spots) {
-      m.body.cyl(0.02, 0.03, 0.1, 6, PAL.grey, { x, y, z });
-      m.body.hexp(0.245, 0.03, PAL.orange, { x, y: y + 0.1, z, rx: -0.18 });
-      m.body.hexp(0.215, 0.012, 0x1c2f8a, { x, y: y + 0.128, z, rx: -0.18 });
-      m.neon.hexp(0.19, 0.006, 0x3f7bff, { x, y: y + 0.141, z, rx: -0.18 });
-    }
-    m.height = 0.25; m.panelGlow = true; return m;
+    m.height = 0.25; m.panelGlow = true; m.grassField = STYLE.plots === 'herbe'; return m;
   },
   reacteur(rng) {
     const m = M(); const y = plot(m);
@@ -389,6 +412,15 @@ export const MODELS = {
     m.body.cyl(0.06, 0.07, 0.85, 8, (x, yy) => (Math.floor(yy / 0.14) % 2 ? PAL.red : PAL.white), { x: 0.35, y, z: -0.32 });
     m.emitters.push({ x: 0.35, y: y + 0.88, z: -0.32, type: 'smoke', rate: 5 });
     for (const x of [-0.35, -0.12]) { m.body.cyl(0.1, 0.1, 0.22, 10, 0x6f9be8, { x, y, z: -0.35 }); m.body.ball(0.1, 0x9dbcf2, { x, y: y + 0.22, z: -0.35, sy: 0.5 }); }
+    m.body.box(0.2, 0.15, 0.3, 0xdfe3ea, { x: 0.41, y, z: 0.08 }); m.body.box(0.21, 0.012, 0.31, 0x9da2ac, { x: 0.41, y: y + 0.15, z: 0.08 });
+    const fan = new Geo();
+    for (let k = 0; k < 4; k++) fan.add(new THREE.BoxGeometry(0.05, 0.003, 0.02).translate(0.028, 0, 0).rotateX(0.35), 0xc9cdd6, { ry: k * Math.PI / 2 });
+    fan.cyl(0.01, 0.01, 0.008, 6, PAL.dark, { y: -0.004 });
+    const fanGeo = fan.build();
+    for (const z of [0.0, 0.16]) {
+      m.body.cyl(0.058, 0.064, 0.03, 12, 0x5a5664, { x: 0.41, y: y + 0.162, z }); m.body.cyl(0.05, 0.05, 0.004, 12, 0x2a2730, { x: 0.41, y: y + 0.19, z });
+      m.parts.push({ id: 'ventilo', geo: fanGeo, pivot: [0.41, y + 0.2, z], axis: 'y', speed: 7 });
+    }
     windows(m, 0.6, 0.22, 0.42, y, 5, 1, { z: 0.05 });
     m.height = 0.9; return m;
   },
@@ -420,14 +452,26 @@ export const MODELS = {
   },
   pivot(rng) {
     const m = M();
-    for (let k = 7; k >= 1; k--) m.body.cyl(k * 0.118, k * 0.118, 0.03 + (7 - k) * 0.003, 28, k % 2 ? 0xe58a2c : 0xf6ad52);
-    m.body.hexp(0.86, 0.012, 0x8fae4a);
-    m.body.cyl(0.04, 0.05, 0.14, 6, PAL.steel, { y: 0.03 });
-    const arm = new Geo();
-    arm.box(0.8, 0.02, 0.025, PAL.steel, { x: 0.4, y: 0.1 });
-    for (let k = 1; k <= 4; k++) { arm.box(0.02, 0.1, 0.02, PAL.grey, { x: k * 0.2, y: 0.0 }); arm.cyl(0.03, 0.03, 0.02, 6, PAL.dark, { x: k * 0.2, rx: Math.PI / 2, z: 0.0 }); }
-    m.parts.push({ id: 'arm', geo: arm.build(), pivot: [0, 0.03, 0], axis: 'y', speed: 0.25 });
-    m.height = 0.15; m.flat = true; return m;
+    m.body.hexp(0.86, 0.012, 0x9a8250);
+    // Cultures en anneaux ; un secteur fraîchement arrosé est plus sombre
+    const a0 = rng() * 6.28;
+    for (let k = 7; k >= 1; k--) m.body.add(new THREE.CylinderGeometry(k * 0.112, k * 0.112, 0.02 + (7 - k) * 0.002, 36).translate(0, 0.01 + (7 - k) * 0.001, 0), (x, yy, z) => {
+      const wet = ((Math.atan2(z, x) - a0 + 12.57) % 6.28) < 1.3;
+      return k % 2 ? (wet ? 0x4f9436 : 0x6fae3e) : (wet ? 0x62a83e : 0x86c24a);
+    });
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.seg([x * 0.04, 0.03, z * 0.04], [0, 0.16, 0], 0.005, PAL.steel); // pyramide du pivot
+    m.body.box(0.05, 0.05, 0.03, 0xd4d8de, { x: 0.05, y: 0.03, z: 0.05 });
+    const arm = new Geo(), ST = 0xdfe3ea;
+    arm.seg([0, 0.13, 0], [0.78, 0.13, 0], 0.008, ST, 6);                                    // conduite d'eau
+    for (let k = 0; k < 4; k++) {
+      const x0 = k * 0.19, x1 = x0 + 0.19;
+      arm.seg([x0, 0.13, 0], [x0 + 0.06, 0.1, 0], 0.003, ST); arm.seg([x0 + 0.06, 0.1, 0], [x1 - 0.06, 0.1, 0], 0.003, ST); arm.seg([x1 - 0.06, 0.1, 0], [x1, 0.13, 0], 0.003, ST); // sous-tirant
+      for (const sz of [-1, 1]) { arm.seg([x1, 0.13, 0], [x1, 0.012, sz * 0.05], 0.004, ST); arm.cyl(0.02, 0.02, 0.012, 8, PAL.dark, { x: x1 + 0.006, y: 0.012, z: sz * 0.05, rz: Math.PI / 2 }); }
+      arm.box(0.01, 0.008, 0.1, ST, { x: x1, y: 0.01 });
+      for (let j = 1; j <= 3; j++) arm.seg([x0 + j * 0.048, 0.13, 0], [x0 + j * 0.048, 0.07, 0], 0.0015, PAL.grey);   // asperseurs
+    }
+    m.parts.push({ id: 'arm', geo: arm.build(), pivot: [0, 0.03, 0], axis: 'y', speed: 0.12 });
+    m.height = 0.2; m.flat = true; return m;
   },
   verger(rng) {
     const m = M();
@@ -443,40 +487,91 @@ export const MODELS = {
   },
   serre(rng) {
     const m = M(); const y = plot(m);
-    for (const [x, z] of [[0, 0.3], [-0.27, -0.16], [0.27, -0.16]]) {
-      m.body.hexp(0.26, 0.14, 0xb9e6d8, { x, y, z });
-      m.body.add(new THREE.CylinderGeometry(0.0, 0.26, 0.1, 6).translate(0, 0.05, 0), 0xd8f2ea, { x, y: y + 0.14, z });
-      m.win.hexp(0.2, 0.1, 0xc58cff, { x, y: y + 0.02, z });
+    const G = 0xb9e6d8, FR = 0xf4f6f8, L = 0.9;
+    m.body.box(0.94, 0.02, L + 0.04, 0xcfc8bc, { y });
+    m.win.box(0.904, 0.03, L + 0.004, 0xd98cff, { y: y + 0.035 });                           // lampes horticoles (bandeau)
+    for (const x of [-0.3, 0, 0.3]) {
+      m.body.box(0.3, 0.13, L, G, { x, y: y + 0.02 });
+      m.body.roof(L, 0.3, 0.09, (xx) => (xx < x ? 0xd8f2ea : 0xc6ecea), { x, y: y + 0.15, ry: Math.PI / 2 });
+      m.body.seg([x, y + 0.24, -L / 2], [x, y + 0.24, L / 2], 0.005, FR);                    // faîtière
+      for (let k = 0; k <= 6; k++) {                                                         // fermes vitrées
+        const z = -L / 2 + k * L / 6;
+        for (const sx of [-1, 1]) { m.body.seg([x + sx * 0.15, y + 0.15, z], [x, y + 0.242, z], 0.004, FR); m.body.seg([x + sx * 0.15, y + 0.02, z], [x + sx * 0.15, y + 0.152, z], 0.004, FR); }
+      }
+      for (const sz of [-1, 1]) m.body.seg([x, y + 0.02, sz * L / 2], [x, y + 0.24, sz * L / 2], 0.004, FR);
+      m.body.box(0.07, 0.1, 0.008, 0x7f8a96, { x, y: y + 0.02, z: L / 2 });                  // porte
     }
+    for (const sx of [-1, 1]) m.body.seg([sx * 0.45, y + 0.15, -L / 2], [sx * 0.45, y + 0.15, L / 2], 0.006, FR);
+    m.body.cyl(0.07, 0.07, 0.16, 10, 0x6f9be8, { x: 0.6, y, z: -0.05 }); m.body.cone(0.075, 0.03, 10, 0xdfe3ea, { x: 0.6, y: y + 0.16, z: -0.05 });   // réserve d'eau
+    m.body.pipe([[0.6, y + 0.05, 0.02], [0.6, y + 0.05, 0.14], [0.47, y + 0.05, 0.14]], 0.012, PAL.steel);
     m.height = 0.3; return m;
   },
   ferme(rng) {
     const m = M(); const y = plot(m);
-    m.body.box(0.36, 0.22, 0.26, 0xc8402f, { x: -0.1, y, z: 0.1 });
-    m.body.roof(0.4, 0.3, 0.13, 0x6b3a32, { x: -0.1, y: y + 0.22, z: 0.1 });
-    m.body.box(0.12, 0.14, 0.01, PAL.white, { x: -0.1, y, z: 0.235 });
-    m.body.cyl(0.08, 0.08, 0.42, 10, PAL.steel, { x: 0.32, y, z: -0.15 });
-    m.body.ball(0.08, PAL.steel, { x: 0.32, y: y + 0.42, z: -0.15, sy: 0.6 });
+    const red = rng.pick([0xc8402f, 0xb5382c, 0x9a4a34]), roofC = rng.pick([0x5a4a4e, 0x6b3a32, 0x4f5a6a]);
+    // Grange : pignon vers +z, toit à la Mansart, grande porte et trappe à foin
+    m.body.box(0.28, 0.2, 0.4, red, { x: -0.15, y, z: 0.03 });
+    gambrel(m.body, 0.44, 0.33, 0.17, (xx, yy, zz) => (Math.abs(zz - 0.03) > 0.21 ? red : roofC), { x: -0.15, y: y + 0.2, z: 0.03, ry: Math.PI / 2 });
+    m.body.box(0.13, 0.15, 0.01, PAL.white, { x: -0.15, y, z: 0.232 }); m.body.box(0.11, 0.135, 0.012, red, { x: -0.15, y: y + 0.005, z: 0.233 });
+    m.body.box(0.06, 0.06, 0.012, PAL.white, { x: -0.15, y: y + 0.22, z: 0.247 }); m.win.box(0.04, 0.04, 0.014, 0xffd890, { x: -0.15, y: y + 0.23, z: 0.247 });
+    for (const [x, z, r, h] of [[0.3, -0.2, 0.085, 0.46], [0.47, -0.08, 0.06, 0.32]]) {     // silos à grain
+      m.body.add(new THREE.CylinderGeometry(r, r, h, 12, Math.round(h / 0.04)).translate(0, h / 2, 0), (xx, yy) => (Math.floor(yy / 0.04) % 2 ? 0xc9cdd6 : PAL.steel), { x, y, z });
+      m.body.ball(r, 0xdfe3ea, { x, y: y + h, z, sy: 0.6 }, 1);
+    }
+    // Éolienne de pompage : pylône + roue multipale (tourne avec le vent)
+    const px = 0.02, pz = -0.52;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.seg([px + sx * 0.05, y, pz + sz * 0.05], [px + sx * 0.01, y + 0.42, pz + sz * 0.01], 0.004, 0x8e929c);
+    for (const f of [0.33, 0.66]) m.body.box(0.1 - f * 0.08, 0.005, 0.1 - f * 0.08, 0x8e929c, { x: px, y: y + 0.42 * f, z: pz });
+    m.body.add(fromTris([[0, 0, 0], [0, 0.03, -0.1], [0, -0.03, -0.1], [0, 0, 0], [0, -0.03, -0.1], [0, 0.03, -0.1]]), PAL.red, { x: px, y: y + 0.43, z: pz });
+    const wheel = new Geo();
+    for (let k = 0; k < 10; k++) wheel.add(new THREE.BoxGeometry(0.022, 0.07, 0.003).translate(0, 0.055, 0).rotateY(0.4), 0xdfe3ea, { rz: k * Math.PI / 5 });
+    wheel.cyl(0.012, 0.012, 0.02, 6, 0x8e929c, { rx: Math.PI / 2 });
+    m.parts.push({ id: 'pompe', geo: wheel.build(), pivot: [px, y + 0.43, pz + 0.03], axis: 'z', speed: 'windfast' });
     house(m, 0.25, 0.35, 0.3, rng, y);
-    m.height = 0.5; return m;
+    m.height = 0.55; return m;
   },
   port(rng) {
-    const m = M(); const y = plot(m);
-    m.body.box(1.0, 0.08, 0.6, 0x8a8794, { y: -0.04, z: 0.55 });
-    m.neon.box(1.0, 0.012, 0.012, PAL.orange, { y: 0.041, z: 0.85 });
-    const cc = [0xd8433a, 0x3a6fd8, 0xf2b033, 0x3fa86b, 0xf07a2e, 0xe8e2d8];
-    for (let i = 0; i < 14; i++) {
-      const x = -0.45 + (i % 5) * 0.2, z = -0.35 + Math.floor(i / 5) * 0.22, st = rng.int(1, 3);
-      for (let s = 0; s < st; s++) m.body.box(0.17, 0.08, 0.08, rng.pick(cc), { x, y: y + s * 0.08, z, ry: 0 });
+    // Le quai (+z) fait face à une arête : socle tourné de 30°, sommets sur ±x
+    const m = M(); const y = plot(m, 0.84, Math.PI / 6);
+    m.body.box(1.04, 0.1, 0.5, 0x8a8794, { y: -0.06, z: 0.62 });                             // quai en béton
+    m.body.box(1.04, 0.004, 0.03, PAL.yellow, { y: 0.04, z: 0.85 });
+    m.neon.box(1.04, 0.012, 0.012, PAL.orange, { y: 0.041, z: 0.87 });
+    for (const z of [0.42, 0.74]) for (const dx of [-0.012, 0.012]) m.body.box(1.04, 0.006, 0.006, 0xc9cdd6, { x: dx, y: 0.04, z }); // rails des portiques
+    // Parc à conteneurs : rangées doubles, piles de hauteur variable
+    for (const z of [-0.56, -0.48, -0.3, -0.22, -0.04, 0.04, 0.22]) {
+      const half = 0.84 - Math.abs(z) * 0.577 - 0.2;
+      for (let x = -Math.floor(half / 0.185) * 0.185; x <= half; x += 0.185) {
+        const st = rng() < 0.12 ? 0 : rng.int(1, z < -0.1 ? 4 : 2);
+        for (let k = 0; k < st; k++) container(m.body, x, y + k * 0.073, z, rng.pick(CONT));
+      }
     }
-    for (const x of [-0.3, 0.3]) {
-      const c = rng.pick([PAL.blue, PAL.red, PAL.yellow]);
-      m.body.box(0.04, 0.6, 0.04, c, { x: x - 0.12, y, z: 0.4 }); m.body.box(0.04, 0.6, 0.04, c, { x: x + 0.12, y, z: 0.4 });
-      m.body.box(0.04, 0.6, 0.04, c, { x: x - 0.12, y, z: 0.62 }); m.body.box(0.04, 0.6, 0.04, c, { x: x + 0.12, y, z: 0.62 });
-      m.body.box(0.3, 0.05, 0.9, c, { x, y: y + 0.6, z: 0.65 });
-      m.body.box(0.12, 0.08, 0.1, PAL.white, { x, y: y + 0.52, z: 0.95 });
-    }
-    m.height = 0.7; return m;
+    // Portiques de quai : jambes, chevalet, flèche en treillis au-dessus de l'eau, chariot et palonnier
+    const crane = (x, c, tz, load) => {
+      const g = m.body, hw = 0.115, zl = 0.42, zw = 0.74, H = 0.58, top = [x, y + H + 0.34, zw - 0.05];
+      for (const sx of [-1, 1]) {
+        const X = x + sx * hw;
+        for (const z of [zl, zw]) { g.box(0.03, H, 0.034, c, { x: X, y, z }); g.box(0.045, 0.03, 0.1, 0x3d3a44, { x: X, y, z }); }
+        g.box(0.026, 0.026, zw - zl, c, { x: X, y: y + H * 0.42, z: (zl + zw) / 2 });
+        g.seg([X, y + 0.03, zl], [X, y + H * 0.42, zw], 0.007, c); g.seg([X, y + H * 0.45, zw], [X, y + H, zl], 0.007, c);
+        g.seg([X, y + H, zw], top, 0.011, c); g.seg([X, y + H, zl], top, 0.007, c);
+      }
+      for (const z of [zl, zw]) g.box(hw * 2 + 0.03, 0.034, 0.034, c, { x, y: y + H, z });
+      g.truss([x, y + H + 0.07, 0.2], [x, y + H + 0.07, 1.32], 0.075, c, 0.005);
+      for (const z of [0.22, 1.0, 1.3]) g.seg(top, [x, y + H + 0.11, z], 0.0035, 0x3d3a44);
+      g.box(0.13, 0.085, 0.15, PAL.white, { x, y: y + H + 0.11, z: 0.3 });                   // salle des machines
+      g.box(0.136, 0.014, 0.156, c, { x, y: y + H + 0.195, z: 0.3 });
+      m.neon.box(0.022, 0.022, 0.022, 0xff3b3b, { x: top[0], y: top[1] + 0.01, z: top[2] });
+      for (const sx of [-1, 1]) m.win.box(0.03, 0.012, 0.02, 0xfff0c0, { x: x + sx * 0.07, y: y + H - 0.014, z: zw + 0.02 }); // projecteurs
+      g.box(0.085, 0.02, 0.07, 0x3d3a44, { x, y: y + H + 0.015, z: tz });                    // chariot
+      g.box(0.05, 0.05, 0.05, PAL.white, { x: x + 0.035, y: y + H - 0.045, z: tz - 0.07 }); m.win.box(0.04, 0.022, 0.004, 0x9fdcea, { x: x + 0.035, y: y + H - 0.035, z: tz - 0.043 });
+      const hy = y + load;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.seg([x + sx * 0.035, hy + 0.085, tz + sz * 0.025], [x + sx * 0.035, y + H + 0.02, tz + sz * 0.025], 0.0015, 0x3d3a44);
+      g.box(0.18, 0.012, 0.06, PAL.yellow, { x, y: hy + 0.074, z: tz });                     // palonnier
+      container(g, x, hy, tz, rng.pick(CONT));
+    };
+    const cols = [PAL.blue, PAL.red, 0xf2b033, PAL.teal].sort(() => rng() - 0.5);
+    crane(-0.27, cols[0], 1.08, 0.12 + rng() * 0.2); crane(0.27, cols[1], 0.58, 0.2 + rng() * 0.15);
+    m.height = 1.0; return m;
   },
   // ── Nouveaux bâtiments
   chimie(rng) { // complexe chimique : cuves, colonnes, tuyauteries
@@ -527,6 +622,59 @@ export const MODELS = {
       if (h > 2) { m.body.cyl(0.006, 0.01, 0.35, 4, PAL.grey, { x, y: y + h * 1.15, z }); m.neon.box(0.03, 0.03, 0.03, 0xff3b3b, { x, y: y + h * 1.15 + 0.35, z }); }
     }
     m.height = 3.0; return m;
+  },
+  observatoire(rng) {
+    const m = M(); const y = plot(m);
+    const cx = -0.14, cz = -0.1;
+    m.body.cyl(0.34, 0.36, 0.3, 16, PAL.white, { x: cx, y, z: cz });                          // tambour
+    m.body.cyl(0.39, 0.39, 0.025, 16, 0xd0d4dc, { x: cx, y: y + 0.3, z: cz });                // coursive
+    railing(m.body, cx, y + 0.325, cz, 0.38, 0x8e929c, 18, 0.03);
+    for (let k = 0; k < 5; k++) { const a = 0.9 + k * 1.1; m.win.box(0.05, 0.07, 0.012, 0xffe2a8, { x: cx + Math.sin(a) * 0.35, y: y + 0.13, z: cz + Math.cos(a) * 0.35, ry: a }); }
+    m.body.box(0.08, 0.13, 0.03, 0x7f8a96, { x: cx, y, z: cz + 0.345 });
+    // Coupole tournante : calotte à côtes, cimier ouvert, lunette qui dépasse
+    const dome = new Geo();
+    dome.add(new THREE.SphereGeometry(0.33, 16, 5, 0, Math.PI * 2, 0, Math.PI / 2), (x, yy, z, i) => (Math.floor(i / 2) % 2 ? 0xf5f6f9 : 0xe1e5ee));
+    dome.add(new THREE.TorusGeometry(0.325, 0.014, 4, 10, Math.PI * 0.5).rotateZ(0.12).rotateY(-Math.PI / 2).scale(5.5, 1, 1), 0x2a2f45);
+    for (const sx of [-1, 1]) dome.add(new THREE.TorusGeometry(0.335, 0.008, 4, 10, Math.PI * 0.55).rotateZ(0.08).rotateY(-Math.PI / 2), 0xc9cdd6, { x: sx * 0.085 });
+    dome.seg([0, 0.06, 0.04], [0, 0.29, 0.26], 0.04, 0xdfe3ea, 8); dome.seg([0, 0.285, 0.255], [0, 0.3, 0.27], 0.044, 0x3d3a44, 8);
+    dome.cyl(0.34, 0.34, 0.02, 16, 0xc9cdd6, { y: -0.01 });
+    m.parts.push({ id: 'coupole', geo: dome.build(), pivot: [cx, y + 0.335, cz], axis: 'y', speed: 0.05 });
+    // Annexe, petite coupole fixe, mât
+    m.body.box(0.3, 0.15, 0.22, 0xeef2f6, { x: 0.4, y, z: 0.26 }); m.body.box(0.32, 0.02, 0.24, PAL.roofB, { x: 0.4, y: y + 0.15, z: 0.26 });
+    windows(m, 0.3, 0.15, 0.22, y, 3, 1, { x: 0.4, z: 0.26 });
+    m.roofs.push({ x: 0.4, y: y + 0.17, z: 0.26, w: 0.3, d: 0.22, ry: 0, small: true });
+    m.body.cyl(0.1, 0.1, 0.12, 10, PAL.white, { x: 0.46, y, z: -0.3 });
+    m.body.add(new THREE.SphereGeometry(0.1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), (x, yy, z) => (Math.abs(x - 0.46) < 0.025 && z > -0.3 ? 0x2a2f45 : 0xeef0f4), { x: 0.46, y: y + 0.12, z: -0.3 });
+    m.body.pipe([[0.4, y + 0.05, 0.15], [0.4, y + 0.05, -0.02], [0.2, y + 0.05, -0.02]], 0.012, 0xc9c3b8);
+    for (const rf of m.roofs) roofProps(m, rf, rng);
+    lamp(m, -0.3, 0.55, y); lamp(m, 0.62, 0.0, y); car(m, 0.1, 0.52, y, 1.2, rng);
+    m.height = 0.75; return m;
+  },
+  silos(rng) {
+    const m = M(); const y = plot(m);
+    const cap = rng.pick([0xdfe3ea, 0x6fae3e, PAL.roofR, PAL.roofB]), hx = 0.34, hz = -0.02, H = 0.98;
+    const big = [[-0.3, -0.26, 0.17, 0.5], [0.06, -0.26, 0.17, 0.5]], small = [[-0.42, 0.14, 0.11, 0.36], [-0.19, 0.14, 0.11, 0.36], [0.04, 0.14, 0.11, 0.36]];
+    for (const [x, z, r, h] of [...big, ...small]) {
+      // Tôle ondulée : anneaux alternés
+      m.body.add(new THREE.CylinderGeometry(r, r, h, 14, Math.round(h / 0.035)).translate(0, h / 2, 0), (xx, yy) => (Math.floor(yy / 0.035) % 2 ? 0xc9cdd6 : 0xb7bcc6), { x, y, z });
+      m.body.cone(r + 0.012, r * 0.55, 14, cap, { x, y: y + h, z }); m.body.cyl(0.02, 0.02, 0.02, 6, 0x8e929c, { x, y: y + h + r * 0.5, z });
+      m.body.cyl(r + 0.004, r + 0.004, 0.012, 14, 0x8e929c, { x, y, z });
+      ladder(m.body, x, z + r + 0.004, y, y + h, 0);
+      m.body.seg([hx, y + H - 0.04, hz], [x, y + h + r * 0.55, z], 0.011, 0xdfe3ea, 6);         // goulotte depuis la tête d'élévateur
+    }
+    m.body.box(0.5, 0.008, 0.05, 0x8e929c, { x: -0.12, y: y + 0.505, z: -0.43 });             // passerelle
+    for (const dz of [-0.025, 0.025]) m.body.seg([-0.37, y + 0.54, -0.43 + dz], [0.13, y + 0.54, -0.43 + dz], 0.0025, 0x8e929c);
+    // Élévateur à godets : colonne, tête, fosse de réception
+    m.body.box(0.05, H, 0.05, 0xdfe3ea, { x: hx, y, z: hz }); m.body.box(0.09, 0.08, 0.13, cap === 0xdfe3ea ? PAL.roofR : cap, { x: hx, y: y + H - 0.06, z: hz });
+    for (let k = 1; k < 5; k++) m.body.box(0.056, 0.008, 0.056, 0x8e929c, { x: hx, y: y + k * H / 5, z: hz });
+    m.neon.box(0.022, 0.022, 0.022, 0xff3b3b, { x: hx, y: y + H + 0.02, z: hz });
+    m.body.box(0.22, 0.13, 0.2, 0xeee6d8, { x: 0.38, y, z: 0.3 }); m.body.roof(0.25, 0.23, 0.07, cap === 0xdfe3ea ? PAL.roofR : cap, { x: 0.38, y: y + 0.13, z: 0.3 });
+    m.win.box(0.06, 0.04, 0.01, 0xffd890, { x: 0.38, y: y + 0.05, z: 0.402 });
+    m.body.seg([hx, y + 0.02, hz], [0.38, y + 0.1, 0.2], 0.012, 0x8e929c);                     // convoyeur de la fosse
+    // Camion-benne en attente
+    m.body.box(0.07, 0.06, 0.05, PAL.red, { x: -0.1, y: y + 0.012, z: 0.52 }); m.body.box(0.075, 0.05, 0.14, 0xc9cdd6, { x: -0.1, y: y + 0.012, z: 0.41 }); m.body.box(0.06, 0.012, 0.12, 0xe2c25a, { x: -0.1, y: y + 0.06, z: 0.41 });
+    lamp(m, 0.6, -0.2, y); lamp(m, -0.6, -0.05, y);
+    m.height = 1.05; return m;
   },
   pylone() {
     const m = M();
@@ -646,15 +794,8 @@ const DETAILS = {
   },
   solaire(m, rng) {
     const y = 0.035;
-    if (m.grassField) { m.body.box(0.08, 0.07, 0.05, 0xd4d8de, { x: 0.68, y: 0, z: 0.1 }); m.neon.box(0.012, 0.012, 0.004, 0x5aff8a, { x: 0.68, y: 0.055, z: 0.126 }); return; }
-    // Quadrillage des cellules
-    const spots = [[0, 0], [0.42, 0.24], [-0.42, 0.24], [0, -0.48], [0.42, -0.24], [-0.42, -0.24], [0, 0.48]];
-    for (const [x, z] of spots) for (let k = -2; k <= 2; k++) {
-      m.body.box(0.36, 0.004, 0.006, 0x1a2a6a, { x, y: y + 0.13 + k * 0.012, z: z + k * 0.07, rx: -0.18 });
-      m.body.box(0.006, 0.004, 0.36, 0x1a2a6a, { x: x + k * 0.07, y: y + 0.13, z, rx: -0.18 });
-    }
-    m.body.box(0.08, 0.07, 0.05, 0xd4d8de, { x: 0.68, y, z: 0 }); m.neon.box(0.012, 0.012, 0.004, 0x5aff8a, { x: 0.68, y: y + 0.055, z: 0.026 });
-    fenceHex(m.body, 0.82, y, 0xb8bcc6, 0, 0.04);
+    m.body.box(0.08, 0.07, 0.05, 0xd4d8de, { x: 0.66, y, z: 0 }); m.neon.box(0.012, 0.012, 0.004, 0x5aff8a, { x: 0.66, y: y + 0.055, z: 0.026 }); // onduleur
+    if (!m.grassField) fenceHex(m.body, 0.82, y, 0xb8bcc6, 0, 0.04);
   },
   reacteur(m, rng) {
     const y = 0.035;
@@ -707,16 +848,14 @@ const DETAILS = {
   },
   serre(m, rng) {
     const y = 0.035;
-    for (const [x, z] of [[0, 0.3], [-0.27, -0.16], [0.27, -0.16]]) {
-      for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 6; const cx = x + Math.cos(a) * 0.26, cz = z + Math.sin(a) * 0.26; m.body.seg([cx, y, cz], [cx, y + 0.14, cz], 0.005, 0xf2f2f2); m.body.seg([cx, y + 0.14, cz], [x, y + 0.24, z], 0.004, 0xf2f2f2); }
-      m.body.box(0.06, 0.09, 0.01, 0x7f8a96, { x, y, z: z + 0.226 });
-    }
-    barrels(m, 0.5, 0.35, y, rng); crate(m, -0.5, 0.35, y);
+    barrels(m, -0.62, 0.05, y, rng); crate(m, -0.6, -0.08, y); crate(m, 0.05, 0.56, y, 1, 0.3);
+    for (let k = 0; k < 4; k++) m.body.box(0.05, 0.02, 0.03, rng.pick([0x6fae3e, 0xe2607e, 0xf2b033]), { x: -0.2 + k * 0.07, y, z: 0.58 });   // bacs de plants
   },
   ferme(m, rng) {
     const y = 0.035;
-    m.body.seg([-0.16, y, 0.236], [-0.04, y + 0.14, 0.236], 0.004, 0xffffff); m.body.seg([-0.04, y, 0.236], [-0.16, y + 0.14, 0.236], 0.004, 0xffffff); // croix de porte de grange
-    for (let k = 0; k < 4; k++) m.body.cyl(0.035, 0.035, 0.06, 8, 0xe2c25a, { x: 0.35 + (k % 2) * 0.08, y: y + 0.035, z: 0.15 + Math.floor(k / 2) * 0.08, rz: Math.PI / 2 }); // bottes de foin
+    m.body.seg([-0.2, y + 0.01, 0.242], [-0.1, y + 0.135, 0.242], 0.004, 0xffffff); m.body.seg([-0.1, y + 0.01, 0.242], [-0.2, y + 0.135, 0.242], 0.004, 0xffffff); // croix de porte de grange
+    ladder(m.body, 0.3, -0.113, y, y + 0.46, 0);
+    for (let k = 0; k < 4; k++) m.body.cyl(0.035, 0.035, 0.06, 8, 0xe2c25a, { x: -0.42 + (k % 2) * 0.08, y: y + 0.035, z: 0.33 + Math.floor(k / 2) * 0.08, rz: Math.PI / 2 }); // bottes de foin
     m.body.box(0.07, 0.05, 0.1, 0xd8433a, { x: -0.45, y: y + 0.02, z: -0.3 }); m.body.box(0.06, 0.05, 0.04, 0x3a3f55, { x: -0.45, y: y + 0.07, z: -0.33 }); // tracteur
     for (const [x, z] of [[-0.48, -0.25], [-0.48, -0.36], [-0.42, -0.25], [-0.42, -0.36]]) m.body.cyl(0.022, 0.022, 0.016, 8, DARKM, { x, y: y + 0.022, z, rz: Math.PI / 2 });
     fenceHex(m.body, 0.82, y, 0xd8c8a8, 1, 0.045);
@@ -725,15 +864,11 @@ const DETAILS = {
   verger(m) { fenceHex(m.body, 0.85, 0.01, 0xb89a6a, 1, 0.04); },
   port(m, rng) {
     const y = 0.035;
-    // Grues à flèche en treillis
-    for (const x of [-0.3, 0.3]) {
-      m.body.truss([x, y + 0.62, 0.22], [x, y + 0.62, 1.12], 0.07, PAL.yellow, 0.004);
-      m.body.seg([x, y + 0.62, 0.4], [x, y + 0.85, 0.5], 0.006, DARKM); m.body.seg([x, y + 0.85, 0.5], [x, y + 0.66, 1.1], 0.003, DARKM);
-      m.body.seg([x, y + 0.6, 0.95], [x, y + 0.32, 0.95], 0.002, DARKM); m.body.box(0.06, 0.012, 0.04, DARKM, { x, y: y + 0.31, z: 0.95 });
-    }
     for (let k = 0; k < 6; k++) m.body.cyl(0.012, 0.014, 0.025, 6, DARKM, { x: -0.45 + k * 0.18, y: 0.04, z: 0.82 });            // bittes d'amarrage
-    for (const x of [-0.5, 0.5]) { m.body.cyl(0.008, 0.01, 0.5, 4, 0xe8e4ec, { x, y, z: 0.2 }); m.win.box(0.05, 0.01, 0.05, LIGHT, { x, y: y + 0.5, z: 0.2 }); }
-    m.body.box(0.08, 0.06, 0.17, 0xf2f0ea, { x: 0.55, y: y + 0.01, z: -0.1 }); m.body.box(0.08, 0.05, 0.05, 0x3a6fd8, { x: 0.55, y: y + 0.01, z: 0.02 });
+    for (const x of [-0.56, 0.56]) { m.body.cyl(0.008, 0.01, 0.55, 4, 0xe8e4ec, { x, y, z: 0.1 }); m.body.box(0.09, 0.012, 0.03, 0xe8e4ec, { x, y: y + 0.55, z: 0.1 }); m.win.box(0.08, 0.01, 0.02, LIGHT, { x, y: y + 0.54, z: 0.1 }); } // mâts d'éclairage
+    // Tracteur portuaire avec remorque chargée, entre les piles et le quai
+    m.body.box(0.05, 0.05, 0.05, 0xf2b033, { x: -0.36, y: y + 0.012, z: 0.58 }); m.body.box(0.2, 0.012, 0.06, DARKM, { x: -0.22, y: y + 0.014, z: 0.58 });
+    container(m.body, -0.2, y + 0.026, 0.58, rng.pick(CONT));
   },
   phare(m, rng) {
     railing(m.body, 0, 0.99, 0, 0.12, DARKM, 14, 0.035);
@@ -883,7 +1018,14 @@ export function vehicleGeo(kind, rng = makeRng(kind)) {
     g.box(0.152, 0.012, 0.442, 0x3a3640, { y: 0.03 });                                       // longrines
     const pal = [[0xd8433a, 0x3fa86b], [0x3fa86b, 0xd8433a], [0x3fa86b, 0x3fa86b], [0xd8433a, 0xf2b033], [0x3a6fd8, 0xd8433a], [0xd8433a, 0xd8433a]];
     const c = rng.pick(pal);
-    for (const [z, col] of [[-0.105, c[0]], [0.105, c[1]]]) {
+    if (rng() < 0.3) {                                                                       // wagon-citerne
+      const col = rng.pick([0xf5f2ed, 0x3a3640, 0xf2b033, 0x3fb7a8]);
+      g.cyl(0.062, 0.062, 0.38, 12, col, { y: 0.122, z: -0.19, rx: Math.PI / 2 });
+      for (const z of [-0.19, 0.19]) g.ball(0.062, col, { y: 0.122, z, sz: 0.35 }, 1);
+      for (const z of [-0.1, 0.1]) g.cyl(0.064, 0.064, 0.012, 12, shade(col, 0.7), { y: 0.122, z: z - 0.006, rx: Math.PI / 2 });
+      g.cyl(0.022, 0.022, 0.02, 8, SILVER, { y: 0.18 }); g.box(0.03, 0.004, 0.3, 0x3a3640, { y: 0.184 });
+      for (const z of [-0.14, 0.14]) g.box(0.13, 0.03, 0.02, 0x3a3640, { y: 0.056, z });
+    } else for (const [z, col] of [[-0.105, c[0]], [0.105, c[1]]]) {
       const lo = shade(col, 0.78), hi = shade(col, 1.12);
       g.box(0.14, 0.12, 0.2, col, { y: 0.056, z });
       for (let k = 0; k < 9; k++) for (const sx of [-1, 1]) g.box(0.006, 0.108, 0.01, lo, { x: sx * 0.072, y: 0.062, z: z - 0.088 + k * 0.022 }); // tôle ondulée
@@ -942,19 +1084,22 @@ export function vehicleGeo(kind, rng = makeRng(kind)) {
     for (const sx of [-1, 1]) g.box(0.006, 0.03, 0.02, D, { x: sx * 0.16, y: 0.03, z: 0.78 });
   } else if (kind === 'voilier') {
     const hull = new THREE.CylinderGeometry(0.06, 0.06, 0.4, 6); hull.rotateX(Math.PI / 2); hull.scale(1, 0.5, 1);
-    g.add(hull, (x, y) => (y < 0.0 ? 0x3a6fd8 : PAL.white), { y: 0.02 });
+    const hc = rng.pick([0x3a6fd8, 0xd8433a, 0x2f8f9a, 0x2f3a55]), sc = rng.pick([0xf6d8c0, 0xf2b033, 0xe2607e, 0x9fdcea]);
+    g.add(hull, (x, y) => (y < 0.0 ? hc : PAL.white), { y: 0.02 });
     g.cone(0.05, 0.1, 6, PAL.white, { z: 0.24, rx: Math.PI / 2, y: 0.03 });
     g.box(0.07, 0.035, 0.12, 0xf4efe6, { y: 0.045, z: -0.04 }); win.box(0.072, 0.012, 0.08, GLASS, { y: 0.06, z: -0.04 }); // cabine
     g.box(0.1, 0.006, 0.36, 0xc89a64, { y: 0.045 });                                         // pont en teck
     g.box(0.008, 0.45, 0.008, PAL.wood, { y: 0.03 });
     g.seg([0, 0.1, 0], [0, 0.1, -0.16], 0.004, PAL.wood);                                    // bôme
     g.add(fromTris([[0, 0.1, -0.15], [0, 0.48, 0.0], [0, 0.1, 0.0]]), 0xffffff, {}); g.add(fromTris([[0, 0.1, -0.15], [0, 0.1, 0.0], [0, 0.48, 0.0]]), 0xf0ece4, {});
-    g.add(fromTris([[0, 0.08, 0.02], [0, 0.42, 0.01], [0, 0.06, 0.2]]), 0xf6d8c0, {}); g.add(fromTris([[0, 0.08, 0.02], [0, 0.06, 0.2], [0, 0.42, 0.01]]), 0xf0d0b8, {}); // foc
+    g.add(fromTris([[0, 0.08, 0.02], [0, 0.42, 0.01], [0, 0.06, 0.2]]), sc, {}); g.add(fromTris([[0, 0.08, 0.02], [0, 0.06, 0.2], [0, 0.42, 0.01]]), shade(sc, 0.94), {}); // foc
     g.seg([0, 0.48, 0], [0, 0.05, 0.22], 0.0015, 0x8a8f99); g.seg([0, 0.48, 0], [0, 0.05, -0.18], 0.0015, 0x8a8f99); // haubans
     win.box(0.01, 0.01, 0.01, TAIL, { y: 0.49 });
   } else if (kind === 'ballon') {
     const prof = [[0.0, 0], [0.06, 0.02], [0.2, 0.17], [0.3, 0.38], [0.31, 0.52], [0.27, 0.66], [0.16, 0.77], [0.0, 0.81]];
-    g.lathe(prof, 16, (x, y, z) => { const a = Math.atan2(z, x); const b = Math.floor((a + Math.PI) / (Math.PI / 8)) % 2; return y > 0.86 ? 0xd8433a : b ? 0xf28c3a : 0xfaf4ea; }, { y: 0.2 });
+    const [c1, c2, c3] = rng.pick([[0xf28c3a, 0xfaf4ea, 0xd8433a], [0x3a6fd8, 0xfaf4ea, 0xf2b033], [0xe2607e, 0xffe0a8, 0x7f5d9e], [0x3fb7a8, 0xfaf4ea, 0xf07a2e], [0xd8433a, 0xf2c94c, 0x3a6fd8]]);
+    const twist = rng() < 0.4 ? 5 : 0;                                                       // fuseaux droits ou en spirale
+    g.lathe(prof, 16, (x, y, z) => { const a = Math.atan2(z, x); const b = Math.floor((a + Math.PI) / (Math.PI / 8) + y * twist + 0.5) % 2; return y > 0.86 ? c3 : b ? c1 : c2; }, { y: 0.2 });
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.seg([Math.cos(a) * 0.06, 0.22, Math.sin(a) * 0.06], [Math.cos(a) * 0.036, 0.075, Math.sin(a) * 0.036], 0.0018, 0x5a4a3a); } // suspentes
     g.box(0.08, 0.06, 0.08, 0xa0743e, { y: 0.0 });                                           // nacelle en osier
     for (let k = 0; k < 4; k++) g.box(0.082, 0.004, 0.082, 0x7a5232, { y: 0.012 + k * 0.014 });
