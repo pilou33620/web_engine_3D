@@ -1,14 +1,15 @@
 // ─────────────────────────────────────────────────────────────
-//  Terrain : piliers hexagonaux (dessus biseauté + flancs blancs), eau, lave.
+//  Terrain : piliers hexagonaux (dessus biseauté + flancs clairs), îlots de marais, banquise, eau.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { CORNERS, DIRS } from './hex.js';
 import { BIOMES } from './biomes.js';
-import { makeRng } from './noise.js';
+import { makeRng, makeNoise2D } from './noise.js';
 import { U, surfaceMaterial, NOISE_GLSL, ATMOS_PARS, atmosGLSL } from './shared.js';
 
 const BOTTOM = -3.2;   // base des piliers en bordure de carte
 const INNER = 0.9;     // rayon du dessus (le reste = biseau lumineux)
+const UP = [0, 1, 0];
 const _c = new THREE.Color(), _c2 = new THREE.Color();
 // 1 herbe · 2 sable · 3 terre craquelée · 4 roche · 5 neige · 6 boue/volcan
 const SOIL = { grass: 1, meadow: 1, forest: 1, jungle: 1, tundra: 1, beach: 2, desert: 2, shallow: 2, deep: 2, savanna: 3, rock: 4, snow: 5, marsh: 6, volcanic: 7 };
@@ -41,6 +42,23 @@ export class MeshBuilder {
   }
 }
 
+/** Galette irrégulière (plaque de glace, îlot) : dessus plat et jupe évasée vers le bas. */
+function slab(mb, rng, x, z, r, yTop, yBot, flare, top, side, soil) {
+  const n = rng.int(5, 7), a0 = rng() * 6.283, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i + rng() * 0.6) / n * 6.283, rr = r * (0.7 + rng() * 0.45);
+    pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
+  const ctr = [x, yTop, z];
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
+    const a = [x + ax, yTop, z + az], b = [x + bx, yTop, z + bz];
+    mb.soil = soil; mb.tri(ctr, a, b, top, top, top, UP);
+    mb.soil = 0;
+    mb.quad(a, b, [x + bx * flare, yBot, z + bz * flare], [x + ax * flare, yBot, z + az * flare], side, side, side, side, [ax + bx, 0.5, az + bz]);
+  }
+}
+
 export class Terrain {
   constructor(engine) {
     this.engine = engine;
@@ -66,7 +84,7 @@ export class Terrain {
   }
 
   rebuildPillars() {
-    if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); }
+    for (const m of [this.mesh, this.ice]) if (m) { this.group.remove(m); m.geometry.dispose(); }
     this.buildPillars();
     this.buildDepthTexture();
     this.buildLava();
@@ -74,17 +92,17 @@ export class Terrain {
 
   dispose() {
     for (const o of [...this.group.children]) { this.group.remove(o); o.geometry?.dispose(); }
-    this.mesh = this.water = this.lava = null;
+    this.mesh = this.ice = this.water = this.lava = null;
   }
 
-  /** Couleur du dessus d'une cellule (avec variation douce). */
-  topColor(c, rng) {
+  /** Couleur du dessus d'une cellule : variation par tuile + grandes nappes de teinte cohérentes. */
+  topColor(c, rng, tint) {
     const b = BIOMES[c.biome] || BIOMES.grass;
     let hex = b.top;
     if (b.alt) hex = b.alt[Math.floor(rng() * b.alt.length)];
     _c.setHex(hex);
-    const v = 0.93 + rng() * 0.12;
-    _c.multiplyScalar(v);
+    const n = tint(c.x * 0.09, c.z * 0.09);
+    _c.offsetHSL(n * 0.015, 0, 0).multiplyScalar(0.95 + rng() * 0.08 + n * 0.05);
     // Petites taches plus jaunes sur les prairies
     if ((c.biome === 'grass' || c.biome === 'meadow') && rng() < 0.25) _c.lerp(_c2.setHex(0xc9c95a), 0.35);
     if (c.biome === 'savanna' && rng() < 0.3) _c.lerp(_c2.setHex(0x9a9a45), 0.35);
@@ -92,21 +110,28 @@ export class Terrain {
   }
 
   buildPillars() {
-    const grid = this.grid, mb = new MeshBuilder();
-    const rng = makeRng(grid.seed + ':terrain');
-    const UP = [0, 1, 0];
+    const grid = this.grid, mb = new MeshBuilder(), ice = new MeshBuilder();
+    const rng = makeRng(grid.seed + ':terrain'), tint = makeNoise2D(grid.seed + ':tint');
+    const WHITE = new THREE.Color(0xffffff), level = (a, b) => b && Math.abs(a.h - b.h) < 0.03;
+    const tops = grid.cells.map(c => this.topColor(c, rng, tint));
     for (const c of grid.cells) {
       const b = BIOMES[c.biome] || BIOMES.grass;
       const h = c.h, cx = c.x, cz = c.z;
-      const top = this.topColor(c, rng);
-      const topIn = top.clone().multiplyScalar(0.96);
-      const side = new THREE.Color(b.side);
-      const sideDark = side.clone().multiplyScalar(0.74);
+      const top = tops[c.i];
+      const side = new THREE.Color(b.side).multiplyScalar(0.96 + rng() * 0.05);
+      const foot = side.clone().multiplyScalar(0.66);
+      const cap = top.clone().multiplyScalar(0.78);
       const center = [cx, h, cz];
       const inner = CORNERS.map(([x, z]) => [cx + x * INNER, h, cz + z * INNER]);
+      // Le coin i touche les voisins i-1 et i : on y fond un peu leur teinte (transition douce entre biomes)
+      const cc = inner.map((_, i) => {
+        const k = top.clone().multiplyScalar(0.96);
+        for (const nb of [c.n[(i + 5) % 6], c.n[i]]) if (level(c, nb)) k.lerp(tops[nb.i], 0.2);
+        return k;
+      });
       // Dessus (texture procédurale selon le biome)
       mb.soil = SOIL[c.biome] || 0;
-      for (let i = 0; i < 6; i++) mb.tri(center, inner[i], inner[(i + 1) % 6], top, topIn, topIn, UP);
+      for (let i = 0; i < 6; i++) mb.tri(center, inner[i], inner[(i + 1) % 6], top, cc[i], cc[(i + 1) % 6], UP);
       mb.soil = 0;
       // Biseau + flancs, arête par arête
       for (let i = 0; i < 6; i++) {
@@ -114,10 +139,13 @@ export class Terrain {
         const nh = nb ? nb.h : BOTTOM;
         const drop = h - nh;
         const cliff = drop > 0.03, big = drop > 0.2;
-        const bev = big ? 0.045 : cliff ? 0.025 : 0.01;
+        const bev = big ? 0.05 : cliff ? 0.028 : 0.01;
         const rimK = c.biome === 'volcanic' ? 0.18 : c.h < 0 ? 0.25 : 0.6;
-        const rim = big ? top.clone().lerp(_c2.setHex(0xffffff), rimK)
-          : cliff ? top.clone().lerp(_c2.setHex(0xffffff), 0.28) : top.clone().multiplyScalar(1.05);
+        // Liseré clair en haut des marches et entre deux biomes ; ombre au pied d'une tuile plus haute
+        const rim = big ? top.clone().lerp(WHITE, rimK)
+          : cliff ? top.clone().lerp(WHITE, 0.28)
+          : drop < -0.03 ? top.clone().multiplyScalar(drop < -0.2 ? 0.72 : 0.88)
+          : nb.biome !== c.biome && h >= 0 ? top.clone().lerp(WHITE, 0.16) : top.clone().multiplyScalar(1.05);
         const o0 = [cx + CORNERS[i][0], h - bev, cz + CORNERS[i][1]];
         const o1 = [cx + CORNERS[j][0], h - bev, cz + CORNERS[j][1]];
         const a = Math.PI / 3 * i;
@@ -125,20 +153,36 @@ export class Terrain {
         mb.quad(inner[i], inner[j], o1, o0, rim, rim, rim, rim, [outN[0], 1, outN[2]]);
         if (cliff) {
           const yb = Math.max(nh - 0.06, BOTTOM); // descend un peu sous le voisin : aucune fente visible
-          const b0 = [o0[0], yb, o0[2]], b1 = [o1[0], yb, o1[2]];
-          // Dégradé : plus sombre en bas (occlusion ambiante simulée)
-          const t = Math.min(1, (h - yb) / 2.5);
-          const bottomCol = side.clone().lerp(sideDark, 0.35 + 0.65 * t);
-          mb.quad(o0, o1, b1, b0, side, side, bottomCol, bottomCol, outN);
+          const row = (y) => [[o0[0], y, o0[2]], [o1[0], y, o1[2]]];
+          let [p0, p1] = [o0, o1];
+          const band = (y, ca, cb) => { const [q0, q1] = row(y); mb.quad(p0, p1, q1, q0, ca, ca, cb, cb, outN); p0 = q0; p1 = q1; };
+          // Couche de sol colorée sous l'arête, flanc clair, puis ombre concentrée au pied
+          if (big && h > 0) band(h - bev - 0.07, cap, cap);
+          if (p0[1] - yb > 0.5) band(yb + 0.42, side, side);
+          band(yb, side, _c.copy(side).lerp(foot, Math.min(1, (p0[1] - yb) / 0.4)).clone());
         }
       }
+      // Marais : îlots herbeux qui dépassent de l'eau brune
+      if (c.biome === 'marsh' && h < 0) for (let k = rng.int(1, 2); k > 0; k--) {
+        const a = rng() * 6.283, d = 0.2 + rng() * 0.3;
+        slab(mb, rng, cx + Math.cos(a) * d, cz + Math.sin(a) * d, 0.2 + rng() * 0.16, 0.035, h, 1.5, _c.setHex(0x86a84a).multiplyScalar(0.9 + rng() * 0.2).clone(), top, 1);
+      }
+      // Banquise : plaques flottantes irrégulières (maillage à part, qui suit le niveau de l'eau)
+      if (c.ice && h < 0) for (let k = rng() < 0.45 ? 2 : 1; k > 0; k--) {
+        const a = rng() * 6.283, d = k > 1 ? 0.5 : rng() * 0.15;
+        slab(ice, rng, cx + Math.cos(a) * d, cz + Math.sin(a) * d, k > 1 ? 0.28 : 0.5 + rng() * 0.3, 0.045, -0.12, 0.9, _c.setHex(0xf4f9fc).multiplyScalar(0.96 + rng() * 0.04).clone(), _c2.setHex(0x9fd6e6).clone(), 5);
+      }
     }
-    const geo = mb.build();
-    this.mesh = new THREE.Mesh(geo, this.material);
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    this.mesh.name = 'pillars';
-    this.group.add(this.mesh);
+    const add = (builder, name) => {
+      const m = new THREE.Mesh(builder.build(), this.material);
+      m.castShadow = m.receiveShadow = true;
+      m.name = name;
+      this.group.add(m);
+      return m;
+    };
+    this.mesh = add(mb, 'pillars');
+    this.ice = add(ice, 'ice');
+    if (this.water) this.ice.position.y = this.water.position.y;
   }
 
   /** Texture de profondeur pour l'eau : R = profondeur, G = boue (marais), B = froid. */
@@ -207,14 +251,14 @@ export class Terrain {
           float depth = mix(1.0, dt.r, inside);
           float mud = dt.g * inside;
           vec3 wc = mix(uShallow, uDeep, smoothstep(0.03, 0.6, depth));
-          wc = mix(wc, uDeep * vec3(0.7, 0.85, 1.0), smoothstep(0.6, 1.0, depth) * 0.6);
-          wc = mix(wc, uMud, mud * 0.8);
+          wc = mix(wc, uDeep * vec3(0.45, 0.6, 0.85), smoothstep(0.45, 1.0, depth) * 0.75);
+          wc = mix(wc, uMud, mud * 0.9);
           float n1 = vnoise(vWPos.xz * 2.6 + vec2(uTime * 0.35, uTime * 0.21));
           float n2 = vnoise(vWPos.xz * 5.3 - vec2(uTime * 0.27, -uTime * 0.31));
           float shore = 1.0 - smoothstep(0.0, 0.11, depth);
           float landW = (1.0 - smoothstep(0.0, 0.03, depth)) * inside;
           float foam = smoothstep(0.62, 0.8, n1 * 0.6 + n2 * 0.4) * shore * (1.0 - mud) * (1.0 - landW * clamp(uFlood * 3.0, 0.0, 1.0));
-          float flecks = smoothstep(0.9, 0.97, vnoise(vWPos.xz * 1.1 + vec2(uTime * 0.12, uTime * 0.05))) * uFlecks * smoothstep(0.2, 0.6, depth);
+          float flecks = smoothstep(0.86, 0.95, vnoise(vWPos.xz * 1.1 + vec2(uTime * 0.12, uTime * 0.05))) * uFlecks * smoothstep(0.2, 0.6, depth);
           // Crue : eau boueuse au-dessus des terres basses
           wc = mix(wc, uMud * 1.15, landW * uFlood * 0.75);
           float rip = (ripples(vWPos.xz, 2.3, 1.4) + ripples(vWPos.xz + 17.0, 3.7, 1.9)) * uRain;
@@ -222,8 +266,11 @@ export class Terrain {
           float wl = sin(depth * 75.0 - uTime * 1.7 + n1 * 3.0);
           float waves = smoothstep(0.82, 0.98, wl) * (1.0 - smoothstep(0.03, 0.17, depth)) * smoothstep(0.0, 0.025, depth) * (1.0 - mud) * (1.0 - landW);
           foam = max(foam, waves * 0.8);
+          // Liseré d'écume permanent collé au rivage
+          foam = max(foam, smoothstep(0.004, 0.02, depth) * (1.0 - smoothstep(0.03, 0.06, depth)) * (0.45 + 0.55 * n2) * (1.0 - mud) * inside);
           diffuseColor.rgb = mix(wc, vec3(1.0), clamp(foam * 0.85 + flecks * 0.6 + rip * 0.55, 0.0, 1.0));
-          diffuseColor.a = max(mix(0.28, 0.97, smoothstep(0.0, 0.55, depth)), foam);
+          // Marais : eau brune assez opaque malgré la faible profondeur
+          diffuseColor.a = max(max(mix(0.28, 0.97, smoothstep(0.0, 0.55, depth)), foam), mud * 0.72);
           // Gel : la glace prend depuis les rivages (et partout en zone froide)
           float iceM = uIce * (1.0 - smoothstep(0.08 + dt.b * 0.5, 0.3 + dt.b * 0.6, depth));
           float crack = smoothstep(0.02, 0.0, abs(vnoise(vWPos.xz * 2.2) - 0.5)) * 0.25;
@@ -233,6 +280,8 @@ export class Terrain {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // Couleur propre de l'eau (diffusion sous la surface) : la mer reste bleue même sous une lumière chaude
           totalEmissiveRadiance += diffuseColor.rgb * (0.32 * (1.0 - uNight * 0.8)) * (1.0 - iceM);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.75, mud); // eau vaseuse : mate, sans reflet de ciel`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           vec2 wp = vWPos.xz; float tt = uTime;
           vec3 dn = vec3(sin(wp.x * 1.7 + tt * 1.3) * 0.5 + sin(wp.x * 3.1 - wp.y * 2.3 + tt * 2.1) * 0.35, 0.0,
@@ -240,7 +289,7 @@ export class Terrain {
           normal = normalize(normal + (viewMatrix * vec4(dn * 0.09 * uWave * (1.0 - iceM), 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>
           float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky * 1.08, fres * 0.75);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky * 1.08, fres * 0.75 * (1.0 - mud * 0.7));
           gl_FragColor.a = max(gl_FragColor.a, fres * 0.9);
           // Reflet du soleil : traînée scintillante sur les vaguelettes
           vec3 Vv = normalize(vViewPosition);
@@ -265,11 +314,12 @@ export class Terrain {
     this.group.add(this.floor);
   }
 
-  /** Lave : disques lumineux (HDR) sur les cellules en fusion. */
   /** La lave (surface animée, coulées, halos, lumière) est gérée par le module Volcano. */
   buildLava() { this.engine.volcano?.build(this.grid); }
 
 
   update(dt, t) {
+    // La banquise flotte : elle suit les crues
+    if (this.ice && this.water) this.ice.position.y = this.water.position.y;
   }
 }

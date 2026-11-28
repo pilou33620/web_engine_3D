@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  Générateur de cartes hexagonales à graine.
 //  Produit une HexGrid dont chaque cellule a : h (hauteur du dessus, <0 = sous l'eau),
-//  biome, temp (0 froid → 1 chaud), moist (humidité), et des drapeaux (coast, lava, ice, reef).
+//  biome, temp (0 froid → 1 chaud), moist (humidité), et des drapeaux (coast, lava, ice, fresh = rivière/lac).
 //  Climat : le nord (z négatif) est froid, le sud est chaud → tous les biomes sur une carte.
 // ─────────────────────────────────────────────────────────────
 import { HexGrid, hexDistance } from './hex.js';
@@ -46,7 +46,8 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
       const mesa = smoothstep(0.72, 0.86, nH(c.x * 0.085, c.z * 0.085) * 0.5 + 0.5) * smoothstep(0.08, 0.3, t);
       const hi = Math.max(mountain, mesa * 0.7);
       if (hi > 0.1) {
-        h = 0.55 + hi * 3.3 + nX(c.x * 0.4, c.z * 0.4) * 0.3 + (rng() < 0.3 ? (rng() - 0.5) * 0.6 : 0);
+        // Peu de bruit fin : de larges terrasses lisibles plutôt qu'un hérisson de piliers
+        h = 0.55 + hi * 3.3 + nX(c.x * 0.4, c.z * 0.4) * 0.12;
         h = Math.round(h / 0.28) * 0.28;
         h = Math.max(h, 0.56);
       }
@@ -55,10 +56,27 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
     c.temp = clamp(0.5 + 0.8 * lat + nT(c.x * 0.05, c.z * 0.05) * 0.1 - Math.max(0, c.h - 1) * 0.035, 0, 1);
   }
 
-  // ── Biomes terrestres
+  // ── Rivières : un lac au pied des reliefs, puis le chemin le plus bas jusqu'à la mer
+  const lowland = (c) => c && c.h >= 0 && c.h < 0.5;
+  const sea = grid.cells.filter(c => c.h < 0);
+  const sources = [];
+  for (const c of grid.cells.filter(c => lowland(c) && grid.within(c, 3).every(n => n.h >= 0)).sort((a, b) => b.e - a.e)) {
+    if (sources.length < (shape === 'ile' ? 2 : 3) && sources.every(s => hexDistance(s, c) > radius * 0.4)) sources.push(c);
+  }
+  for (const src of sources) {
+    const wet = (c, h) => { c.h = h; c.biome = 'shallow'; c.fresh = true; };
+    const mouth = sea.reduce((m, c) => hexDistance(c, src) < hexDistance(m, src) ? c : m, sea[0]);
+    // Le bruit dans le coût fait serpenter le lit au lieu de tracer une ligne droite
+    const bed = mouth && grid.path(src, mouth, (a, b) => b.h < 0 ? 1 : lowland(b) ? 1 + (b.e - SEA) * 8 + (nX(b.x * 0.45, b.z * 0.45) + 1) * 1.5 : Infinity);
+    for (const n of [src, ...src.n.filter(n => lowland(n) && rng() < 0.6)]) wet(n, -0.29);
+    for (const c of bed || []) { if (c.h < 0 && !c.fresh) break; wet(c, -0.14); }
+  }
+
+  // ── Biomes terrestres (léger tremblé par tuile : les frontières s'entremêlent)
   for (const c of grid.cells) {
     if (c.h < 0) continue;
-    const T = c.temp, M = c.moist;
+    const jit = nX(c.x * 0.8 + 5, c.z * 0.8) * 0.03;
+    const T = c.temp + jit, M = c.moist - jit;
     if (c.h >= 2.9) c.biome = T < 0.45 ? 'snow' : 'rock';
     else if (T < 0.2) c.biome = 'snow';
     else if (T < 0.33) c.biome = 'tundra';
@@ -73,9 +91,10 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
   }
   for (const c of grid.cells) {
     if (c.h < 0) continue;
-    if (c.coast && c.h < 0.3 && c.temp > 0.36 && c.biome !== 'rock') c.biome = 'beach';
+    // Plage : seulement face à la mer, et une marche plus bas que l'arrière-pays
+    if (c.h < 0.2 && c.temp > 0.36 && c.biome !== 'rock' && c.n.some(n => n && n.h < 0 && !n.fresh && n.biome !== 'marsh')) { c.biome = 'beach'; c.h = 0.07; }
     const marshN = nX(c.x * 0.09 + 40, c.z * 0.09) * 0.5 + 0.5;
-    if (!c.coast && c.h < 0.4 && c.temp > 0.36 && c.temp < 0.7 && marshN > 0.72 && c.moist > 0.45) {
+    if (!c.coast && c.h < 0.4 && c.temp > 0.3 && c.temp < 0.7 && marshN > 0.64 && c.moist > 0.42) {
       c.biome = 'marsh'; c.h = -0.05;
     }
   }
@@ -84,7 +103,8 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
   for (const c of grid.cells) {
     if (c.h >= 0 || c.biome === 'marsh') continue;
     if (c.h > -0.65 && c.temp > 0.6 && nX(c.x * 0.3, c.z * 0.3) > 0.05) c.biome = 'reef';
-    if (c.temp < 0.24 && rng() < 0.55) c.ice = true;
+    // Banquise : serrée le long des côtes froides, en plaques éparses au large
+    if (c.temp < 0.26 && (grid.within(c, 2).some(n => n.h >= 0) ? rng() < 0.8 : nX(c.x * 0.16 + 90, c.z * 0.16) > 0.3)) c.ice = true;
   }
 
   // ── Volcan : sur la terre la plus haute d'une zone tempérée/chaude
