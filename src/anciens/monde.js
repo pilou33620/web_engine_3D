@@ -4,6 +4,9 @@ export const couleurDe = id => ROYAUMES[id] || '#888';
 export const palier = { n: 0 };
 export const palierRoyaume = () => palier.n;
 export const posArmee = () => null;
-export const batiPose = () => null;
+/** Les bâtiments posés : id → { mesh (un repère : position, rotation, échelle 0,1), rel (relevés de maillageBatiment) }. Rempli par Anciens.js. */
+export const batis = new Map();
+export const batiPose = id => batis.get(id);
+export const estArrete = () => false;
 export const animerPose = () => {};
 export const oublierPose = () => {};

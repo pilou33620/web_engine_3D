@@ -24,6 +24,13 @@ for (const ep of eres) {
       remparts: E?.villes[0]?.fortif || 0, forts: E?.forts.length || 0, sieges: E?.sieges.length || 0, flottes: E?.flottes.length || 0,
       agents: A.agents.length, tours: A.tours.length, ennemis: A.ennemis.length, ere: document.querySelector('#ere').textContent };
   }, ep);
+  // la vie des quartiers près du regard, les scènes de marine
+  if (n.remparts) Object.assign(n, await p.evaluate(async () => {
+    const A = hexa.anciens, c = A.constructor.pos(A.etat.villes[0].case); hexa.rig.focus(c.x, c.z, 9);
+    await new Promise(f => setTimeout(f, 2500));
+    const marine = ['bataille', 'abordage', 'depart'].filter(g => A.marine(g)).length; A.marine('calme');
+    return { quartiers: A.quartiers().proches, persos: A.quartiers().persos, marine };
+  }));
   await p.waitForTimeout(1500);
   await p.screenshot({ path: `${out}/${ep}.png` });
   if (process.argv[4]) for (const quoi of ['ville', 'fort', 'mer', 'defense']) {
@@ -37,7 +44,7 @@ for (const ep of eres) {
     await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/${ep}-${quoi}.png` });
   }
   const attendu = { gaulois: 20, romain: 20, ancien: 71, lumieres: 71, empire: 71, industrie: 71, moderne: 10 }[ep];
-  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) || (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20));
+  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && n.quartiers > 0 && n.persos > 0 && n.marine === 3));
   const ok = !errs.length && n.types >= attendu - 6 && vivant;
   if (!ok) echec = 1;
   console.log(ok ? 'OK ' : 'ÉCHEC', ep, JSON.stringify(n), errs.slice(0, 3).join(' | '));

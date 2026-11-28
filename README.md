@@ -71,6 +71,12 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Vie :** artisans, passants, charrettes et bêtes de chaque bâtiment, ailes du moulin, drapeaux, fumées, barrière de la douane qui s'ouvre, phare qui éclaire la nuit.
 - **Monde vivant (`Anciens.js`) :** remparts de la capitale (porte sur chaque route), fort assiégé et son camp, flottes en mer, espion, agents,
   tours qui tirent sur une colonne d'ennemis. Ce sont les modules de web_engine eux-mêmes qui tournent sur la grille du moteur (mêmes hexagones), avec ses matériaux.
+- **Vie des quartiers (`quartiers.js` de web_engine, entier) :** près du regard (caméra à moins de 30), maisons, tavernes, boulangeries, écoles, marché et mairie
+  s'animent : jour de marché, promeneurs, linge, jardinières, fenêtres et lanternes le soir, allumeur de réverbères. Elle suit les bâtiments posés ou démolis.
+- **Marine (panneau « Carte ») :** bataille navale phase par phase, abordage d'un marchand par le corsaire, départ d'une flotte vers l'horizon ; les étiquettes
+  de web_engine (effectifs, effets) sont affichées.
+- **Antiquité :** web_engine n'a ni remparts, ni fort, ni flotte, ni agent pour cette période. On y montre ceux de 1700 au plus bas niveau
+  (palissade, redoute de terre, corvettes), pour voir ; à remplacer quand web_engine en aura d'antiques.
 - **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
   « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
@@ -79,9 +85,9 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 
 ### Les fichiers de `src/anciens/`
 - **Copiés tels quels de `web_engine/lib/rendu` (`npm run anciens` les recopie) :** `modeles`, `antiques`, `remparts`, `forts`, `sieges`, `guerre_commun`, `marine`,
-  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, et `toon0` (le `toon.js` d'origine).
+  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, et `toon0` (le `toon.js` d'origine).
 - **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain), `toon` (ses matériaux),
-  `vie` (ses particules et sa météo), `modernes` (l'assembleur, sans les bâtiments modernes), `monde`, `etiquettes`, `nuit`, `eau`, `traces` (presque vides).
+  `vie` (ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
 ## Performances

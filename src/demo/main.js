@@ -274,10 +274,16 @@ function incendier(c) {
   e.buildings.remove(c); e.buildings.add(c, it.type + '_ruine', { rot: it.rot, animate: false });
   return e.anciens.evenement('incendie', c);
 }
+// Scènes de marine de web_engine : la caméra se tourne vers la scène
+seg($('#marine'), [['bataille', 'Bataille'], ['abordage', 'Abordage'], ['depart', 'Départ'], ['calme', 'Calme']], 'calme', (v) => {
+  const c = e.anciens.marine(v);
+  if (c) { e.rig.focus(c.x, c.z, v === 'bataille' ? 13 : 10); closePanels(); }
+  toast(c ? 'Marine : ' + v : v === 'calme' ? 'Mer calme' : 'Pas de flotte ici (époques passées, carte avec la mer près de la ville)');
+});
 seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
   const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));
   const ok = v === 'incendie' ? brulables.length > 0 && incendier(brulables[Math.floor(Math.random() * brulables.length)].cell) : e.anciens.evenement(v);
-  toast(ok ? 'Événement : ' + v : 'Les événements se jouent de 1700 à 1816');
+  toast(ok ? 'Événement : ' + v : 'Les événements se jouent aux époques passées');
   if (ok) closePanels();
 });
 $('#populate').checked = true;

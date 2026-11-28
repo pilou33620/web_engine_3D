@@ -14,7 +14,10 @@ export const qualite = { niveau: 'normal', pr: 1.5, ombres: true, part: 1, loin:
 /** La mer de web_engine est à −0,15, celle du moteur à 0 : le groupe est remonté d'autant (plateau.js abaisse les hauteurs). */
 export const MER = -0.15;
 export const scene = new THREE.Group(); scene.name = 'anciens'; scene.position.y = -MER;
-export let camera = new THREE.PerspectiveCamera();
+// (en attendant le moteur : quartiers.js y accroche sa lune, que l'on ne montre pas, le moteur a son ciel)
+export let camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1000);
+/** La caméra du moteur devient celle des modules (à appeler avant la première image). */
+export function prendreCamera(c) { scene.remove(camera); camera = c; }
 export const cam = { x: 0, z: 0, d: 12, cible: 12, lacet: 0 };
 export const pres = () => true;
 
@@ -28,7 +31,7 @@ export const indice = c => (c.r + r0) * geo.l + col(c) + c0;
 export const cellule = i => CELLS[i];
 export const leMoteur = () => moteur;
 export function brancher(e) {
-  moteur = e; camera = e.camera;
+  moteur = e; prendreCamera(e.camera);
   const cs = e.grid.cells, rs = cs.map(c => c.r), ks = cs.map(col);
   r0 = -Math.min(...rs); r0 += r0 & 1; c0 = -Math.min(...ks); // (r0 pair : la parité des lignes est gardée)
   geo.l = Math.max(...ks) + c0 + 1; geo.h = Math.max(...rs) + r0 + 1;
@@ -63,8 +66,12 @@ export function rayon(i, r) {
 // ── les animations de web_engine, jouées par le moteur
 const IMAGES = [];
 export function chaqueImage(f) { IMAGES.push(f); }
+const APRES = [];
+/** Après le placement de la caméra (étiquettes HTML). */
+export function apresCamera(f) { APRES.push(f); }
 export function image(dt, t) {
   if (!moteur) return;
   const rig = moteur.rig; cam.x = rig.target.x; cam.z = rig.target.z; cam.d = cam.cible = rig.dist; cam.lacet = rig.yaw;
   for (const f of IMAGES) f(dt, t);
+  for (const f of APRES) f();
 }

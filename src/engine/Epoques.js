@@ -9,7 +9,7 @@ import { MODELS, Geo } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { hexDistance } from './hex.js';
 import { U } from './shared.js';
-import { maillageBatiment, maillageArmee, brasBarriere, PIECES_EMPIRE } from '../anciens/modeles.js';
+import { maillageBatiment, maillageArmee, brasBarriere, PIECES_EMPIRE, QUARTIER } from '../anciens/modeles.js';
 import { animationsAncien } from '../anciens/animations.js';
 import { maillageAgent, TYPES_AGENT } from '../anciens/agents.js';
 import { tour, piege, ennemi, ERES, STYLES, ROLES, PIEGES, GENRES } from '../anciens/defense.js';
@@ -138,7 +138,7 @@ function ancien(cle, epoque, niveau, ruine = false) {
     }
   }
   if (ruine) m.emitters.push({ x: 0, y: 0.15, z: 0, type: 'smoke', rate: 0.8 }); // les ruines fument encore
-  else { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, ROY)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment
+  else if (!QUARTIER.has(cle)) { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, ROY)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment (celle des maisons, tavernes, marchés… vient de quartiers.js, près du regard)
   return m;
 }
 /** L'armée d'un royaume, à l'allure de son époque. */
@@ -225,9 +225,9 @@ export function populateEpoque(engine, rng, epoque) {
   // les ouvrages du monde vivant d'abord : ils gardent leurs cases (et celles du camp de siège autour du fort)
   const defense = routes.slice().sort((a, b) => b.length - a.length)[0];
   for (const c of defense.slice(1)) for (const n of c.n) if (plat(n) && !n.road && n !== T && hexDistance(n, T) > 1) { n.reserve = true; }
-  const fort = ere.palier ? prendre(c => !c.reserve && hexDistance(c, T) >= 6 && c.n.every(plat)) : null;
+  const fort = prendre(c => !c.reserve && hexDistance(c, T) >= 6 && c.n.every(plat));
   if (fort) for (const c of grid.within(fort, 3)) c.reserve = true;
-  const agents = ere.palier ? prendre(c => !c.reserve && hexDistance(c, T) === 2) : null;
+  const agents = prendre(c => !c.reserve && hexDistance(c, T) === 2);
   if (agents) agents.reserve = true;
   const poser = (id, pred = () => true) => { const c = prendre(c => !c.reserve && pred(c) && B.canPlace(c, id)); if (c) B.add(c, id, { animate: false, rng }); return c; };
   if (mairie) B.add(T, mairie, { animate: false, rng, variant: 4 });
@@ -236,8 +236,9 @@ export function populateEpoque(engine, rng, epoque) {
   // la mer devant la ville : trois mouillages, du plus proche au plus loin
   const eau = grid.within(T, 14).filter(c => c.h < -0.3 && c.n.every(n => n && n.h < 0)).sort((a, b) => hexDistance(a, T) - hexDistance(b, T));
   const mer = [eau[0], eau.find(c => hexDistance(c, eau[0]) >= 3), eau.find(c => hexDistance(c, eau[0]) >= 6)].filter(Boolean);
+  const large = eau.filter(c => grid.within(c, 2).every(n => n.h < -0.3)).sort((a, b) => Math.abs(hexDistance(a, T) - 9) - Math.abs(hexDistance(b, T) - 9))[0]; // pleine mer, pour la bataille
   for (const c of grid.cells) c.reserve = false;
-  engine.anciens?.poser({ epoque, palier: ere.palier, antique: !ere.palier, capitale: T, routes, fort, mer, agents, defense });
+  engine.anciens?.poser({ epoque, palier: ere.palier, antique: !ere.palier, capitale: T, routes, fort, mer, large, agents, defense });
   roads.rebuild();
   return { towns: [T] };
 }

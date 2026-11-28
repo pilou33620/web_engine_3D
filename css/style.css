@@ -231,3 +231,13 @@ body.photo .unphoto { display: block; }
 .item .en.none { display: none; }
 #evenements { flex-wrap: wrap; }
 #evenements button { flex: 1 0 30%; }
+.panel { max-height: calc(100vh - 150px); overflow-y: auto; }
+
+/* Étiquettes de web_engine (effectifs des flottes, effets) */
+#etiquettes { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+body.photo #etiquettes { display: none; }
+.lbl { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
+.arm { white-space: nowrap; font: 700 11px Rubik, sans-serif; color: #fff; background: var(--c); border-radius: 6px; padding: 1px 6px; border: 1.5px solid rgba(255, 255, 255, .8); }
+.arm.horizon { font-size: 13px; padding: 2px 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.fx { font-size: 24px; animation: fx 1.8s ease-out forwards; }
+@keyframes fx { 0% { transform: scale(.3); opacity: 0; } 20% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1) translateY(-30px); opacity: 0; } }
