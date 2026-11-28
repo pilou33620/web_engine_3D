@@ -25,6 +25,10 @@ const vide = (cle = 'ancien') => ({
   epoque: { cle }, tour: 0, mois: 7, royaumes: ROYAUMES.map((couleur, id) => ({ id, couleur })), joueur: { bonheur: 60 }, cases: { proprio: [] },
   villes: [], batiments: [], routes: [], armees: [], forts: [], sieges: [], flottes: [], espions: [], blocus: [], comptoirs: [], routes_mer: [], sorties: [],
 });
+// L'Antiquité n'a pas de vie des quartiers dans web_engine : ses maisons, tavernes, marchés et places prennent celle de 1700
+// (promeneurs, jour de marché, veilleur, torches le soir). Faute de relevés (portes, fenêtres), on leur donne une porte et une torche devant.
+const ANTIQUE = { hutte: 'cabane', longue: 'maison', chef: 'hotel', taverne: 'taverne', marcheG: 'marche', domus: 'maison_pierre', insula: 'immeuble', villa: 'hotel_particulier', forum: 'hotel', macellum: 'marche', pistrinum: 'boulangerie' };
+const relAntique = () => ({ fen: [], portes: [{ x: 0, z: 3.2, ry: 0, w: 0.6, h: 1 }], toits: [], lant: [[1, 1.6, 3.2, 0.3]], lampes: [], tables: [], seaux: [], linge: null, braise: null });
 // la bataille navale, phase par phase : [durée (s), phase, coulés par camp, pris par camp]
 const BATAILLE = [[7, 'approche', [0, 0], [0, 0]], [9, 'bordees', [0, 1], [0, 0]], [9, 'abordage', [0, 1], [0, 1]], [8, 'fin', [0, 1], [0, 1]]];
 
@@ -45,11 +49,11 @@ export class Anciens {
     if (!E.villes.length) return;
     let id = 0;
     for (const it of this.e.buildings.items.values()) {
-      const cle = it.type.replace(/^[a-z]+_/, ''), b = { id: ++id, cle, case: indice(it.cell), proprio: 0, ville: 1, reste: 0 };
+      const nom = it.type.replace(/^[a-z]+_/, ''), cle = this.antique ? ANTIQUE[nom] || nom + '_antique' : nom, b = { id: ++id, cle, case: indice(it.cell), proprio: 0, ville: 1, reste: 0 };
       E.batiments.push(b);
-      if (this.antique || !QUARTIER.has(cle)) continue;
+      if (!QUARTIER.has(cle)) continue;
       const mesh = new THREE.Object3D(); mesh.position.set(it.cell.x, it.cell.h + MER, it.cell.z); mesh.rotation.y = it.rot; mesh.scale.setScalar(0.1);
-      batis.set(b.id, { cle, mesh, rel: maillageBatiment({ cle, couleur: ROYAUMES[0], epoque: E.epoque.cle, saison: climat.saison, niveau: it.variant + 1 }).rel });
+      batis.set(b.id, { cle, mesh, rel: this.antique ? relAntique() : maillageBatiment({ cle, couleur: ROYAUMES[0], epoque: E.epoque.cle, saison: climat.saison, niveau: it.variant + 1 }).rel });
     }
   }
 
@@ -93,6 +97,7 @@ export class Anciens {
     const [a, b, c] = o.mer || [];
     if (a) E.flottes.push({ id: 1, proprio: 0, case: indice(a), navires: o.antique ? { corvette: 2 } : o.epoque === 'industrie' ? { vaisseau: 1, fregate: 1, vapeur: 1 } : { vaisseau: 1, fregate: 2 }, chemin: [], a_quai: 0, armee: null, ordre: '' });
     if (b) E.flottes.push({ id: 2, proprio: 0, case: indice(b), navires: { flute: 2 }, chemin: [], armee: null, ordre: '' });
+    if (o.large && a) E.sorties = [{ case: indice(o.large), nom: 'vers le large', vers: [o.large.x - o.capitale.x, o.large.z - o.capitale.z] }];
     if (c) E.flottes.push({ id: 3, proprio: 1, case: indice(c), navires: { corvette: 1 }, chemin: [], armee: null, ordre: 'corsaire' });
     this.appliquer();
     for (const i of casesOuvrages()) { const k = cellule(i); if (k) prises.push(k); }
@@ -141,9 +146,8 @@ export class Anciens {
     if (genre === 'bataille' && this.large) { this.navale = { t: 0, k: -1 }; return this.large; }
     if (genre === 'abordage' && F[2] && F[1] && abordageCorsaire(3, F[1].case, { proprio: 0 })) return cellule(F[1].case);
     if (genre === 'depart' && F[0]) {
-      const p = posCase(F[0].case), v = posCase(E.villes[0].case);
-      departFlotte({ case: F[0].case, proprio: 0, navires: { fregate: 1, flute: 2 }, vers: [p.x - v.x, p.z - v.z], armee: 1200, epoque: this.ep });
-      return cellule(F[0].case);
+      departFlotte({ case: F[0].case, proprio: 0, navires: { fregate: 1, flute: 2 }, sortie: E.sorties[0]?.case, armee: 1200, epoque: this.ep });
+      return this.large || cellule(F[0].case);
     }
     return null;
   }

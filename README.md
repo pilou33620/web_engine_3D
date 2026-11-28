@@ -77,6 +77,8 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   de web_engine (effectifs, effets) sont affichées.
 - **Antiquité :** web_engine n'a ni remparts, ni fort, ni flotte, ni agent pour cette période. On y montre ceux de 1700 au plus bas niveau
   (palissade, redoute de terre, corvettes), pour voir ; à remplacer quand web_engine en aura d'antiques.
+  La vie des quartiers y est aussi celle de 1700 (promeneurs, jour de marché, veilleur, torches le soir), posée sur les maisons, tavernes,
+  marchés et places antiques (`ANTIQUE` dans `Anciens.js`) ; sans fenêtres ni linge, ces modèles n'ayant pas de relevés.
 - **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
   « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.

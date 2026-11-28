@@ -44,7 +44,7 @@ for (const ep of eres) {
     await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/${ep}-${quoi}.png` });
   }
   const attendu = { gaulois: 20, romain: 20, ancien: 71, lumieres: 71, empire: 71, industrie: 71, moderne: 10 }[ep];
-  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && n.quartiers > 0 && n.persos > 0 && n.marine === 3));
+  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 && n.quartiers > 0 && n.persos > 0 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && n.quartiers > 0 && n.persos > 0 && n.marine === 3));
   const ok = !errs.length && n.types >= attendu - 6 && vivant;
   if (!ok) echec = 1;
   console.log(ok ? 'OK ' : 'ÉCHEC', ep, JSON.stringify(n), errs.slice(0, 3).join(' | '));
