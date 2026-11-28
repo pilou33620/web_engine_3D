@@ -112,7 +112,7 @@ export class CameraRig {
   _down(e) {
     if (!this.enabled) return;
     d_capture(this.dom, e);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button, shift: e.shiftKey });
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, btn: e.button, shift: e.shiftKey });
     this.vel.set(0, 0, 0);
     if (this.pointers.size === 1) {
       this.moved = 0;
@@ -163,7 +163,7 @@ export class CameraRig {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     this.pointers.delete(e.pointerId);
-    const quick = performance.now() - p.t < 600;
+    const quick = e.timeStamp - p.t < 600; // heure de l'événement, pas du traitement : un clic reste un clic même si l'image rame
     if (!cancel && this.pointers.size === 0 && this.moved < 8 && quick && p.btn === 0) {
       this.vel.set(0, 0, 0);
       this.e.emit('tap', { x: e.clientX, y: e.clientY, pointerType: e.pointerType });

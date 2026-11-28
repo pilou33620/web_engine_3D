@@ -84,8 +84,9 @@ export class BuildTool {
     if (!this.valid(cell)) { e.emit('toast', 'Impossible ici'); return; }
     switch (this.mode) {
       case 'build': {
+        const veg = e.vegetation.items.filter(i => i.cell === cell); // B.add rase la case : on garde de quoi replanter à l'annulation
         const it = B.add(cell, this.type, { rng: this.rng });
-        if (it) this.undoStack.push({ kind: 'add', cell });
+        if (it) this.undoStack.push({ kind: 'add', cell, veg });
         break;
       }
       case 'road': {
@@ -146,7 +147,7 @@ export class BuildTool {
   undo() {
     const u = this.undoStack.pop(), e = this.e;
     if (!u) { e.emit('toast', 'Rien à annuler'); return; }
-    if (u.kind === 'add') e.buildings.remove(u.cell);
+    if (u.kind === 'add') { e.buildings.remove(u.cell); for (const v of u.veg) e.vegetation.items.push(v); e.vegetation.rebuild(); }
     else if (u.kind === 'remove') e.buildings.add(u.cell, u.it.type, { variant: u.it.variant, rot: u.it.rot });
     else if (u.kind === 'road') { u.cell.road = !u.cell.road; for (const v of u.veg) e.vegetation.items.push(v); e.vegetation.rebuild(); e.roads.rebuild(); }
     else if (u.kind === 'veg') { for (const v of u.veg) e.vegetation.items.push(v); e.vegetation.rebuild(); }
