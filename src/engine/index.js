@@ -1,0 +1,26 @@
+// Point d'entrée du moteur : tout ce qu'un jeu peut importer.
+export { Engine, QUALITY } from './Engine.js';
+export { CameraRig } from './CameraRig.js';
+export { HexGrid, hexToWorld, worldToHex, hexDistance, DIRS, CORNERS, SQRT3 } from './hex.js';
+export { makeRng, makeNoise2D, fbm, clamp, lerp, smoothstep } from './noise.js';
+export { BIOMES } from './biomes.js';
+export { generateMap, SHAPES, slopeOf } from './MapGen.js';
+export { Terrain, MeshBuilder } from './Terrain.js';
+export { Vegetation } from './Vegetation.js';
+export { Geo, MODELS, PAL, vehicleGeo } from './models.js';
+export { Buildings, Roads, Rails, PowerLines, makeBridge, CATALOG, CATEGORIES } from './Buildings.js';
+export { Ambiance, PRESETS, KEYS } from './Ambiance.js';
+export { Weather, WEATHERS } from './Weather.js';
+export { Particles } from './Particles.js';
+export { Clouds } from './Clouds.js';
+export { Vehicles } from './Vehicles.js';
+export { Labels } from './Labels.js';
+export { BuildTool, MODES } from './BuildTool.js';
+export { PostFX } from './PostFX.js';
+export { populateDemo } from './Populate.js';
+export { U, patchSurface, surfaceMaterial, NOISE_GLSL, ATMOS_PARS, atmosGLSL } from './shared.js';
+export { FogOfWar } from './FogOfWar.js';
+export { LightPools } from './Lights.js';
+export { Horizon } from './Horizon.js';
+export { Ambient } from './Ambient.js';
+export { Volcano } from './Volcano.js';

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hexa 3D — moteur de jeu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="tags"></div>
+
+<header class="top">
+  <div class="brand chip">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 3 27 9.5v13L16 29 5 22.5v-13z" fill="#ff8a3d"/>
+      <path d="M16 3 27 9.5 16 16 5 9.5z" fill="#ffd9a8"/>
+      <path d="M16 16v13L5 22.5v-13z" fill="#e8642a"/>
+    </svg>
+    <div><strong>Hexa 3D</strong><span>moteur · démo</span></div>
+  </div>
+  <div class="stats">
+    <div class="chip stat energy" id="st-energy" title="Énergie produite / consommée">
+      <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.5h6.2L9 22l10-12.2h-6.4z"/></svg>
+      <b id="st-prod">+0</b><span class="dim" id="st-cons">−0</span><span class="meter"><i id="st-bar"></i></span>
+    </div>
+    <div class="chip stat pop" title="Habitants">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2"/></svg>
+      <b id="st-pop">0</b>
+    </div>
+    <div class="chip stat wide"><span id="st-clock">17:18 · Doré</span><span class="dot"></span><span id="st-weather">Clair</span></div>
+  </div>
+  <nav class="actions">
+    <button class="ib chip" data-panel="ambiance" aria-label="Ambiance" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+    <button class="ib chip" data-panel="meteo" aria-label="Météo" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 18.5l-.8 2M12 18.5l-.8 2M16 18.5l-.8 2"/></svg></button>
+    <button class="ib chip" data-panel="carte" aria-label="Carte" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 12 20 7M12 12 4 7M12 12v9.5"/></svg></button>
+    <button class="ib chip" data-panel="reglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </nav>
+</header>
+
+<section class="panel chip" id="panel-ambiance" aria-label="Ambiance">
+  <header><h2>Ambiance</h2><button class="close" aria-label="Fermer">×</button></header>
+  <div class="presets" id="presets"></div>
+  <label class="field"><span>Heure <output id="time-out">17:18</output></span><input type="range" id="time" min="0" max="23.99" step="0.01"></label>
+  <div class="field"><span>Cycle jour / nuit</span><div class="seg" id="cycle"></div></div>
+</section>
+
+<section class="panel chip" id="panel-meteo" aria-label="Météo">
+  <header><h2>Météo</h2><button class="close" aria-label="Fermer">×</button></header>
+  <div class="weathers" id="weathers"></div>
+  <label class="field"><span>Vent</span><input type="range" id="wind" min="0" max="1" step="0.01" value="0.4"></label>
+  <dl class="wstats">
+    <div><dt>Température</dt><dd id="w-temp">—</dd></div>
+    <div><dt>Vent</dt><dd id="w-wind">—</dd></div>
+    <div><dt>Neige au sol</dt><dd id="w-snow">—</dd></div>
+    <div><dt>Niveau de l'eau</dt><dd id="w-level">—</dd></div>
+    <div class="full"><dt>Effet en cours</dt><dd id="w-extra">—</dd></div>
+  </dl>
+  <label class="toggle"><input type="checkbox" id="wauto"><span>Météo automatique</span></label>
+  <label class="toggle"><input type="checkbox" id="waurora" checked><span>Lueur d'aurore les nuits claires</span></label>
+  <p class="note">Une longue pluie fait monter l'eau (crue) ; la canicule l'abaisse et jaunit l'herbe. Un arc-en-ciel suit les grosses averses.</p>
+</section>
+
+<section class="panel chip" id="panel-carte" aria-label="Carte">
+  <header><h2>Carte</h2><button class="close" aria-label="Fermer">×</button></header>
+  <div class="field"><span>Graine</span><div class="seedrow"><input id="seed" type="text" autocomplete="off" spellcheck="false" aria-label="Graine de la carte"><button class="btn ghost sq" id="dice" aria-label="Graine au hasard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg></button></div></div>
+  <div class="field"><span>Taille</span><div class="seg" id="size"></div></div>
+  <div class="field"><span>Forme</span><div class="seg" id="shape"></div></div>
+  <label class="toggle"><input type="checkbox" id="populate" checked><span>Peupler la carte (villes, énergie, transports)</span></label>
+  <button class="btn primary" id="generate">Générer la carte</button>
+</section>
+
+<section class="panel chip" id="panel-reglages" aria-label="Réglages">
+  <header><h2>Réglages</h2><button class="close" aria-label="Fermer">×</button></header>
+  <div class="field"><span>Qualité <output id="fps">60 i/s</output></span><div class="seg" id="quality"></div></div>
+  <div class="field"><span>Parcelles</span><div class="seg" id="plotstyle"></div></div>
+  <label class="toggle"><input type="checkbox" id="opt-tags" checked><span>Bulles d'énergie</span></label>
+  <label class="toggle"><input type="checkbox" id="opt-fx" checked><span>Fumées et particules</span></label>
+  <label class="toggle"><input type="checkbox" id="opt-life" checked><span>Vie ambiante (oiseaux, pollen, lucioles)</span></label>
+  <label class="toggle"><input type="checkbox" id="opt-ao" checked><span>Occlusion ambiante (Haute et Ultra)</span></label>
+  <label class="toggle"><input type="checkbox" id="opt-rays" checked><span>Rayons de soleil</span></label>
+  <label class="toggle"><input type="checkbox" id="opt-fow" checked><span>Brouillard de guerre</span></label>
+  <button class="btn ghost" id="opt-reveal" style="width:100%;margin-top:12px">Tout explorer</button>
+  <button class="btn ghost" id="opt-photo">Mode photo</button>
+  <details class="help"><summary>Commandes</summary>
+    <ul>
+      <li><b>1 doigt / clic gauche</b> déplacer la carte</li>
+      <li><b>2 doigts</b> zoomer et tourner</li>
+      <li><b>Clic droit ou Maj</b> tourner et incliner</li>
+      <li><b>Molette</b> zoom vers le curseur</li>
+      <li><b>ZQSD, A/E</b> déplacer, tourner</li>
+      <li><b>1 à 7</b> outils · <b>Ctrl+Z</b> annuler · <b>H</b> mode photo</li>
+      <li><b>Explorer</b> : toucher une zone grisée l'explore</li>
+    </ul>
+  </details>
+</section>
+
+<div class="tray chip" id="tray"><div class="tabs" id="tray-tabs"></div><div class="items" id="tray-items"></div></div>
+<nav class="modebar chip" id="modebar" aria-label="Outils"></nav>
+<aside class="info chip" id="info" aria-live="polite"></aside>
+<div class="toast" id="toast" role="status"></div>
+<button class="chip unphoto" id="unphoto">Afficher l'interface</button>
+<div id="splash" class="on"><div class="sp-in">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 9.5v13L16 29 5 22.5v-13z" fill="#ff8a3d"/><path d="M16 3 27 9.5 16 16 5 9.5z" fill="#ffd9a8"/><path d="M16 16v13L5 22.5v-13z" fill="#e8642a"/></svg>
+  <p>Génération de l'île…</p></div></div>
+<script src="js/hexa.js"></script>
+</body>
+</html>
