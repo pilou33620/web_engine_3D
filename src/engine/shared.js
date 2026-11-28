@@ -116,7 +116,9 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${soil ? 'vSoil = aSoil;' : ''}
         ${sway > 0 ? `
-        #ifdef USE_INSTANCING
+        #ifdef USE_BATCHING
+          vec3 ip = batchingMatrix[3].xyz;
+        #elif defined(USE_INSTANCING)
           vec3 ip = instanceMatrix[3].xyz;
         #else
           vec3 ip = modelMatrix[3].xyz;
@@ -127,6 +129,9 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
         transformed.z += cos(uTime * 1.3 + ip.z * 0.9 + ip.x * 0.3) * gust * ${(sway * 0.6).toFixed(3)} * sw;` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wp4 = vec4(transformed, 1.0);
+        #ifdef USE_BATCHING
+          wp4 = batchingMatrix * wp4;
+        #endif
         #ifdef USE_INSTANCING
           wp4 = instanceMatrix * wp4;
         #endif

@@ -38,6 +38,36 @@ export const CATALOG = {
 };
 export const CATEGORIES = { energie: 'Énergie', industrie: 'Industrie', ville: 'Ville', agri: 'Agriculture', science: 'Science', outils: 'Outils' };
 
+/** Un lot : toutes les géométries d'un même matériau en un seul objet (THREE.BatchedMesh), donc un appel de dessin par passe
+ *  au lieu d'un par modèle et par pièce animée. Ce qui sort de la vue (ou de la carte d'ombres) n'est pas dessiné. */
+class Lot {
+  constructor(group, mat, shadow) { this.group = group; this.mat = mat; this.shadow = shadow; this.reset(); }
+  reset() {
+    if (this.mesh) { this.group.remove(this.mesh); this.mesh.dispose(); }
+    this.nI = 0; this.maxI = 256; this.nV = 0; this.maxV = 300000;
+    const m = this.mesh = new THREE.BatchedMesh(this.maxI, this.maxV, 0, this.mat);
+    m.castShadow = this.shadow; m.receiveShadow = true;
+    m.frustumCulled = false; // (le tri se fait pièce par pièce : perObjectFrustumCulled)
+    this.group.add(m);
+  }
+  /** Une géométrie du lot, avec l'interface de l'InstancedMesh qu'elle remplace : setMatrixAt(i, m) et count. */
+  add(geo) {
+    const L = this, n = geo.attributes.position.count, ids = [];
+    if (L.nV + n > L.maxV) L.mesh.setGeometrySize(L.maxV = Math.max(L.maxV * 2, L.nV + n), 0);
+    L.nV += n;
+    const g = L.mesh.addGeometry(geo);
+    return {
+      instanceMatrix: {},
+      get count() { return ids.length; },
+      set count(k) {
+        while (ids.length < k) { if (L.nI >= L.maxI) L.mesh.setInstanceCount(L.maxI *= 2); L.nI++; ids.push(L.mesh.addInstance(g)); }
+        while (ids.length > k) { L.nI--; L.mesh.deleteInstance(ids.pop()); }
+      },
+      setMatrixAt(i, m4) { if (i >= ids.length) this.count = i + 1; L.mesh.setMatrixAt(ids[i], m4); },
+    };
+  }
+}
+
 const UPV = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
@@ -53,6 +83,8 @@ export class Buildings {
     this.bodyMat = surfaceMaterial({ snow: true, roughness: 0.7, rim: true });
     this.winMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.neonMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    // un lot par matériau : corps et pièces (ombres portées), fenêtres et pièces lumineuses, liserés
+    this.lots = { body: new Lot(this.group, this.bodyMat, true), win: new Lot(this.group, this.winMat, false), neon: new Lot(this.group, this.neonMat, false) };
     this.rockets = new Map();
     this.buildModels();
     this.rocketGeo = vehicleGeo('fusee');
@@ -76,10 +108,7 @@ export class Buildings {
 
   /** Jette tous les modèles assemblés : ils le seront de nouveau à la demande (style des parcelles, saison). */
   resetModels() {
-    for (const type in this.meshes) for (const m of this.meshes[type]) {
-      if (!m) continue;
-      for (const o of [m.body, m.win, m.neon, ...m.parts.map(p => p.inst)]) if (o) this.group.remove(o);
-    }
+    for (const k in this.lots) this.lots[k].reset();
     this.meshes = {};
     this.buildModels();
     for (const t of Object.keys(CATALOG)) this.dirty.add(t);
@@ -169,23 +198,16 @@ export class Buildings {
   _ensure(type, variant, need) {
     const arr = (this.meshes[type] ||= []);
     let m = arr[variant];
-    if (m && m.cap >= need) return m;
-    if (m) { for (const o of [m.body, m.win, m.neon, ...m.parts.map(p => p.inst)]) o && this.group.remove(o); }
-    const cap = Math.max(4, Math.ceil(need * 1.5));
-    const mod = this.model(type, variant);
-    const mk = (geo, mat, shadow) => {
-      if (!geo) return null;
-      const im = new THREE.InstancedMesh(geo, mat, cap);
-      im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
-      this.group.add(im); return im;
-    };
+    if (m) return m;
+    const mod = this.model(type, variant), L = this.lots;
+    const mk = (geo, lot) => (geo ? lot.add(geo) : null);
     if (!mod._geo) mod._geo = { body: mod.body.build(), win: mod.win.empty ? null : mod.win.build(), neon: mod.neon.empty ? null : mod.neon.build() };
     m = arr[variant] = {
-      cap, mod,
-      body: mk(mod._geo.body, this.bodyMat, true),
-      win: mk(mod._geo.win, this.winMat, false),
-      neon: mk(mod._geo.neon, this.neonMat, false),
-      parts: mod.parts.map(p => ({ def: p, inst: mk(p.geo, p.glow ? this.winMat : this.bodyMat, !p.glow) })), // glow : une pièce lumineuse (faisceau de phare)
+      mod,
+      body: mk(mod._geo.body, L.body),
+      win: mk(mod._geo.win, L.win),
+      neon: mk(mod._geo.neon, L.neon),
+      parts: mod.parts.map(p => ({ def: p, inst: mk(p.geo, p.glow ? L.win : L.body) })), // glow : une pièce lumineuse (faisceau de phare)
     };
     return m;
   }

@@ -83,3 +83,9 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain), `toon` (ses matériaux),
   `vie` (ses particules et sa météo), `modernes` (l'assembleur, sans les bâtiments modernes), `monde`, `etiquettes`, `nuit`, `eau`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
+
+## Performances
+- **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
+  donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
+- **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
+  Avant / après les lots : Empire 2 325 → 385 appels, Gaule 756 → 212, moderne 516 → 282.
