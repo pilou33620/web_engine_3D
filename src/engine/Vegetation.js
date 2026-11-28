@@ -1,125 +1,60 @@
 // ─────────────────────────────────────────────────────────────
-//  Végétation et décor naturel instanciés : arbres ronds, pins, cyprès, palmiers,
-//  buissons, rochers, touffes d'herbe, fleurs, roseaux, nénuphars, blocs de glace.
-//  Tout bouge au vent (shader) et se couvre de neige.
+//  Végétation et décor naturel instanciés (géométries dans flora.js).
+//  Répartition par biome, en bosquets et clairières (bruit), lisières plus denses,
+//  roseaux sur les berges, nénuphars sur les eaux calmes. La banquise est dessinée par le terrain. Tout bouge au vent (shader).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { Geo } from './models.js';
-import { makeRng } from './noise.js';
+import { kinds } from './flora.js';
+import { makeRng, makeNoise2D } from './noise.js';
 import { surfaceMaterial } from './shared.js';
 
 const PALETTE = {
-  temperate: [0x7fb23c, 0x94c23f, 0x6aa040, 0xb9c94a, 0x7fb23c, 0xf0a35c, 0xe98a5a, 0x5e9a3a],
-  jungle: [0x4f8f3a, 0x5fa040, 0x3f7f3a, 0x6aa83e, 0xe0904a],
-  pine: [0x2f5a3c, 0x3b6b48, 0x2a4f40, 0x456f4a],
-  palm: [0x7aa83a, 0x8fb53f, 0x6e9a34, 0xa3b844],
-  bush: [0x6f9c3c, 0x86a843, 0x9aa64a],
-  dry: [0xb5a35a, 0xa99a52, 0xc4ad62],
-  tuft: [0xa8c94c, 0xbdd052, 0x92bb46, 0xd2d65c, 0xb6c64a],
-  flower: [0xb57ae0, 0xf07aa8, 0xffffff, 0xf2c94c, 0xe2504a],
-  violet: [0x9a66d6, 0xb48ae8, 0x8455c4, 0xc79cf0, 0xa070e0],
-  rock: [0xb0aaa2, 0x9d978f, 0xc2bcb2],
-  rockDark: [0x4a4250, 0x5a5160, 0x3c3644],
-  ice: [0xf4fbff, 0xdff3fb, 0xc8ecf6],
-  wheat: [0xffd650, 0xffcc3e, 0xffe070, 0xf8c234],
-  cypress: [0xb5c84a, 0xa6be44, 0xc2cf55],
-  coral: [0xe8524a, 0xf2785a, 0xd6457a, 0xf29a3a, 0xb05ad0, 0xff8aa0],
+  leaf: [0x6fae3a, 0x86bd3f, 0x5c9c3c, 0xa6c648, 0x78b440, 0x4f9440, 0x93c23f],
+  autumn: [0xe8923a, 0xd9642e, 0xc8402e, 0xf0b63c, 0xe07a30, 0xb9c040, 0xd4502c],
+  birch: [0xc9d24a, 0xb4cc48, 0xdccf4a, 0xa2c846],
+  gold: [0xf2c53a, 0xeeb030, 0xf6d552, 0xe89a30],
+  jungle: [0x3f8f3a, 0x4fa040, 0x2f7f3c, 0x5aa83e, 0x6cb23c],
+  pine: [0x2f5a3c, 0x3b6b48, 0x2a4f40, 0x456f4a, 0x35604a, 0x3f7250],
+  frost: [0xffffff, 0xe6f0ea, 0xeef2ff, 0xdde8dc],
+  pale: [0xffffff, 0xf0f4e0, 0xe2ecd6],
+  cypress: [0x3f7a40, 0x4f8a42, 0x35693e, 0x6a9a44],
+  palm: [0x7aa83a, 0x8fb53f, 0x6e9a34, 0xa3b844, 0x5e9a3c],
+  acacia: [0x8aa23c, 0x9aa844, 0x7a9438, 0xa8ac4c],
+  bush: [0x6f9c3c, 0x86a843, 0x5c8e3c, 0x9aa64a],
+  fern: [0x4f9a40, 0x5fa844, 0x438a3e, 0x74b048],
+  dry: [0xbfae6a, 0xb0a262, 0xc9b772, 0xd2c07c],
+  moss: [0x8f9c6c, 0x9ca878, 0x84946a, 0xa6a47a],
+  tuft: [0x8fc048, 0xa4cc4c, 0x7fb444, 0xb8d254, 0x9cc44e],
+  reed: [0x9ab84a, 0x86a846, 0xb6b85a, 0xc4ad62, 0x7a9c44],
   weed: [0x3f8f5a, 0x4fa060, 0x2f7a50],
-  tulip: [0x8a4fd6, 0x9d62e6, 0x7440c0, 0xb07cf0],
+  lily: [0x5f9e3a, 0x77b043, 0x4f8f3a, 0x6aa848],
+  lotus: [0xffffff, 0xf6a8d0, 0xf07aa8, 0xffe9a0],
+  bloom: [0xe23a4a, 0xff7a8a, 0xffffff, 0xf2c94c, 0xd060d0, 0xff9a4a],
+  flower: [0xffffff, 0xf2c94c, 0xf07aa8, 0xe2504a, 0xb57ae0, 0xff9a4a, 0x7ab0f0],
+  bell: [0xe2504a, 0xf2c94c, 0x9d62e6, 0xf07aa8, 0xff8a3d],
+  violet: [0x9a66d6, 0xb48ae8, 0x8455c4, 0x6a7ae0, 0xd07ad0],
+  rock: [0xb0aaa2, 0x9d978f, 0xc2bcb2, 0xa8a49c],
+  rockDark: [0x4a4250, 0x5a5160, 0x3c3644],
+  wheat: [0xffd650, 0xffcc3e, 0xffe070, 0xf8c234],
+  crop: [0x6fae3a, 0x86bd3f, 0x9ac848, 0x5ca044],
+  coral: [0xe8524a, 0xf2785a, 0xd6457a, 0xf29a3a, 0xb05ad0, 0xff8aa0],
 };
 
-/** Grosse touffe d'herbe stylisée : brins courbes, pied sombre, pointes claires (couleurs par sommet). */
-function grassClump(blades = 6, h = 0.24, bend = 0.09, w = 0.05, seed = 1) {
-  const rng = makeRng('touffe' + seed);
-  const pos = [], nor = [], colr = [];
-  const ts = [0, 0.4, 0.75, 1], ws = [1, 0.85, 0.55, 0];
-  for (let b = 0; b < blades; b++) {
-    const a = b / blades * Math.PI * 2 + rng() * 0.6, hh = h * (0.7 + rng() * 0.5), bb = bend * (0.6 + rng() * 0.8);
-    const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const P = ts.map((t) => [dx * (0.015 + bb * t * t), hh * t, dz * (0.015 + bb * t * t)]);
-    const vtx = (i, side) => [P[i][0] + px * w * ws[i] * side * 0.5, P[i][1], P[i][2] + pz * w * ws[i] * side * 0.5];
-    const shade = (i) => 0.72 + ts[i] * 0.5;
-    const n = [dx * 0.35, 0.94, dz * 0.35];
-    const push = (v, i) => { pos.push(...v); nor.push(...n); const k = shade(i); colr.push(k, k, k * 0.92); };
-    for (let i = 0; i < 3; i++) {
-      const a0 = vtx(i, -1), a1 = vtx(i, 1), b0 = vtx(i + 1, -1), b1 = vtx(i + 1, 1);
-      if (i < 2) { push(a0, i); push(a1, i); push(b1, i + 1); push(a0, i); push(b1, i + 1); push(b0, i + 1); }
-      else { push(a0, i); push(a1, i); push(b0, i + 1); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
-  return g;
-}
-
-function kinds() {
-  const trunk = (h, r = 0.03) => new Geo().cyl(r * 0.7, r, h, 5, 0x7a5236).build();
-  const K = {};
-  K.round = { crown: new Geo().ball(0.21, 0xffffff, { y: 0.36, sy: 1.05 }, 1).build(), trunk: trunk(0.24), sway: 0.05, shadow: true };
-  K.cypress = { crown: new Geo().ball(0.12, 0xffffff, { y: 0.4, sy: 2.7 }, 1).build(), trunk: trunk(0.1), sway: 0.05, shadow: true };
-  K.pine = { crown: new Geo().cone(0.16, 0.32, 8, 0xffffff, { y: 0.1 }).cone(0.135, 0.3, 8, 0xffffff, { y: 0.3 }).cone(0.105, 0.28, 8, 0xffffff, { y: 0.5 }).cone(0.07, 0.26, 8, 0xffffff, { y: 0.68 }).build(), trunk: trunk(0.14), sway: 0.03, shadow: true };
-  // Palmier : tronc courbé + palmes retombantes
-  const pt = new Geo();
-  for (let k = 0; k < 4; k++) pt.cyl(0.018, 0.024, 0.15, 5, k % 2 ? 0x8a6a44 : 0x7a5a3a, { y: k * 0.14, x: k * k * 0.008, rz: -k * 0.08 });
-  const pf = new Geo();
-  for (let k = 0; k < 7; k++) {
-    const a = k / 7 * Math.PI * 2, L = 0.34;
-    const tip = [Math.cos(a) * L, -0.1, Math.sin(a) * L], mid = [Math.cos(a) * L * 0.5, 0.04, Math.sin(a) * L * 0.5];
-    const sx = -Math.sin(a) * 0.07, sz = Math.cos(a) * 0.07;
-    pf.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, mid[0] + sx, mid[1], mid[2] + sz, ...tip, 0, 0, 0, ...tip, mid[0] - sx, mid[1], mid[2] - sz], 3)), 0xffffff);
-  }
-  pf.ball(0.035, 0x7a5a3a, {});
-  K.palm = { crown: shift(pf.build(), 0.12, 0.6, 0), trunk: pt.build(), sway: 0.09, shadow: true, double: true };
-  K.bush = { crown: new Geo().ball(0.12, 0xffffff, { y: 0.07, sy: 0.8 }).build(), sway: 0.03, shadow: true };
-  K.rock = { crown: new Geo().add(new THREE.DodecahedronGeometry(0.12), 0xffffff, { y: 0.03, sy: 0.7 }).build(), shadow: true };
-  K.tuft = { crown: grassClump(7, 0.24, 0.085, 0.085), sway: 0.22, swayBase: 0.0, double: true };
-  // Blé : touffe d'épis dorés serrés (couleurs par sommet, teinte d'instance dorée)
-  const wh = new Geo();
-  for (let q = 0; q < 9; q++) {
-    const a = q * 2.4, r = q ? 0.025 + (q % 3) * 0.018 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, hh = 0.17 + (q % 4) * 0.02;
-    wh.cyl(0.003, 0.004, hh, 3, 0xd8b04c, { x, z });
-    wh.add(new THREE.IcosahedronGeometry(0.024, 0), 0xffffff, { x: x * 1.15, y: hh + 0.012, z: z * 1.15, sy: 2.0, sx: 0.85 });
-  }
-  wh.add(new THREE.IcosahedronGeometry(0.06, 0), 0xf0c454, { y: 0.06, sy: 1.2 });
-  K.wheat = { crown: wh.build(), sway: 0.1, swayBase: 0.05 };
-  // Corail ramifié (sous l'eau, sur les récifs)
-  const co = new Geo();
-  for (let k = 0; k < 5; k++) { const a = k * 1.3; co.cyl(0.012, 0.022, 0.16 + (k % 2) * 0.06, 5, 0xffffff, { x: Math.cos(a) * 0.04, z: Math.sin(a) * 0.04, rz: Math.cos(a) * 0.5, rx: -Math.sin(a) * 0.5 }); co.ball(0.03, 0xffffff, { x: Math.cos(a) * 0.1, y: 0.17 + (k % 2) * 0.05, z: Math.sin(a) * 0.1 }); }
-  co.ball(0.06, 0xffffff, { y: 0.03, sy: 0.6 });
-  K.coral = { crown: co.build(), sway: 0.04, swayBase: 0.05 };
-  // Nénuphar fleuri, massette, plante-pichet jaune (marais)
-  const lf = new Geo().cyl(0.08, 0.08, 0.008, 7, 0x5f9e3a);
-  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; lf.cone(0.022, 0.06, 4, k % 2 ? 0xf6a8d0 : 0xffffff, { x: Math.cos(a) * 0.022, y: 0.008, z: Math.sin(a) * 0.022, rz: Math.cos(a) * 0.6, rx: -Math.sin(a) * 0.6 }); }
-  lf.ball(0.014, 0xffd84a, { y: 0.03 });
-  K.lilyf = { crown: lf.build() };
-  const ct = new Geo();
-  for (let k = 0; k < 3; k++) { const x = (k - 1) * 0.035, hh = 0.32 + k * 0.05; ct.cyl(0.006, 0.008, hh, 3, 0x7a9a3a, { x, z: (k % 2) * 0.03 }); ct.cyl(0.018, 0.018, 0.07, 6, 0x7a4a2a, { x, y: hh - 0.08, z: (k % 2) * 0.03 }); }
-  K.cattail = { crown: ct.build(), sway: 0.1, swayBase: 0.0 };
-  const pi = new Geo();
-  for (let k = 0; k < 3; k++) { const a = k * 2.1; pi.lathe([[0.012, 0], [0.018, 0.12], [0.026, 0.24], [0.045, 0.3], [0.04, 0.31]], 7, (x, y) => (y > 0.26 ? 0xd8e05a : 0xb8c83a), { x: Math.cos(a) * 0.04, z: Math.sin(a) * 0.04, rz: Math.cos(a) * 0.2, rx: -Math.sin(a) * 0.2 }); }
-  K.pitcher = { crown: pi.build(), sway: 0.06, swayBase: 0.05 };
-  // Tulipe violette
-  const tu = new Geo();
-  tu.cyl(0.006, 0.008, 0.12, 3, 0x5f9a3a);
-  tu.lathe([[0.0, 0], [0.03, 0.01], [0.042, 0.05], [0.036, 0.09], [0.028, 0.095]], 6, 0xffffff, { y: 0.11 });
-  tu.add(fromTrisV([[0, 0.02, 0], [0.06, 0.08, 0.01], [0.01, 0.1, 0.0]]), 0x6aa040, {});
-  K.tulip = { crown: tu.build(), sway: 0.08, swayBase: 0.02, double: true };
-  K.flower = { crown: new Geo().ball(0.025, 0xffffff, { y: 0.05 }).build() };
-  // Buisson à fleurs rouges (couleurs dans la géométrie, teinte d'instance blanche)
-  const fb = new Geo().ball(0.13, 0x5c9a3a, { y: 0.09, sy: 0.85 });
-  for (let k = 0; k < 9; k++) { const a = k * 2.4, h = 0.05 + (k % 3) * 0.04; fb.ball(0.028, k % 4 ? 0xe23a4a : 0xff7a8a, { x: Math.cos(a) * 0.11, y: h + 0.04, z: Math.sin(a) * 0.11 }); }
-  K.fbush = { crown: fb.build(), sway: 0.03, shadow: true };
-  const reed = new Geo();
-  for (let k = 0; k < 3; k++) reed.cone(0.012, 0.28 + k * 0.05, 4, 0xffffff, { x: (k - 1) * 0.03, z: (k % 2) * 0.03 });
-  K.reed = { crown: reed.build(), sway: 0.15, swayBase: 0.0 };
-  K.lily = { crown: new Geo().cyl(0.08, 0.08, 0.008, 7, 0xffffff).build() };
-  K.ice = { crown: new Geo().ball(0.26, 0xffffff, { y: 0.0, sy: 0.4 }).build(), shadow: true };
-  return K;
-}
-function shift(g, x, y, z) { g.translate(x, y, z); return g; }
-function fromTrisV(list) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); return g; }
+// Noms de biomes plausibles (le terrain peut en ajouter) ramenés aux recettes connues ; tout autre nom → recette par défaut.
+const ALIAS = {
+  swamp: 'marsh', marais: 'marsh', bog: 'marsh', mangrove: 'marsh', wetland: 'marsh', taiga: 'tundra', boreal: 'tundra',
+  ice: 'snow', glacier: 'snow', banquise: 'snow', icecap: 'snow', floe: 'snow', pack: 'snow', coral: 'reef', recif: 'reef',
+  lagoon: 'shallow', lagon: 'shallow', lake: 'shallow', lac: 'shallow', river: 'shallow', pond: 'shallow', ocean: 'deep', sea: 'deep', abyss: 'deep',
+  dunes: 'desert', dune: 'desert', badlands: 'desert', canyon: 'desert', mesa: 'desert', steppe: 'savanna', scrub: 'savanna',
+  plains: 'grass', prairie: 'grass', hills: 'grass', heath: 'meadow', moor: 'meadow', lande: 'meadow', flowers: 'meadow',
+  woods: 'forest', foret: 'forest', autumn: 'forest', automne: 'forest', rainforest: 'jungle', tropical: 'jungle',
+  mountain: 'rock', alpine: 'rock', cliff: 'rock', peak: 'rock', scree: 'rock', lava: 'volcanic', ash: 'volcanic', basalt: 'volcanic',
+};
+const biomeOf = (c) => ALIAS[c.biome] || c.biome;
+const WOOD = new Set(['forest', 'jungle', 'tundra']);
+const GREEN = new Set(['grass', 'meadow', 'forest', 'jungle', 'marsh', 'tundra', 'oasis']);
+const BROAD = ['oak', 'oak', 'round', 'round', 'birch'], CONIF = ['pine', 'pine', 'spruce', 'fir'], CONIF_S = ['pineS', 'spruceS', 'firS'];
+const _col = new THREE.Color();
 
 export class Vegetation {
   constructor(engine) {
@@ -129,7 +64,7 @@ export class Vegetation {
     this.K = kinds();
     this.items = [];
     this.meshes = {};
-    this.trunkMat = surfaceMaterial({ snow: false });
+    this.noise = makeNoise2D('veg'); // remplacé par populate() ; sert aussi aux plantations à l'outil
   }
 
   clear() { this.items = []; }
@@ -137,57 +72,175 @@ export class Vegetation {
 
   add(kind, cell, dx, dz, s, ry, color) { this.items.push({ kind, cell, dx, dz, s, ry, color }); }
 
+  /** Parcelle cultivée : blé dense, ou (une sur quatre) plants verts alignés sur les buttes du labour. */
+  field(c, rng) {
+    const rot = c.building.rot, rows = c.i % 4 === 0, kind = rows ? 'crop' : 'wheat', k = this.K[kind], pal = PALETTE[k.pal];
+    const sp = rows ? 0.105 : 0.115 / Math.sqrt(Math.max(0.4, this.e.q?.grass ?? 1)), sr = rows ? 0.17 : sp * 0.9, j = rows ? 0.012 : 0.04;
+    for (let r = -8; r <= 8; r++) for (let q = -9; q <= 9; q++) {
+      const lx = q * sp + (r % 2 ? sp / 2 : 0), lz = r * sr;
+      if (Math.abs(lz) > 0.72 || Math.abs(lx) > 0.84 - Math.abs(lz) * 0.577 - 0.06) continue;
+      const x = lx * Math.cos(rot) + lz * Math.sin(rot), z = -lx * Math.sin(rot) + lz * Math.cos(rot);
+      this.add(kind, c, x + (rng() - 0.5) * j, z + (rng() - 0.5) * j, k.s[0] + rng() * (k.s[1] - k.s[0]), rng() * 6.28, rng.pick(pal));
+    }
+  }
+
   /** Remplit une cellule selon son biome. */
   populateCell(c, rng) {
-    // Champ de blé : rangées d'épis sur la parcelle
-    if (c.building?.type === 'champ') {
-      const rot = c.building.rot;
-      const sp = 0.115 / Math.sqrt(Math.max(0.4, this.e.q?.grass ?? 1));
-      for (let r = -8; r <= 8; r++) for (let k = -9; k <= 9; k++) {
-        const lx = k * sp + (r % 2 ? sp / 2 : 0), lz = r * sp * 0.9;
-        if (Math.abs(lz) > 0.72 || Math.abs(lx) > 0.84 - Math.abs(lz) * 0.577 - 0.06) continue;
-        const x = lx * Math.cos(rot) + lz * Math.sin(rot), z = -lx * Math.sin(rot) + lz * Math.cos(rot);
-        this.add('wheat', c, x + (rng() - 0.5) * 0.04, z + (rng() - 0.5) * 0.04, 0.95 + rng() * 0.4, rng() * 6.28, rng.pick(PALETTE.wheat));
-      }
-      return;
-    }
+    if (c.building?.type === 'champ') return this.field(c, rng);
     if (c.building || c.road || c.rail || c.lava) return;
+    const K = this.K, dens = this.e.q?.grass ?? 1, biome = biomeOf(c), nb = (c.n || []).filter(Boolean), temp = c.temp ?? 0.5;
+    const g = this.noise(c.x * 0.14, c.z * 0.14) * 0.5 + 0.5;            // bosquets (haut) ↔ clairières (bas)
+    const f = this.noise(c.x * 0.06 + 50, c.z * 0.06 - 20) * 0.5 + 0.5;  // grandes taches : automne, nappes de fleurs
+    const drift = Math.floor((this.noise(c.x * 0.1 - 30, c.z * 0.1 + 80) * 0.5 + 0.5) * 40); // couleur dominante locale des fleurs
+    const tight = nb.some(n => n.road || n.building || n.rail);           // voisin aménagé : les houppiers ne débordent pas
+    const wooded = WOOD.has(biome);
+    const edge = wooded && nb.some(n => n.h >= 0 && !WOOD.has(biomeOf(n)));
+    const leaf = biome === 'jungle' ? 'jungle' : (c.biome === 'autumn' || c.biome === 'automne' || (f > 0.6 && temp < 0.55)) ? 'autumn' : null;
     const spots = [];
-    const spot = (minD = 0.24, maxR = 0.72) => {
+    const spot = (minD, maxR) => {
       for (let t = 0; t < 16; t++) {
-        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * maxR;
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * maxR, x = Math.cos(a) * r, z = Math.sin(a) * r;
         if (spots.every(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 > minD * minD)) { spots.push([x, z]); return [x, z]; }
       }
       return null;
     };
-    const dens = this.e.q?.grass ?? 1;
-    const put = (kind, pal, n, sMin = 0.8, sMax = 1.25, minD) => {
-      if (kind === 'tuft') n = Math.round(n * 1.6 * dens);
-      for (let i = 0; i < n; i++) { const p = spot(minD); if (p) this.add(kind, c, p[0], p[1], sMin + rng() * (sMax - sMin), rng() * 6.28, rng.pick(pal)); }
+    const place = (id, x, z, o = {}) => {
+      const k = K[id];
+      let pn = o.pal || k.pal;
+      if (leaf && pn === 'leaf') pn = leaf; else if (leaf === 'autumn' && pn === 'birch') pn = 'gold';
+      const pal = PALETTE[pn], hex = k.drift && rng() < 0.75 ? pal[drift % pal.length] : rng.pick(pal);
+      // Légère dérive de teinte par instance : aucun arbre n'a exactement la couleur de son voisin
+      _col.setHex(hex).offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.07);
+      this.add(id, c, x, z, (k.s[0] + rng() * (k.s[1] - k.s[0])) * (o.k || 1), rng() * 6.28, _col.getHex());
     };
-    const N = (a, b) => rng.int(a, b);
-    switch (c.biome) {
-      case 'forest': put('round', PALETTE.temperate, N(4, 6)); if (rng() < 0.4) put('pine', PALETTE.pine, N(1, 2)); if (rng() < 0.3) put('cypress', PALETTE.cypress, 1); put('tuft', PALETTE.tuft, N(2, 4), 1, 1.5, 0.1); break;
-      case 'meadow': if (rng() < 0.3) put('tulip', PALETTE.tulip, N(6, 12), 1, 1.6, 0.1); if (rng() < 0.2) put('fbush', [0xffffff], N(1, 2)); if (rng() < 0.55) put('round', PALETTE.temperate, N(1, 3)); put('tuft', PALETTE.tuft, N(5, 9), 1, 1.7, 0.11); put('flower', PALETTE.flower, N(1, 4), 0.8, 1.3, 0.1); if (rng() < 0.2) put('bush', PALETTE.bush, 1); break;
-      case 'grass': if (rng() < 0.12) put('tulip', PALETTE.tulip, N(4, 9), 1, 1.5, 0.1); if (rng() < 0.12) put('fbush', [0xffffff], 1); if (rng() < 0.3) put('round', PALETTE.temperate, N(1, 2)); if (rng() < 0.15) put('cypress', PALETTE.cypress, 1); if (rng() < 0.4) put('bush', PALETTE.bush, N(1, 2)); put('tuft', PALETTE.tuft, N(4, 8), 1, 1.7, 0.11); if (rng() < 0.3) put('flower', PALETTE.flower, N(1, 3), 0.8, 1.2, 0.1); break;
-      case 'jungle': if (rng() < 0.25) put('fbush', [0xffffff], N(1, 2)); put('palm', PALETTE.palm, N(3, 5), 0.9, 1.4); put('round', PALETTE.jungle, N(1, 3), 0.9, 1.3); put('bush', PALETTE.jungle, N(0, 2)); put('tuft', PALETTE.tuft, N(2, 5), 1.2, 1.8, 0.1); break;
-      case 'savanna': if (rng() < 0.35) put('palm', PALETTE.palm, 1, 0.9, 1.2); if (rng() < 0.3) put('bush', PALETTE.dry, 1); put('tuft', PALETTE.dry, N(3, 6), 1, 1.7, 0.11); break;
-      case 'desert': if (rng() < 0.3) put('rock', PALETTE.rock, N(1, 2), 0.6, 1.4); if (rng() < 0.15) put('bush', PALETTE.dry, 1, 0.6, 0.9); if (rng() < 0.12) put('palm', PALETTE.palm, 1, 0.8, 1); break;
-      case 'beach': if (c.temp > 0.5 && rng() < 0.3) put('palm', PALETTE.palm, 1, 0.9, 1.2); if (rng() < 0.3) put('tuft', PALETTE.dry, N(1, 2), 0.8, 1.1, 0.12); break;
-      case 'tundra': put('pine', PALETTE.pine, N(3, 6), 0.8, 1.35); if (rng() < 0.3) put('rock', PALETTE.rock, 1); put('tuft', PALETTE.dry, N(0, 2), 0.8, 1.1, 0.12); break;
-      case 'snow': if (rng() < 0.35) put('pine', PALETTE.pine, N(1, 3), 0.7, 1.2); if (rng() < 0.15) put('rock', PALETTE.rock, 1); break;
-      case 'rock': put('rock', PALETTE.rock, N(1, 3), 0.7, 1.6); if (rng() < 0.45) put('pine', PALETTE.pine, N(1, 2)); if (rng() < 0.4) put('bush', PALETTE.bush, 1); break;
-      case 'volcanic': if (rng() < 0.6) put('rock', PALETTE.rockDark, N(1, 3), 0.7, 1.5); break;
-      case 'marsh': put('lily', [0x5f9e3a, 0x77b043, 0x4f8f3a], N(2, 4), 0.6, 1.3, 0.16); if (rng() < 0.5) put('lilyf', [0xffffff], N(1, 2), 0.8, 1.2, 0.16); put('reed', PALETTE.dry.concat(PALETTE.tuft), N(1, 3), 0.8, 1.3, 0.14); if (rng() < 0.5) put('cattail', [0xffffff], 1, 0.9, 1.2); if (rng() < 0.35) put('pitcher', [0xffffff], 1, 0.9, 1.3); break;
-      case 'reef': put('coral', PALETTE.coral, N(4, 7), 1.0, 1.7, 0.2); if (rng() < 0.4) put('reed', PALETTE.weed, N(1, 3), 0.8, 1.3, 0.14); break;
-      case 'shallow': if (rng() < 0.25) put('reed', PALETTE.weed, N(1, 3), 0.8, 1.2, 0.14); if (c.temp > 0.55 && rng() < 0.2) put('coral', PALETTE.coral, N(1, 2), 0.6, 1.1); break;
+    const put = (kind, n, o) => {
+      const first = K[Array.isArray(kind) ? kind[0] : kind];
+      if (first.ground) n = Math.round(n * 3 * dens);
+      for (let i = 0; i < n; i++) {
+        const id = Array.isArray(kind) ? rng.pick(kind) : kind, p = spot(K[id].d, tight && K[id].tree ? 0.45 : 0.72);
+        if (p) place(id, p[0], p[1], o);
+      }
+    };
+    const N = (a, b) => rng.int(a, b), chance = (p) => rng() < p;
+    const FL = ['flower', 'bell', 'spike', 'flower'][drift % 4];
+    const cold = temp < 0.42, conif = temp < 0.27 ? [...CONIF, ...CONIF_S] : CONIF;
+
+    switch (biome) {
+      case 'forest':
+        if (g > 0.3) {
+          put(cold ? [...BROAD, ...CONIF] : BROAD, N(4, 6) + (g > 0.65 ? 2 : 0), edge && { k: 0.85 });
+          if (chance(cold ? 0.6 : 0.25)) put(CONIF, N(1, 2));
+          if (chance(0.12)) put('cypress', 1);
+          put('fern', N(1, 3));
+        } else { // clairière : quelques jeunes arbres, hautes herbes et fleurs
+          put(BROAD, N(1, 2), { k: 0.85 });
+          put('tall', N(2, 4)); put(FL, N(2, 5));
+          if (chance(0.4)) put('fbush', 1);
+          if (chance(0.3)) put('rock', 1);
+        }
+        if (edge) { put('bush', N(1, 3)); if (chance(0.4)) put('fbush', 1); put('tall', N(1, 3)); }
+        put('tuft', N(2, 4));
+        break;
+      case 'meadow':
+        if (g > 0.62) put(BROAD, N(1, 3)); else if (chance(0.3)) put(['round', 'birch'], 1);
+        put(FL, N(2, 5) + (f > 0.5 ? N(3, 6) : 0));
+        if (chance(0.25)) put('fbush', N(1, 2));
+        if (chance(0.2)) put('bush', 1);
+        if (chance(0.07)) put('rock', 1);
+        put('tuft', N(4, 7)); put('tall', N(1, 3));
+        break;
+      case 'grass':
+        if (g > 0.68) put(BROAD, N(2, 4)); else if (chance(0.14)) put(['round', 'oak', 'cypress'], 1);
+        if (chance(0.3)) put('bush', N(1, 2));
+        if (chance(0.1)) put('fbush', 1);
+        if (chance(0.35)) put(FL, N(1, 3));
+        if (chance(0.06)) put(['rock', 'rocks'], 1);
+        put('tuft', N(4, 8)); if (g > 0.45) put('tall', N(1, 2));
+        break;
+      case 'jungle':
+        put(['palm', 'palm', 'palm2', 'round', 'oak'], N(4, 6) + (g > 0.6 ? 1 : 0));
+        put('fern', N(2, 4));
+        if (chance(0.35)) put('fbush', N(1, 2));
+        put('bush', N(0, 2), { pal: 'jungle' });
+        put('tall', N(1, 3)); put('tuft', N(2, 4));
+        break;
+      case 'oasis':
+        put(['palm', 'palm2'], N(2, 4)); put('fern', N(1, 2)); put('tall', N(1, 3)); put('tuft', N(2, 4));
+        if (chance(0.4)) put('fbush', 1);
+        break;
+      case 'savanna':
+        if (g > 0.62) put('acacia', N(1, 2)); else if (chance(0.15)) put(['acacia', 'palm2'], 1);
+        if (chance(0.3)) put('bush', 1, { pal: 'dry' });
+        if (chance(0.12)) put(['rock', 'rocks'], 1);
+        put('tuft', N(3, 6), { pal: 'dry' }); put('tall', N(0, 2), { pal: 'dry' });
+        break;
+      case 'desert':
+        if (nb.some(n => n.h < 0)) { put(['palm', 'palm2'], N(1, 2)); put('tuft', N(1, 3)); } // point d'eau : petite oasis
+        else if (chance(0.22)) put('cactus', N(1, 2));
+        if (chance(0.25)) put(['rock', 'rocks'], 1);
+        if (chance(0.14)) put('bush', 1, { pal: 'dry', k: 0.7 });
+        if (chance(0.15)) put('tuft', 1, { pal: 'dry' });
+        break;
+      case 'beach':
+        if (temp > 0.5 && chance(0.35)) put(['palm', 'palm2'], g > 0.7 ? 2 : 1);
+        if (chance(0.35)) put('tuft', N(1, 2), { pal: 'dry' });
+        if (chance(0.06)) put('rock', 1, { k: 0.7 });
+        break;
+      case 'tundra':
+        put(conif, g > 0.3 ? N(3, 6) + (g > 0.65 ? 2 : 0) : N(1, 2));
+        if (chance(0.25)) put(['rock', 'rocks'], 1);
+        if (chance(0.25)) put('bush', 1, { pal: 'moss' });
+        put('tuft', N(2, 4), { pal: 'moss' });
+        break;
+      case 'snow':
+        if (chance(g > 0.6 ? 0.7 : 0.3)) put(CONIF_S, N(1, 3));
+        if (chance(0.15)) put('rock', 1);
+        break;
+      case 'rock':
+        put(['rock', 'rocks'], N(1, 3));
+        if (chance(0.4)) put(temp < 0.3 ? CONIF_S : CONIF, N(1, 2));
+        if (chance(0.35)) put('bush', 1, { pal: 'moss' });
+        if (chance(0.4)) put('tuft', N(1, 2), { pal: 'moss' });
+        break;
+      case 'volcanic': if (chance(0.6)) put(['rock', 'rocks'], N(1, 3), { pal: 'rockDark' }); break;
+      case 'marsh':
+        put('lily', N(1, 3)); if (chance(0.6)) put('lilyf', N(1, 2));
+        put('reed', N(2, 4)); if (chance(0.7)) put('cattail', N(1, 2));
+        break;
+      case 'reef': put('coral', N(4, 7)); if (chance(0.4)) put('weed', N(1, 3)); break;
+      case 'shallow':
+        if (chance(0.25)) put('weed', N(1, 3));
+        if (temp > 0.55 && chance(0.2)) put('coral', N(1, 2), { k: 0.65 });
+        break;
+      case 'deep': break;
+      default: // biome inconnu : un peu d'herbe sur la terre ferme, rien sous l'eau
+        if (c.h >= 0) { put('tuft', N(1, 3), (c.moist ?? 0.5) < 0.4 && { pal: 'dry' }); if (chance(0.15)) put(['bush', 'rock'], 1); }
     }
-    if (c.ice) { put('ice', PALETTE.ice, N(1, 3), 0.6, 1.4, 0.4); }
+
+    // Lisière vue de la prairie : buissons et jeunes arbres débordent du bois
+    if (!wooded && (biome === 'grass' || biome === 'meadow') && nb.some(n => WOOD.has(biomeOf(n)))) {
+      put('bush', N(1, 2)); put('tall', N(1, 2));
+      if (chance(0.5)) put(cold ? CONIF : BROAD, 1, { k: 0.8 });
+    }
+    // Berges : roseaux dans l'eau au pied des rives vertes, hautes herbes côté terre
+    if (temp > 0.3) for (const n of nb) {
+      const bank = c.h < 0 ? c.h > -0.5 && n.h >= 0 && GREEN.has(biomeOf(n)) : n.h < 0 && GREEN.has(biome) && biome !== 'marsh';
+      if (!bank || n.road || n.building) continue;
+      const ux = (n.x - c.x) / 1.732, uz = (n.z - c.z) / 1.732;
+      for (let i = Math.round(N(1, 3) * Math.max(0.5, dens)); i > 0; i--) {
+        const d = 0.6 + rng() * 0.2, l = (rng() - 0.5) * 0.8;
+        place(c.h < 0 ? (chance(0.25) ? 'cattail' : 'reed') : 'tall', ux * d - uz * l, uz * d + ux * l, c.h >= 0 && { pal: 'reed' });
+      }
+    }
+    // Eaux calmes (anses, étangs entourés de terre) : nénuphars
+    if (biome === 'shallow' && !c.ice && temp > 0.3 && temp < 0.85 && (c.fresh || nb.filter(n => n.h >= 0).length >= 3) && chance(0.7)) {
+      put('lily', N(1, 2)); if (chance(0.5)) put('lilyf', 1);
+    }
   }
 
   populate(grid, seed = 'veg') {
     const rng = makeRng(seed + ':veg');
+    this.noise = makeNoise2D(seed + ':bosquets');
     this.clear();
     for (const c of grid.cells) this.populateCell(c, rng);
     this.rebuild();
@@ -196,43 +249,43 @@ export class Vegetation {
   rebuild() {
     const by = {};
     for (const it of this.items) (by[it.kind] ||= []).push(it);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), eu = new THREE.Euler();
     for (const kind of Object.keys(this.K)) {
       const list = by[kind] || [];
       const k = this.K[kind];
       let ms = this.meshes[kind];
       if (!ms || ms.cap < list.length) {
-        if (ms) { this.group.remove(ms.crown); ms.trunk && this.group.remove(ms.trunk); }
+        if (ms) for (const m of [ms.crown, ms.trunk]) if (m) { this.group.remove(m); m.dispose(); }
         const cap = Math.max(16, Math.ceil(list.length * 1.3));
-        const mat = surfaceMaterial({ snow: !['lily', 'lilyf', 'ice', 'coral'].includes(kind), sway: k.sway || 0, swayBase: k.swayBase ?? 0.12 });
-        if (k.double) mat.side = THREE.DoubleSide;
-        mat.vertexColors = true;
-        if (kind === 'wheat') { mat.emissive = new THREE.Color(0x4a3200); mat.roughness = 0.75; } // blé lumineux, comme éclairé par transparence
-        const crown = new THREE.InstancedMesh(k.crown, mat, cap);
-        if (kind === 'wheat') crown.userData.noAO = true;
-        crown.castShadow = !!k.shadow; crown.receiveShadow = true;
-        crown.frustumCulled = false;
-        let trunk = null;
-        if (k.trunk) { trunk = new THREE.InstancedMesh(k.trunk, this.trunkMat, cap); trunk.castShadow = true; trunk.receiveShadow = true; trunk.frustumCulled = false; this.group.add(trunk); }
-        this.group.add(crown);
+        const mesh = (geo, tinted) => {
+          // Le « tronc » partage le balancement du houppier pour rester attaché (tiges de fleurs, noix, feuillage non teinté)
+          const mat = surfaceMaterial({ snow: k.snow !== false, sway: k.sway || 0, swayBase: k.swayBase ?? 0.12, foliage: tinted ? (k.sway || 0) > 0 : !!k.double });
+          if (k.double) mat.side = THREE.DoubleSide;
+          const m = new THREE.InstancedMesh(geo, mat, cap);
+          m.castShadow = !!k.shadow; m.receiveShadow = true; m.frustumCulled = false;
+          this.group.add(m);
+          return m;
+        };
+        const crown = mesh(k.crown, true), trunk = k.trunk ? mesh(k.trunk, false) : null;
+        if (kind === 'wheat') { crown.material.emissive = new THREE.Color(0x4a3200); crown.material.roughness = 0.75; crown.userData.noAO = true; } // blé lumineux, comme éclairé par transparence
         ms = this.meshes[kind] = { crown, trunk, cap };
       }
+      const tilt = k.tilt || 0, stretch = k.stretch || 0;
       list.forEach((it, i) => {
         const c = it.cell;
-        const y = (kind === 'lily' || kind === 'lilyf' || kind === 'ice') ? 0.005 : (c.h < 0 && (kind === 'reed' || kind === 'cattail' || kind === 'pitcher') && c.biome === 'marsh') ? -0.04 : c.h;
-        p.set(c.x + it.dx, y, c.z + it.dz);
-        q.setFromAxisAngle(up, it.ry);
+        p.set(c.x + it.dx, k.float ? 0.005 : c.h < 0 && k.emerge ? Math.max(c.h, -0.08) : c.h, c.z + it.dz);
+        // Inclinaison et élancement dérivés de l'angle : variété sans rien stocker de plus par instance
+        q.setFromEuler(eu.set(Math.sin(it.ry * 7) * tilt, it.ry, Math.cos(it.ry * 5) * tilt));
         // Coraux toujours sous la surface
-        sc.setScalar(kind === 'coral' && c.h < 0 ? Math.min(it.s, Math.max(0.35, (-c.h - 0.06) / 0.3)) : it.s);
+        const s = kind === 'coral' && c.h < 0 ? Math.min(it.s, Math.max(0.35, (-c.h - 0.06) / 0.3)) : it.s;
+        sc.set(s, s * (1 + Math.sin(it.ry * 13) * stretch), s);
         m4.compose(p, q, sc);
         ms.crown.setMatrixAt(i, m4);
-        ms.crown.setColorAt(i, col.setHex(it.color));
+        ms.crown.setColorAt(i, _col.setHex(it.color));
         if (ms.trunk) ms.trunk.setMatrixAt(i, m4);
       });
-      ms.crown.count = list.length;
-      ms.crown.instanceMatrix.needsUpdate = true;
+      for (const m of [ms.crown, ms.trunk]) if (m) { m.count = list.length; m.instanceMatrix.needsUpdate = true; }
       if (ms.crown.instanceColor) ms.crown.instanceColor.needsUpdate = true;
-      if (ms.trunk) { ms.trunk.count = list.length; ms.trunk.instanceMatrix.needsUpdate = true; }
     }
   }
 }
