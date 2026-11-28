@@ -37,6 +37,9 @@ src/engine/                   le moteur (réutilisable)
   Volcano.js     lave animée, coulées, lueur, panache, braises, éruptions
   shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
+  Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : modèles de web_engine convertis au rendu du moteur
+src/anciens/                  modèles de web_engine/lib/rendu, copiés tels quels (modeles.js, antiques.js, toon.js) ; scene.js et modernes.js n'y sont que des remplaçants
+tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 src/demo/main.js              assemblage + interface
 ```
 
@@ -57,3 +60,12 @@ e.on('tap', ({ x, y }) => console.log(e.pickCell(x, y)));
 e.start();
 ```
 Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `CATALOG` (Buildings.js).
+
+## Époques
+La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),
+`empire` (1789), `industrie` (1816) et `moderne` (les bâtiments du moteur). Les époques modernes de web_engine (1900 → 2035) ne sont pas reprises.
+
+- **Bâtiments :** les 71 bâtiments de 1700 à 1816 (dans le style de chaque époque), leur armée, et les 40 modèles de l'Antiquité (bâtiments et armées).
+- **Rendu :** celui du moteur. Facettes plates, neige, brouillard, fenêtres allumées la nuit, fumées, ailes du moulin, drapeaux, personnages et bêtes animés.
+- **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale.
+- **Mettre à jour les modèles :** `npm run anciens` recopie les trois fichiers depuis `../web_engine/lib/rendu`, puis `npm run build` et `npm test`.

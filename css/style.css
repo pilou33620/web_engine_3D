@@ -224,3 +224,8 @@ body.photo .unphoto { display: block; }
   .panel, .info { bottom: calc(76px + var(--sb)); }
 }
 @media (prefers-reduced-motion: reduce) { .sp-in .logo { animation: none; } .panel, .tray, .info, .toast { transition: none; } }
+
+/* Époques */
+#epoque { flex-wrap: wrap; }
+#epoque button { flex: 1 0 22%; }
+.item .en.none { display: none; }

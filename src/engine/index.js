@@ -24,3 +24,4 @@ export { LightPools } from './Lights.js';
 export { Horizon } from './Horizon.js';
 export { Ambient } from './Ambient.js';
 export { Volcano } from './Volcano.js';
+export { EPOQUES, typesDe, populateEpoque } from './Epoques.js';

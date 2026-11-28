@@ -62,8 +62,7 @@ export class Buildings {
   buildModels() {
     for (const id of Object.keys(CATALOG)) {
       const def = CATALOG[id];
-      this.models[id] = [];
-      for (let v = 0; v < (def.variants || 1); v++) this.models[id].push(MODELS[id](makeRng(id + v)));
+      this.models[id] = new Array(def.variants || 1); // assemblés à la demande : voir model()
     }
   }
 
@@ -81,7 +80,7 @@ export class Buildings {
     this.e.emit('plotstyle', style);
   }
 
-  model(type, variant = 0) { return this.models[type][variant % this.models[type].length]; }
+  model(type, variant = 0) { const arr = this.models[type], v = variant % arr.length; return arr[v] ||= MODELS[type](makeRng(type + v), v); }
 
   canPlace(cell, type) {
     if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail) return false;
@@ -243,6 +242,7 @@ export class Buildings {
         const sp = d.speed === 'wind' ? 2 + wind * 14 : d.speed === 'windfast' ? 0.6 + wind * 6 : d.speed;
         m.list.forEach((it, i) => {
           this.baseMatrix(it, m4);
+          if (d.move) { p.inst.setMatrixAt(i, m4.multiply(d.move(t + it.phase, rm))); return; } // mouvement propre à la pièce
           pm.makeTranslation(d.pivot[0], d.pivot[1], d.pivot[2]);
           const a = t * sp + it.phase;
           if (d.axis === 'z') rm.makeRotationZ(a); else if (d.axis === 'x') rm.makeRotationX(a); else rm.makeRotationY(a);
@@ -326,8 +326,8 @@ export class Roads {
     this.lamps = [];
     const grid = this.e.grid; if (!grid) return;
     const body = new MeshBuilder(), neon = new MeshBuilder();
-    const grassy = STYLE.plots === 'herbe';
-    const asph = new THREE.Color(grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(0xf4efe6), edge = new THREE.Color(grassy ? 0xb8b0c4 : 0xffb36b);
+    const grassy = STYLE.plots === 'herbe', dirt = STYLE.roads === 'terre'; // terre : chemin nu, sans marquage ni lampadaire
+    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(0xf4efe6), edge = new THREE.Color(grassy ? 0xb8b0c4 : 0xffb36b);
     const UP = [0, 1, 0], W = 0.17, MID = 0.866;
     const stops = [];
     // Bande le long d'une polyligne, entre les décalages w0 et w1 (à gauche/droite de la tangente)
@@ -343,11 +343,12 @@ export class Roads {
     };
     const dressed = (pl, y, sStart, sEnd) => { // asphalte + liserés + pointillés
       strip(pl, 0, pl.L, -W, W, y, body, asph);
+      if (dirt) return;
       strip(pl, sStart, pl.L - sEnd, W - 0.035, W - 0.012, y + 0.002, neon, edge);
       strip(pl, sStart, pl.L - sEnd, -W + 0.012, -W + 0.035, y + 0.002, neon, edge);
       for (let s = sStart + 0.08; s < pl.L - sEnd - 0.08; s += 0.22) strip(pl, s, s + 0.09, -0.012, 0.012, y + 0.002, body, paint, 0.09);
     };
-    const lamp = (x, z, y, ry) => this.lamps.push({ x, y, z, ry });
+    const lamp = (x, z, y, ry) => { if (!dirt) this.lamps.push({ x, y, z, ry }); };
 
     for (const c of grid.cells) {
       if (!c.road) continue;
@@ -378,7 +379,7 @@ export class Roads {
         for (const i of con) {
           const M = mid(i), pl = polyline([[c.x, c.z], M]);
           dressed(pl, y, junction ? 0.42 : 0.12, 0);
-          if (junction) {
+          if (junction && !dirt) {
             // Ligne d'arrêt + passage piéton
             strip(pl, 0.3, 0.33, 0.0, W - 0.02, y + 0.003, body, paint, 0.03);
             for (let k = -3; k <= 3; k++) { const o = k * 0.045; strip(pl, 0.35, 0.41, o - 0.014, o + 0.014, y + 0.003, body, paint, 0.06); }

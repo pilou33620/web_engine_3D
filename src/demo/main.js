@@ -23,6 +23,8 @@ import { populateDemo } from '../engine/Populate.js';
 import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
+import { EPOQUES, typesDe, populateEpoque } from '../engine/Epoques.js';
+import { STYLE } from '../engine/models.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -58,6 +60,9 @@ e.THREE = THREE;
 e.weathers = WEATHERS; e.U = U;
 
 e.buildings.setPlotStyle(store.get('plots', 'goudron'));
+// Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
+const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
+let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
 const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: store.get('shape', 'ile'), populate: true };
 
 function newMap() {
@@ -67,10 +72,13 @@ function newMap() {
   setTimeout(() => {
     e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
     const grid = generateMap(opts);
+    const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
+    STYLE.roads = passe ? 'terre' : 'goudron';
+    $('#ere').textContent = `${ere.an} · ${ere.nom}`;
     e.grid = grid;
     e.terrain.build(grid);
     let info = { towns: [] };
-    if (opts.populate) info = populateDemo(e, makeRng(opts.seed + ':demo'));
+    if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
     else e.roads.rebuild();
     e.vegetation.populate(grid, opts.seed);
     e.clouds.layout(grid, opts.seed);
@@ -84,7 +92,7 @@ function newMap() {
     e.fow.setOn(store.get('fow', true));
     e.rig.bounds = grid.extent * 0.85;
     const f = info.towns[0] || grid.cells[0];
-    e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
+    if (passe) e.rig.focus(f.x, f.z + 1, 20); else e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
     tool.undoStack = [];
     updateStats();
     $('#splash').classList.remove('on');
@@ -104,7 +112,7 @@ function thumbnails() {
   cv.width = cv.height = size; const ctx = cv.getContext('2d'); const img = ctx.createImageData(size, size);
   const out = {};
   const r = e.renderer, prevTM = r.toneMapping;
-  for (const id of Object.keys(CATALOG)) {
+  for (const id of typesDe(epoque)) {
     const m = e.buildings.model(id, 0);
     if (!m._geo) e.buildings._ensure(id, 0, 0);
     const mats = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
@@ -168,14 +176,15 @@ function setMode(mode) {
 }
 
 function buildTray(thumbs) {
-  const cats = ['energie', 'industrie', 'ville', 'agri', 'science'];
+  const types = typesDe(epoque), cats = [...new Set(types.map(id => CATALOG[id].cat))];
+  if (!types.includes(currentType)) { currentCat = cats[0]; currentType = types[0]; }
   $('#tray-tabs').innerHTML = cats.map(c => `<button class="tab" data-cat="${c}" aria-pressed="${c === currentCat}">${CATEGORIES[c]}</button>`).join('');
   const render = () => {
-    $('#tray-items').innerHTML = Object.entries(CATALOG).filter(([, d]) => d.cat === currentCat).map(([id, d]) => `
+    $('#tray-items').innerHTML = types.filter(id => CATALOG[id].cat === currentCat).map(id => [id, CATALOG[id]]).map(([id, d]) => `
       <button class="item" data-type="${id}" aria-pressed="${id === currentType}">
         <img src="${thumbs[id]}" alt="" width="64" height="64">
         <span class="nm">${d.name}</span>
-        <span class="en ${d.energy < 0 ? 'neg' : d.energy === 0 ? 'zero' : ''}">${d.energy > 0 ? '+' : ''}${d.energy}<svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.2L9 22l10-12.2h-6.4z"/></svg></span>
+        <span class="en ${d.epoque ? 'none' : ''} ${d.energy < 0 ? 'neg' : d.energy === 0 ? 'zero' : ''}">${d.energy > 0 ? '+' : ''}${d.energy}<svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.2L9 22l10-12.2h-6.4z"/></svg></span>
       </button>`).join('');
     $$('#tray-items .item').forEach(b => b.addEventListener('click', () => {
       currentType = b.dataset.type;
@@ -186,7 +195,7 @@ function buildTray(thumbs) {
   $$('#tray-tabs .tab').forEach(t => t.addEventListener('click', () => {
     currentCat = t.dataset.cat;
     $$('#tray-tabs .tab').forEach(x => x.setAttribute('aria-pressed', x === t));
-    currentType = Object.keys(CATALOG).find(id => CATALOG[id].cat === currentCat);
+    currentType = types.find(id => CATALOG[id].cat === currentCat);
     render(); tool.setMode('build', currentType);
   }));
   render();
@@ -251,6 +260,11 @@ $('#seed').value = opts.seed;
 $('#dice').addEventListener('click', () => { const w = ['ile', 'baie', 'cap', 'lagon', 'roc', 'dune', 'fjord', 'atoll', 'delta', 'mesa']; $('#seed').value = w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(Math.random() * 999); });
 seg($('#size'), [['22', 'Petite'], ['30', 'Moyenne'], ['38', 'Grande']], String(opts.radius), (v) => { opts.radius = +v; });
 seg($('#shape'), Object.entries(SHAPES), opts.shape, (v) => { opts.shape = v; });
+seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
+  epoque = v; store.set('epoque', v); closePanels(); setMode('explore'); newMap();
+  setTimeout(() => buildTray(thumbnails()), 80);
+});
+$$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
 $('#populate').checked = true;
 $('#populate').addEventListener('change', (ev) => { opts.populate = ev.target.checked; });
 $('#generate').addEventListener('click', () => {
