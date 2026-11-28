@@ -18,7 +18,7 @@ const PALETTE = {
   frost: [0xffffff, 0xe6f0ea, 0xeef2ff, 0xdde8dc],
   pale: [0xffffff, 0xf0f4e0, 0xe2ecd6],
   cypress: [0x3f7a40, 0x4f8a42, 0x35693e, 0x6a9a44],
-  palm: [0x7aa83a, 0x8fb53f, 0x6e9a34, 0xa3b844, 0x5e9a3c],
+  palm: [0x8fc040, 0xa0c846, 0x7eb23c, 0xb4cc4c, 0x6eaa40],
   acacia: [0x8aa23c, 0x9aa844, 0x7a9438, 0xa8ac4c],
   bush: [0x6f9c3c, 0x86a843, 0x5c8e3c, 0x9aa64a],
   fern: [0x4f9a40, 0x5fa844, 0x438a3e, 0x74b048],
@@ -175,7 +175,7 @@ export class Vegetation {
         put('tuft', N(3, 6), { pal: 'dry' }); put('tall', N(0, 2), { pal: 'dry' });
         break;
       case 'desert':
-        if (nb.some(n => n.h < 0)) { put(['palm', 'palm2'], N(1, 2)); put('tuft', N(1, 3)); } // point d'eau : petite oasis
+        if (c.h < 0.4 && nb.some(n => n.h < 0)) { put(['palm', 'palm2'], N(1, 2)); put('tuft', N(1, 3)); } // au bord de l'eau : petite oasis
         else if (chance(0.22)) put('cactus', N(1, 2));
         if (chance(0.25)) put(['rock', 'rocks'], 1);
         if (chance(0.14)) put('bush', 1, { pal: 'dry', k: 0.7 });

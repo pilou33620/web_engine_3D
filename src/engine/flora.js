@@ -68,7 +68,7 @@ function frond(tris, a, L, rise, droop, w, o = [0, 0, 0], n = 5) {
   for (let i = 0; i < n; i++) {
     const A = P(i / n), B = P((i + 1) / n), T = P((i + 1.45) / n), ww = w * Math.sin(Math.PI * Math.pow((i + 0.6) / n, 0.75));
     if (i === n - 1) { tris.push(A, [B[0] - dz * ww * 0.5, B[1], B[2] + dx * ww * 0.5], T, A, T, [B[0] + dz * ww * 0.5, B[1], B[2] - dx * ww * 0.5]); break; }
-    tris.push(A, B, [T[0] - dz * ww, T[1] - ww * 0.55, T[2] + dx * ww], B, A, [T[0] + dz * ww, T[1] - ww * 0.55, T[2] - dx * ww]);
+    tris.push(B, A, [T[0] - dz * ww, T[1] - ww * 0.3, T[2] + dx * ww], A, B, [T[0] + dz * ww, T[1] - ww * 0.3, T[2] - dx * ww]); // faces vers le haut : éclairées vues du dessus
   }
 }
 function fronds(count, L, rise, droop, w, o, seed, n) {
