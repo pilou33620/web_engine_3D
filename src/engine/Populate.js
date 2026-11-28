@@ -64,11 +64,27 @@ export function populateDemo(engine, rng) {
   };
 
   // ── 2. Train entre deux villes (pente douce d'abord, puis tolérance plus large)
+  const railCost = (slope) => (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > slope) ? Infinity : b.road ? 6 : 1;
+  const railEnds = (t, a, b) => near(t, a, b, c => free(c) && low(c));
+  let railed = false;
   rail: for (const slope of [0.15, 0.3]) for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
     if (!towns[j]) continue;
-    const s = near(towns[i], 4, 6, c => free(c) && low(c))[0], g = near(towns[j], 3, 5, c => free(c) && low(c))[0];
-    const p = s && g && grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > slope) ? Infinity : b.road ? 6 : 1);
-    if (p && p.length > 5) { V.addTrain(rails.add(p), 5); break rail; }
+    const s = railEnds(towns[i], 4, 6)[0], g = railEnds(towns[j], 3, 5)[0];
+    const p = s && g && grid.path(s, g, railCost(slope));
+    if (p && p.length > 5) { V.addTrain(rails.add(p), 5); railed = true; break rail; }
+  }
+  // Dernier recours (après coup, pour ne pas décaler le tirage des cartes qui ont déjà leur train) :
+  // d'autres extrémités, puis une ligne de la grande ville vers la plaine.
+  if (!railed && towns[0]) {
+    const pairs = [[0, 1], [0, 2], [1, 2]].filter(([, j]) => towns[j]).map(([i, j]) => [railEnds(towns[i], 3, 7).slice(0, 5), railEnds(towns[j], 3, 7).slice(0, 5)]);
+    pairs.push([railEnds(towns[0], 3, 7).slice(0, 5), railEnds(towns[0], 9, 16).slice(0, 8)]);
+    // Villes perchées sur un plateau : une ligne en plaine, au plus près de la grande ville
+    const plain = land.filter(c => free(c) && low(c)).sort((a, b) => hexDistance(a, big) - hexDistance(b, big));
+    for (let k = 0; k < plain.length && pairs.length < 16; k += 40) pairs.push([[plain[k]], railEnds(plain[k], 9, 16).slice(0, 4)]);
+    rail2: for (const [S, G] of pairs) for (const s of S) for (const g of G) {
+      const p = grid.path(s, g, railCost(0.3));
+      if (p && p.length > 5) { V.addTrain(rails.add(p), 5); break rail2; }
+    }
   }
 
   // ── 3. Énergie
