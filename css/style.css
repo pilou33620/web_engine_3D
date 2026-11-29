@@ -243,3 +243,5 @@ body.photo #etiquettes { display: none; }
 @keyframes fx { 0% { transform: scale(.3); opacity: 0; } 20% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1) translateY(-30px); opacity: 0; } }
 #missions, #marine { flex-wrap: wrap; }
 #missions button, #marine button { flex: 1 0 30%; }
+#crises { flex-wrap: wrap; }
+#crises button { flex: 1 0 30%; }

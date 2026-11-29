@@ -74,7 +74,7 @@ export function populateDemo(engine, rng) {
 
   // ── 3. Énergie
   const plant = place(big, 4, 7, 'centrale', low);
-  if (plant) { goalRef = big; const p = grid.path(plant.cell, big, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) power.add(p); }
+  if (plant) { goalRef = big; const p = grid.path(plant.cell, big, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) { power.add(p, 400); place(big, 1, 3, 'poste'); } }
   let nTurb = 0;
   for (const c of land.filter(c => (c.h >= 0.5 || c.coast) && ['grass', 'meadow', 'tundra', 'beach', 'savanna', 'rock'].includes(c.biome)).sort(() => rng() - 0.5)) {
     if (nTurb >= 10) break;
@@ -87,7 +87,7 @@ export function populateDemo(engine, rng) {
     for (const c of near(desert, 0, 3, c => free(c) && (c.biome === 'desert' || c.biome === 'savanna'))) { if (n++ >= 7) break; B.add(c, 'solaire', { animate: false, rng }); }
     place(desert, 3, 7, 'raffinerie');
     const town = towns.slice().sort((a, b) => hexDistance(a, desert) - hexDistance(b, desert))[0];
-    if (town) { const p = grid.path(desert, town, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) power.add(p); }
+    if (town) { const p = grid.path(desert, town, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) { power.add(p, 225); place(town, 1, 3, 'poste'); } }
   }
   // Réacteurs compacts alignés le long d'une route
   // (cherche une rangée de 4 cases plates libres, de plus en plus loin des villes)
@@ -157,6 +157,33 @@ export function populateDemo(engine, rng) {
   }
   place(towns[1] || big, 2, 5, 'meteo', low);
   place(big, 2, 4, 'dome', low);
+
+  // ── 7 bis. Le catalogue de web_engine : production, réseau, eau, déchets, santé, élevage (Modernes.js)
+  const T1 = towns[1] || big, T2 = towns[2] || T1, cote = c => c.coast && low(c);
+  const ligne = (a, b, kv) => { if (!a || !b) return; const p = grid.path(a, b, (x, y) => y.h < 0 ? Infinity : y.road || y.rail || y.building ? 3 : 1); if (p && p.length > 3) power.add(p, kv); };
+  place(big, 2, 4, 'hopital', low); place(big, 3, 6, 'industriel', low);
+  place(big, 2, 5, 'chateau'); place(big, 3, 6, 'potab', low); place(big, 4, 7, 'step', low); place(big, 1, 9, 'prise', cote); place(big, 1, 9, 'pompage', cote);
+  place(big, 5, 9, 'tri', low); place(big, 5, 9, 'incin', low); place(big, 6, 10, 'decharge', low); place(big, 4, 8, 'garage', low); place(big, 4, 9, 'quai', low);
+  place(big, 5, 10, 'dangereux', low); place(big, 5, 10, 'metha', low);
+  place(T1, 2, 5, 'chateau'); place(T1, 3, 6, 'decheterie', low); place(T1, 3, 7, 'forage', low); place(T1, 3, 6, 'reservoir');
+  place(T2, 2, 5, 'source'); place(T2, 3, 6, 'compost', low); place(T2, 3, 6, 'lagunage', low); place(T2, 3, 7, 'forageP', low);
+  place(T1, 1, 10, 'dessal', cote); place(T2, 1, 10, 'fil', cote); place(T1, 1, 12, 'barrage', cote);
+  for (const [t, d0, d1] of [['usine_charbon', 4, 8], ['charbon', 5, 9], ['charbonG', 6, 11], ['fioul', 5, 10], ['tac', 4, 8], ['gaz', 5, 10], ['biomasse', 4, 9], ['nucleaire', 7, 13], ['fusion', 8, 14], ['batterie', 2, 5]]) {
+    const it = place(t === 'batterie' ? (desert || big) : big, d0, d1, t, low);
+    if (it && ['charbonG', 'nucleaire', 'gaz'].includes(t)) ligne(it.cell, big, t === 'gaz' ? 225 : 400);
+  }
+  ligne(big, T1, 63); ligne(T1, farm, 15);
+  if (T1 !== big) place(T1, 1, 3, 'poste');
+  if (farm) place(farm, 1, 4, 'elevage', low);
+  // l'interconnexion au bord de la carte ; l'éolien en mer au large de la ville, hors du passage des cargos
+  const bord = land.filter(c => free(c) && low(c)).sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z))[0];
+  if (bord && B.add(bord, 'frontiere', { animate: false, rng })) ligne(bord, big, 400);
+  let eoliennes = 0;
+  for (const c of near(big, 2, 10, c => B.canPlace(c, 'offshore') && !c.chenal && grid.within(c, 1).every(n => n.h < 0) && grid.within(c, 2).some(n => n.h >= 0))) {
+    if (eoliennes >= 4) break;
+    if ([...B.items.values()].some(it => it.type === 'offshore' && hexDistance(it.cell, c) < 2)) continue;
+    B.add(c, 'offshore', { animate: false, rng }); eoliennes++;
+  }
 
   // ── 8. Pont au-dessus d'un bras de mer
   let bridge = null;

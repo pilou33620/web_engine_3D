@@ -260,3 +260,6 @@ export function populateEpoque(engine, rng, epoque) {
   roads.rebuild();
   return { towns: [T] };
 }
+
+// (les aides de conversion servent aussi au catalogue moderne : Modernes.js)
+export { verse, verseGroupe, pieces, M as modeleVide, S as ECHELLE };

@@ -26,6 +26,7 @@ import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons } from '../engine/Liaisons.js';
+import { Chantiers, Crises } from '../engine/Modernes.js'; // (et le catalogue moderne de web_engine, ajouté avant les miniatures)
 import { STYLE } from '../engine/models.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -57,7 +58,9 @@ e.fow = e.add(new FogOfWar(e));
 e.horizon = new Horizon(e);
 e.ambient = e.add(new Ambient(e));
 e.liaisons = e.add(new Liaisons(e)); // villes, champs, usines voisines raccordées en un seul ensemble
-e.anciens = e.add(new Anciens(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
+e.anciens = e.add(new Anciens(e));
+e.chantiers = e.add(new Chantiers(e)); // un bâtiment posé à la main est d'abord un chantier
+e.crises = e.add(new Crises(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
 const tool = new BuildTool(e);
 window.hexa = e; // accès console pour expérimenter
 e.THREE = THREE;
@@ -290,6 +293,13 @@ seg($('#missions'), Anciens.MISSIONS.map(t => [t, MISSION[t] || t]), '', (v) => 
   if (c) { e.rig.focus(c.x, c.z + 0.5, 5); closePanels(); }
   toast(c ? `Mission : ${MISSION[v] || v}${ratee ? ' (manquée)' : ''}` : 'Les missions se jouent aux époques passées');
 });
+// Crises de web_engine (accident, lâcher de barrage, panne générale, grève, manifestation)
+seg($('#crises'), [['accident', 'Accident'], ['lacher', 'Lâcher de barrage'], ['panne', 'Panne générale'], ['greve', 'Grève'], ['manif', 'Manif. antinucléaire'], ['calme', 'Calme']], 'calme', (v) => {
+  const c = e.crises.jouer(v);
+  if (c) { e.rig.focus(c.x, c.z, v === 'panne' ? 12 : 6); closePanels(); if (v === 'panne' && e.ambiance.hour > 6 && e.ambiance.hour < 19) e.ambiance.setHour(21.5); }
+  toast(c ? 'Crise : ' + v : v === 'calme' ? 'Tout est rentré dans l’ordre' : 'Rien sur la carte pour cette crise (époque moderne)');
+});
+$('#opt-chantiers').addEventListener('change', (ev) => { e.chantiers.actif = ev.target.checked; });
 seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
   const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));
   const ok = v === 'incendie' ? brulables.length > 0 && incendier(brulables[Math.floor(Math.random() * brulables.length)].cell) : e.anciens.evenement(v);

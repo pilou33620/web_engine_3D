@@ -5,7 +5,7 @@
 //  (matériaux du moteur, voir src/anciens/toon.js) et jouent leurs animations à chaque image.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { scene, brancher, prendreCamera, image, indice, cellule, posCase, geo, MER } from '../anciens/scene.js';
+import { scene, brancher, lier, prendreCamera, image, indice, cellule, posCase, geo, MER } from '../anciens/scene.js';
 import { nouvelleCarte, dessus } from '../anciens/plateau.js';
 import { majClimat, climat } from '../anciens/vie.js';
 import { ROYAUMES, palier, batis } from '../anciens/monde.js';
@@ -38,7 +38,7 @@ const BATAILLE = [[7, 'approche', [0, 0], [0, 0]], [9, 'bordees', [0, 1], [0, 0]
 
 export class Anciens {
   constructor(engine) {
-    this.e = engine; engine.scene.add(scene); prendreCamera(engine.camera);
+    this.e = engine; engine.scene.add(scene); lier(engine); // (les animations de web_engine tournent aussi à l'époque moderne : chantiers, crises)
     this.libres = new THREE.Group(); scene.add(this.libres); // agents, tours et ennemis : posés à la main
     this.etat = null; this.agents = []; this.tours = []; this.ennemis = []; this.chemin = null; this.tir = 0; this.navale = null;
     engine.on('buildings', () => { this.sale = true; }); // un bâtiment posé, démoli ou incendié : la vie des quartiers suit

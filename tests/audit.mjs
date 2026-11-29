@@ -20,7 +20,8 @@ for (const graine of graines) for (const ep of eres) {
     for (const c of G.cells) {
       if (c.building && c.road) note('bâtiment sur une route', c);
       if (c.building && c.rail) note('bâtiment sur une voie ferrée', c);
-      if (c.building && c.h < 0) note('bâtiment dans l’eau', c);
+      if (c.building && c.h < 0 && hexa.buildings.constructor.name && !/offshore/.test(c.building.type)) note('bâtiment dans l’eau', c);
+      if (c.building?.type === 'offshore' && c.chenal) note('éolienne en mer sur le passage d’un cargo', c);
       if (c.road && c.h < 0) note('route dans l’eau', c);
       if (c.building && c.lava) note('bâtiment sur la lave', c);
     }

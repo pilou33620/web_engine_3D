@@ -7,6 +7,7 @@ import { MeshBuilder } from './Terrain.js';
 import { makeRng, clamp } from './noise.js';
 import { surfaceMaterial, U } from './shared.js';
 import { CORNERS } from './hex.js';
+import { eteint } from '../anciens/crises.js';
 
 /** Catalogue : tout ce qui peut être posé. energy > 0 = production. */
 export const CATALOG = {
@@ -64,6 +65,7 @@ class Lot {
         while (ids.length > k) { L.nI--; L.mesh.deleteInstance(ids.pop()); }
       },
       setMatrixAt(i, m4) { if (i >= ids.length) this.count = i + 1; L.mesh.setMatrixAt(ids[i], m4); },
+      setVisibleAt(i, v) { if (i < ids.length) L.mesh.setVisibleAt(ids[i], v); },
     };
   }
 }
@@ -117,8 +119,9 @@ export class Buildings {
   model(type, variant = 0) { const arr = this.models[type], v = variant % arr.length; return arr[v] ||= MODELS[type](makeRng(type + v), v); }
 
   canPlace(cell, type) {
-    if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail || cell.reserve) return false; // reserve : un ouvrage d'Anciens.js
     const def = CATALOG[type];
+    if (def.rule === 'mer') return !!cell && cell.h < -0.15 && cell.biome !== 'marsh' && !cell.ice && !cell.building; // en pleine eau (éolien en mer)
+    if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail || cell.reserve) return false; // reserve : un ouvrage d'Anciens.js
     if (def.rule === 'coast' && !cell.coast) return false;
     return true;
   }
@@ -146,7 +149,8 @@ export class Buildings {
     if (V) {
       V.clearCell(cell);
       // Les champs portent des épis de blé (végétation qui ondule au vent)
-      if (type === 'champ') { V.populateCell(cell, makeRng('ble' + cell.i)); if (animate) V.rebuild(); }
+      if (type === 'champ') V.populateCell(cell, makeRng('ble' + cell.i));
+      if (animate) V.rebuild(); // (posé à la main : les arbres de la case disparaissent aussitôt)
     }
     this.dirty.add(type);
     if (type === 'fusee') this._addRocket(item);
@@ -192,7 +196,8 @@ export class Buildings {
   baseMatrix(it, out = new THREE.Matrix4(), grow = 1) {
     _q.setFromAxisAngle(UPV, it.rot);
     const sink = STYLE.plots === 'herbe' && this.model(it.type, it.variant).usesPlot ? 0.035 : 0; // pas de socle : on pose au sol
-    return out.compose(_p.set(it.cell.x, it.cell.h - sink, it.cell.z), _q, _s.set(1, grow, 1));
+    const y = CATALOG[it.type].rule === 'mer' ? 0 : it.cell.h - sink; // en mer : posé sur l'eau
+    return out.compose(_p.set(it.cell.x, y, it.cell.z), _q, _s.set(1, grow, 1));
   }
 
   _ensure(type, variant, need) {
@@ -214,7 +219,7 @@ export class Buildings {
 
   rebuild(type) {
     const byVar = {};
-    for (const it of this.items.values()) if (it.type === type) (byVar[it.variant] ||= []).push(it);
+    for (const it of this.items.values()) if (it.type === type && !it.chantier) (byVar[it.variant] ||= []).push(it); // (en chantier : Chantiers le dessine)
     const nVar = this.models[type].length;
     const m4 = new THREE.Matrix4();
     for (let v = 0; v < nVar; v++) {
@@ -258,6 +263,10 @@ export class Buildings {
     for (const type of this.dirty) this.rebuild(type);
     this.dirty.clear();
 
+    // panne générale (crises.js) : les fenêtres s'éteignent par vagues, puis se rallument
+    for (const type in this.meshes) for (const m of this.meshes[type]) if ((m?.win || m?.neon) && m.list) m.list.forEach((it, i) => {
+      const noir = eteint(it.cell.x, it.cell.z); if (noir !== !!it.noir) { it.noir = noir; m.win?.setVisibleAt(i, !noir); m.neon?.setVisibleAt(i, !noir); }
+    });
     const wind = this.e.weather?.s.wind ?? 0.4;
     const m4 = new THREE.Matrix4(), pm = new THREE.Matrix4(), rm = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const P = this.e.particles;
@@ -478,6 +487,17 @@ export class Rails {
     }
     const m = new THREE.Mesh(mb.build(), this.mat); m.receiveShadow = true;
     this.group.add(m);
+    if (STYLE.roads !== 'terre') { // voie électrifiée (rail.js de web_engine) : poteaux, potences et fil de contact
+      const g = new Geo(), fil = [], n2 = Math.max(2, Math.round(L / 0.55));
+      for (let i = 0; i <= n2; i++) {
+        const u = i / n2, p = curve.getPointAt(u), tg = curve.getTangentAt(u), s = new THREE.Vector3(-tg.z, 0, tg.x).normalize(), cote = i % 2 ? 1 : -1;
+        const mx = p.x + s.x * 0.2 * cote, mz = p.z + s.z * 0.2 * cote;
+        g.box(0.016, 0.36, 0.016, 0x8a8f99, { x: mx, y: p.y, z: mz }); g.seg([mx, p.y + 0.34, mz], [p.x, p.y + 0.34, p.z], 0.006, 0x8a8f99);
+      }
+      for (let i = 0; i <= n2 * 6; i++) { const p = curve.getPointAt(i / (n2 * 6)); fil.push(p.x, p.y + 0.325 - Math.sin((i % 6) / 6 * Math.PI) * 0.012, p.z); }
+      const pm = new THREE.Mesh(g.build(), this.mat); pm.castShadow = true; this.group.add(pm);
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(fil, 3)); this.group.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x2a2630 })));
+    }
     return this.lines[this.lines.length - 1];
   }
 }
@@ -485,6 +505,9 @@ export class Rails {
 // ─────────────────────────────────────────────────────────────
 //  Lignes à haute tension : pylônes instanciés + câbles en chaînette
 // ─────────────────────────────────────────────────────────────
+/** L'échelle des pylônes de web_engine selon la tension (modernes.js, ECH_KV). */
+const ECH_KV = { 15: 0.8, 63: 0.58, 225: 0.78, 400: 1 };
+
 export class PowerLines {
   constructor(engine, bodyMat) {
     this.e = engine;
@@ -501,8 +524,9 @@ export class PowerLines {
     this.segments = [];
   }
   clear() { for (const o of [...this.group.children]) { this.group.remove(o); o.geometry?.dispose(); } this.pylons = []; this.segments = []; this.cables = []; this.pulses = null; this.lineCount = 0; }
-  add(cells) {
-    const wood = this.lineCount++ % 2 === 1;
+  /** Une ligne le long de cells ; kv : 15 (poteaux de bois), 63, 225 ou 400 (pylônes en treillis, à l'échelle de leur tension). */
+  add(cells, kv = 225) {
+    this.lineCount++; const s = ECH_KV[kv] || 0.78, haut = 0.84 * s, demi = 0.33 * s;
     // Un pylône toutes les deux cases, jamais sur une route, une voie ferrée ni un bâtiment traversé : il se pose alors sur la case libre voisine la plus
     // proche du tracé, et la ligne enjambe la route. Une case libre qui porte un pylône est gardée (reserve) : rien ne s'y bâtira.
     const libre = c => c && c.h >= 0 && !c.road && !c.rail && !c.building && !c.lava;
@@ -525,9 +549,9 @@ export class PowerLines {
       const ang = Math.atan2(nx.z - pv.z, nx.x - pv.x);
       const off = c.building ? 0.42 : 0; // au centre de sa case gardée ; au bord de la parcelle quand il dessert un bâtiment
       const x = c.x + Math.cos(ang + Math.PI / 2) * off, z = c.z + Math.sin(ang + Math.PI / 2) * off;
-      this.pylons.push({ x, y: c.h, z, ry: -ang, wood, bout: i === 0 || i === pts.length - 1 });
-      const s = new THREE.Vector3(Math.cos(ang + Math.PI / 2), 0, Math.sin(ang + Math.PI / 2));
-      tops.push([new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, 0.23), new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, -0.23)]);
+      this.pylons.push({ x, y: c.h, z, ry: -ang, kv, bout: i === 0 || i === pts.length - 1 });
+      const u = new THREE.Vector3(Math.cos(ang + Math.PI / 2), 0, Math.sin(ang + Math.PI / 2));
+      tops.push([new THREE.Vector3(x, c.h + haut, z).addScaledVector(u, demi), new THREE.Vector3(x, c.h + haut, z).addScaledVector(u, -demi)]);
     });
     for (let i = 0; i < tops.length - 1; i++) for (let k = 0; k < 2; k++) this.segments.push([tops[i][k], tops[i + 1][k]]);
     // Câbles complets (pour les impulsions d'énergie qui circulent de la centrale vers la ville)
@@ -548,9 +572,9 @@ export class PowerLines {
     for (const o of [...this.group.children]) { this.group.remove(o); o.geometry?.dispose?.(); }
     if (!this.pylons.length) return;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
-    for (const wood of [false, true]) {
-      const list = this.pylons.filter(p => !!p.wood === wood); if (!list.length) continue;
-      const im = new THREE.InstancedMesh(wood ? this.woodGeo : this.pylonGeo, this.bodyMat, list.length);
+    for (const kv of [15, 63, 225, 400]) {
+      const list = this.pylons.filter(p => p.kv === kv); if (!list.length) continue;
+      const im = new THREE.InstancedMesh(PowerLines.pylone?.(kv) || (kv === 15 ? this.woodGeo : this.pylonGeo), this.bodyMat, list.length);
       list.forEach((p, i) => { q.setFromAxisAngle(UPV, p.ry); m4.compose(new THREE.Vector3(p.x, p.y, p.z), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); });
       im.castShadow = true; im.frustumCulled = false;
       this.group.add(im);

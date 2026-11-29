@@ -20,6 +20,8 @@ export let camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1000);
 export function prendreCamera(c) { scene.remove(camera); camera = c; }
 export const cam = { x: 0, z: 0, d: 12, cible: 12, lacet: 0 };
 export const pres = () => true;
+/** Le soleil du moteur (reflets des panneaux : crises.js). */
+export let soleil = new THREE.DirectionalLight();
 
 // ── les cases : un rectangle de lignes décalées qui recouvre la grille du moteur (indice = ligne × largeur + colonne)
 export const geo = { l: 1, h: 1 };
@@ -30,8 +32,10 @@ export const indice = c => (c.r + r0) * geo.l + col(c) + c0;
 /** La cellule du moteur d'une case (undefined hors de la carte). */
 export const cellule = i => CELLS[i];
 export const leMoteur = () => moteur;
+/** Lie les modules au moteur (caméra, soleil, animations), sans carte. */
+export function lier(e) { moteur = e; prendreCamera(e.camera); if (e.ambiance?.sun) soleil = e.ambiance.sun; }
 export function brancher(e) {
-  moteur = e; prendreCamera(e.camera);
+  lier(e);
   const cs = e.grid.cells, rs = cs.map(c => c.r), ks = cs.map(col);
   r0 = -Math.min(...rs); r0 += r0 & 1; c0 = -Math.min(...ks); // (r0 pair : la parité des lignes est gardée)
   geo.l = Math.max(...ks) + c0 + 1; geo.h = Math.max(...rs) + r0 + 1;

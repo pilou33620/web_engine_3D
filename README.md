@@ -92,10 +92,27 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 
 ### Les fichiers de `src/anciens/`
 - **Copiés tels quels de `web_engine/lib/rendu` (`npm run anciens` les recopie) :** `modeles`, `antiques`, `remparts`, `forts`, `sieges`, `guerre_commun`, `marine`,
-  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, et `toon0` (le `toon.js` d'origine).
+  `modernes`, `crises`, `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, et `toon0` (le `toon.js` d'origine).
 - **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain), `toon` (ses matériaux),
-  `vie` (ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
+  `vie` (ses particules, sa météo, son heure), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
+
+## Catalogue moderne de web_engine (`Modernes.js`)
+Tout ce que web_engine a pour l'époque moderne et que ce moteur n'avait pas, converti à son rendu (les dix époques modernes et le tower
+defense ne sont pas repris : tout est disponible à l'époque « Moderne ») :
+
+- **Production :** usine électrique au charbon, centrales au charbon (petite et grande), au fioul, turbine à gaz, centrale au gaz,
+  nucléaire, biomasse, fusion, usine au fil de l'eau et barrage (sur la côte), éolien en mer (posé sur l'eau). **Stockage :** batteries.
+- **Réseau :** poste de transformation, interconnexion ; les lignes ont quatre tensions (15 kV sur poteaux de bois, 63, 225 et 400 kV en
+  treillis, à l'échelle de leur tension : `power.add(cases, kv)`), avec les pylônes de web_engine.
+- **Eau** (11 installations) et **déchets** (9), **hôpital**, **zone industrielle**, **ferme d'élevage** ; chacun avec ses pièces mobiles,
+  ses fumées et, pour les quartiers, ses fenêtres la nuit.
+- **Chantiers** (`Chantiers`) : un bâtiment posé à la main est d'abord un chantier de web_engine (échafaudage, ouvriers, grue jaune, ou chèvre
+  de levage aux époques passées) pendant 4 s, puis il sort de terre. Réglages : « Chantiers à la construction ».
+- **Crises** (`Crises`, panneau « Carte ») : accident (panache noir), lâcher de barrage, panne générale (les fenêtres et les liserés
+  s'éteignent par vagues puis se rallument), grève, manifestation antinucléaire.
+- **Voies électrifiées :** poteaux, potences et fil de contact sur les voies ferrées de l'époque moderne.
+- Ce que le moteur avait déjà n'est pas doublé : solaire, éolienne, réacteur compact, quartiers d'habitation, ferme céréalière.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.
