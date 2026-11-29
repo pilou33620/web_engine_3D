@@ -27,6 +27,7 @@ import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.j
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
+import { populateAquitaine, revealAquitaine, Noms } from '../engine/Aquitaine.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -52,6 +53,7 @@ e.particles = e.add(new Particles(e));
 e.clouds = e.add(new Clouds(e));
 e.props = new THREE.Group(); e.scene.add(e.props);
 e.labels = e.add(new Labels(e, $('#tags')));
+e.noms = e.add(new Noms(e, $('#tags'))); // noms des villes de la maquette d'Aquitaine
 e.lights = e.add(new LightPools(e));
 e.fow = e.add(new FogOfWar(e));
 e.horizon = new Horizon(e);
@@ -83,7 +85,8 @@ function newMap() {
     e.terrain.build(grid);
     e.liaisons.dirty = true;
     let info = { towns: [] };
-    if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
+    const aqui = grid.shape === 'aquitaine', bdx = aqui && grid.villes[0].cell;
+    if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque, bdx) : aqui ? populateAquitaine(e, makeRng('aquitaine')) : populateDemo(e, makeRng(opts.seed + ':demo'));
     else e.roads.rebuild();
     e.vegetation.populate(grid, opts.seed);
     e.clouds.layout(grid, opts.seed);
@@ -94,10 +97,13 @@ function newMap() {
     for (const c of grid.cells) if (c.road || c.rail) e.fow.reveal(c, 2);
     for (const t of info.towns) e.fow.reveal(t, 6);
     if (!opts.populate) e.fow.reveal(grid.cells[Math.floor(grid.cells.length / 2)], 8);
+    if (aqui) revealAquitaine(e.fow, grid);
+    e.noms.set(grid);
     e.fow.setOn(store.get('fow', true));
     e.rig.bounds = grid.extent * 0.85;
     const f = info.towns[0] || grid.cells[0];
-    if (passe) e.rig.focus(f.x, f.z + 1, 20); else e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
+    if (aqui && !passe) e.rig.focus(f.x + 4, f.z + 12, 70); // vue d'ensemble, Bordeaux en haut
+    else if (passe) e.rig.focus(f.x, f.z + 1, 20); else e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
     tool.undoStack = [];
     updateStats();
     $('#splash').classList.remove('on');

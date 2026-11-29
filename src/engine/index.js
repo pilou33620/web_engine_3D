@@ -5,6 +5,7 @@ export { HexGrid, hexToWorld, worldToHex, hexDistance, DIRS, CORNERS, SQRT3 } fr
 export { makeRng, makeNoise2D, fbm, clamp, lerp, smoothstep } from './noise.js';
 export { BIOMES } from './biomes.js';
 export { generateMap, SHAPES, slopeOf } from './MapGen.js';
+export { generateAquitaine, populateAquitaine, revealAquitaine, Noms, VILLES } from './Aquitaine.js';
 export { Terrain, MeshBuilder } from './Terrain.js';
 export { Vegetation } from './Vegetation.js';
 export { Geo, MODELS, PAL, vehicleGeo } from './models.js';

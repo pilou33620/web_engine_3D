@@ -169,6 +169,7 @@ export class Vegetation {
     const N = (a, b) => rng.int(a, b);
     switch (c.biome) {
       case 'forest': put('round', PALETTE.temperate, N(4, 6)); if (rng() < 0.4) put('pine', PALETTE.pine, N(1, 2)); if (rng() < 0.3) put('cypress', PALETTE.cypress, 1); put('tuft', PALETTE.tuft, N(2, 4), 1, 1.5, 0.1); break;
+      case 'pinede': put('pine', PALETTE.pine, N(4, 6), 0.9, 1.4); if (rng() < 0.3) put('bush', PALETTE.dry, 1); put('tuft', PALETTE.dry, N(2, 4), 0.9, 1.3, 0.1); break;
       case 'meadow': if (rng() < 0.3) put('tulip', PALETTE.tulip, N(6, 12), 1, 1.6, 0.1); if (rng() < 0.2) put('fbush', [0xffffff], N(1, 2)); if (rng() < 0.55) put('round', PALETTE.temperate, N(1, 3)); put('tuft', PALETTE.tuft, N(5, 9), 1, 1.7, 0.11); put('flower', PALETTE.flower, N(1, 4), 0.8, 1.3, 0.1); if (rng() < 0.2) put('bush', PALETTE.bush, 1); break;
       case 'grass': if (rng() < 0.12) put('tulip', PALETTE.tulip, N(4, 9), 1, 1.5, 0.1); if (rng() < 0.12) put('fbush', [0xffffff], 1); if (rng() < 0.3) put('round', PALETTE.temperate, N(1, 2)); if (rng() < 0.15) put('cypress', PALETTE.cypress, 1); if (rng() < 0.4) put('bush', PALETTE.bush, N(1, 2)); put('tuft', PALETTE.tuft, N(4, 8), 1, 1.7, 0.11); if (rng() < 0.3) put('flower', PALETTE.flower, N(1, 3), 0.8, 1.2, 0.1); break;
       case 'jungle': if (rng() < 0.25) put('fbush', [0xffffff], N(1, 2)); put('palm', PALETTE.palm, N(3, 5), 0.9, 1.4); put('round', PALETTE.jungle, N(1, 3), 0.9, 1.3); put('bush', PALETTE.jungle, N(0, 2)); put('tuft', PALETTE.tuft, N(2, 5), 1.2, 1.8, 0.1); break;

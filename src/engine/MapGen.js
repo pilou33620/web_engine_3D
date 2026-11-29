@@ -6,10 +6,12 @@
 // ─────────────────────────────────────────────────────────────
 import { HexGrid, hexDistance } from './hex.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from './noise.js';
+import { generateAquitaine } from './Aquitaine.js';
 
-export const SHAPES = { ile: 'Île', archipel: 'Archipel', continent: 'Continent' };
+export const SHAPES = { ile: 'Île', archipel: 'Archipel', continent: 'Continent', aquitaine: 'Aquitaine' };
 
 export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) {
+  if (shape === 'aquitaine') return generateAquitaine(radius); // maquette d'une vraie région (la graine n'y change rien)
   const rng = makeRng(seed + ':gen');
   const nE = makeNoise2D(seed + ':e'), nM = makeNoise2D(seed + ':m');
   const nT = makeNoise2D(seed + ':t'), nW = makeNoise2D(seed + ':w');

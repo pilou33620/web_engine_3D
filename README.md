@@ -97,6 +97,15 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   `vie` (ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
+## Maquette de l'Aquitaine (`Aquitaine.js`)
+Forme de carte « Aquitaine » (panneau « Carte ») : l'ancienne région (Gironde, Landes, Lot-et-Garonne, Dordogne, Pyrénées-Atlantiques) reportée
+de ses longitudes et latitudes : côte atlantique et dunes, dune du Pilat, estuaire de la Gironde, bassin d'Arcachon, lacs du Médoc et des Landes, Garonne, Dordogne,
+Isle, Lot, Adour, gave de Pau et Midouze, Pyrénées enneigées le long de la frontière, pinède des Landes, collines du Périgord. Le nord est en haut.
+À l'époque moderne : 22 villes à leur place (de Bordeaux aux bourgs), autoroutes avec ponts sur les fleuves, vignobles (Médoc, Saint-Émilion, Graves, Bergerac),
+vergers de l'Agenais, centrale du Blayais, parc solaire de Cestas, bassin de Lacq, phares, ports de Bayonne et d'Arcachon. Aux époques passées, la capitale est Bordeaux.
+Les noms des villes et des lieux s'affichent au-dessus de la maquette ; hors de la région, le terrain reste sous le brouillard.
+`generateMap({ shape: 'aquitaine', radius: 38 })`, puis `populateAquitaine(e, rng)`.
+
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.
 Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antiques), **champ** (fermes, champs, vignes, vergers, plantations),
