@@ -26,3 +26,4 @@ export { Ambient } from './Ambient.js';
 export { Volcano } from './Volcano.js';
 export { EPOQUES, typesDe, populateEpoque, setSaison } from './Epoques.js';
 export { Anciens } from './Anciens.js';
+export { Liaisons, familleDe } from './Liaisons.js';

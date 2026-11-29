@@ -176,6 +176,9 @@ const ANCIENS = [
   ['colonie', 'Colonie', 'admin'], ['hotel', 'Hôtel de ville', 'admin'],
 ];
 const COTE = new Set(['port', 'pecheur', 'phare', 'chantier_naval', 'cale_seche', 'pecheurs']);
+const AGRICOLE = /^(ferme|champ_patates|bergerie|vignoble|plantation_.*|villa)$/, SEUL = /^(bucheron|forestier|carriere|chasseur|mine_.*|pecheur|pecheurs)$/;
+/** Famille de raccord (Liaisons.js) : les exploitations agricoles ensemble, les exploitations isolées à part, le reste d'après la catégorie. */
+const lien = cle => (AGRICOLE.test(cle) ? { lien: 'champ' } : SEUL.test(cle) ? { lien: null } : {});
 const inscrire = (id, def, modele) => { CATALOG[id] = { energy: 0, ...def }; MODELS[id] = modele; };
 
 /** Le tower defense de web_engine (defense.js) : tours (trois niveaux), pièges et ennemis de l'ère, figés dans leur pose de repos. */
@@ -189,8 +192,8 @@ for (const { id: ep, palier } of EPOQUES) {
   if (!palier) continue;
   for (const [cle, name, cat, pop] of ANCIENS) {
     // l'hôtel de ville a cinq niveaux : autant de variantes
-    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }) }, (rng, v = 4) => ancien(cle, ep, v + 1));
-    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true }, () => ancien(cle, ep, 5, true));
+    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }) }, (rng, v = 4) => ancien(cle, ep, v + 1));
+    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
   const NOMS = { espion: 'Espion', gentilhomme: 'Gentilhomme', pretre: 'Prêtre', diplomate: 'Diplomate' };
@@ -199,7 +202,7 @@ for (const { id: ep, palier } of EPOQUES) {
 }
 for (const { cle, nom, groupe } of ANTIQUES) {
   const ep = groupe.includes('aul') ? 'gaulois' : 'romain';
-  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }) }, () => antique(cle));
+  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }) }, () => antique(cle));
 }
 defense('gaulois', 'antiquite'); defense('romain', 'antiquite');
 
@@ -231,7 +234,13 @@ export function populateEpoque(engine, rng, epoque) {
   if (agents) agents.reserve = true;
   const poser = (id, pred = () => true) => { const c = prendre(c => !c.reserve && pred(c) && B.canPlace(c, id)); if (c) B.add(c, id, { animate: false, rng }); return c; };
   if (mairie) B.add(T, mairie, { animate: false, rng, variant: 4 });
-  for (const id of types) if (id !== mairie && !troupes(id)) poser(id);
+  const agricole = id => CATALOG[id].lien === 'champ';
+  for (const id of types) if (id !== mairie && !troupes(id) && !agricole(id)) poser(id);
+  // les exploitations agricoles : groupées en un terroir, au bord de la ville, pour que leurs champs se touchent
+  const coeur = libres.find(c => !c.reserve && c.n.filter(n => libres.includes(n)).length >= 5) || libres[0];
+  if (coeur) libres.sort((a, b) => hexDistance(a, coeur) - hexDistance(b, coeur));
+  for (const id of types) if (agricole(id)) poser(id);
+  libres.sort((a, b) => hexDistance(a, T) - hexDistance(b, T));
   for (const id of types) if (troupes(id)) poser(id, c => hexDistance(c, T) > 2); // les armées campent hors les murs
   // la mer devant la ville : trois mouillages, du plus proche au plus loin
   const eau = grid.within(T, 14).filter(c => c.h < -0.3 && c.n.every(n => n && n.h < 0)).sort((a, b) => hexDistance(a, T) - hexDistance(b, T));

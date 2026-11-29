@@ -25,6 +25,7 @@ import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
 import { Anciens } from '../engine/Anciens.js';
+import { Liaisons } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -55,6 +56,7 @@ e.lights = e.add(new LightPools(e));
 e.fow = e.add(new FogOfWar(e));
 e.horizon = new Horizon(e);
 e.ambient = e.add(new Ambient(e));
+e.liaisons = e.add(new Liaisons(e)); // villes, champs, usines voisines raccordées en un seul ensemble
 e.anciens = e.add(new Anciens(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
 const tool = new BuildTool(e);
 window.hexa = e; // accès console pour expérimenter
@@ -79,6 +81,7 @@ function newMap() {
     $('#ere').textContent = `${ere.an} · ${ere.nom}`;
     e.grid = grid;
     e.terrain.build(grid);
+    e.liaisons.dirty = true;
     let info = { towns: [] };
     if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
     else e.roads.rebuild();

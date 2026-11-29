@@ -92,6 +92,19 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   `vie` (ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
+## Liaisons entre cases voisines (`Liaisons.js`)
+Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.
+Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antiques), **champ** (fermes, champs, vignes, vergers, plantations),
+**industrie**, **solaire**. Les effets s'ajoutent avec la taille du groupe :
+
+- **2 cases et plus :** le sol est raccordé le long de chaque arête commune (rue avec sa ligne médiane, terre labourée et ses sillons, dalle).
+- **3 cases et plus :** une placette à chaque angle commun à trois cases (arbre, meule, cuve, caisses, transformateur) et une bordure autour
+  du groupe (trottoir, haie, clôture), ouverte du côté des routes.
+- **6 cases et plus :** réverbères ou lanternes le long des rues (allumés la nuit), puits, épouvantails.
+
+`familleDe(type)` donne la famille d'un type ; `lien: 'champ'` (ou `null` pour ne rien raccorder) dans le catalogue la fixe. Le tout tient en deux maillages,
+refaits quand un bâtiment est posé ou retiré. `populateEpoque` regroupe les exploitations agricoles en un terroir pour que leurs champs se touchent.
+
 ## Performances
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
