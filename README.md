@@ -92,9 +92,12 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 
 ### Les fichiers de `src/anciens/`
 - **Copiés tels quels de `web_engine/lib/rendu` (`npm run anciens` les recopie) :** `modeles`, `antiques`, `remparts`, `forts`, `sieges`, `guerre_commun`, `marine`,
-  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, et `toon0` (le `toon.js` d'origine).
-- **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain), `toon` (ses matériaux),
-  `vie` (ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `eau`, `traces` (presque vides).
+  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, `faune` (oiseaux migrateurs, bancs de poissons), `eau` (vagues des côtes, sillages),
+  `toon0` (le `toon.js` d'origine) et `vie0` (le `vie.js` d'origine : passants, voyageurs et charrettes des routes, troupeaux et bergers, barques des rivières,
+  faune des lisières, travaux des champs, foule des villes, fenêtres la nuit).
+- **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain ; la carte d'un jeu au format de web_engine si on la donne,
+  `nouvelleCarte(carte)`, le parcellaire des champs cultivés, `majChamps`, et les ponts des routes sur les rivières, `majPonts`), `toon` (ses matériaux),
+  `vie` (`vie0` avec ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)

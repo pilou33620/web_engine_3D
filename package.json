@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js",
-    "anciens": "for f in modeles antiques remparts forts sieges guerre_commun marine agents defense animations chantiers espions chroniques quartiers etiquettes; do cp ../web_engine/lib/rendu/$f.js src/anciens/; done; cp ../web_engine/lib/rendu/toon.js src/anciens/toon0.js",
+    "anciens": "for f in modeles antiques remparts forts sieges guerre_commun marine agents defense animations chantiers espions chroniques quartiers etiquettes faune eau; do cp ../web_engine/lib/rendu/$f.js src/anciens/; done; cp ../web_engine/lib/rendu/toon.js src/anciens/toon0.js; cp ../web_engine/lib/rendu/vie.js src/anciens/vie0.js",
     "test": "node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs"
   },
   "keywords": [],

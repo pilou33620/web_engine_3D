@@ -19,7 +19,8 @@ export let camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1000);
 /** La caméra du moteur devient celle des modules (à appeler avant la première image). */
 export function prendreCamera(c) { scene.remove(camera); camera = c; }
 export const cam = { x: 0, z: 0, d: 12, cible: 12, lacet: 0 };
-export const pres = () => true;
+// (les vagues des côtes, eau.js : seulement près du point visé)
+export const pres = (x, z) => Math.abs(x - cam.x) < qualite.loin && Math.abs(z - cam.z) < qualite.loin;
 
 // ── les cases : un rectangle de lignes décalées qui recouvre la grille du moteur (indice = ligne × largeur + colonne)
 export const geo = { l: 1, h: 1 };

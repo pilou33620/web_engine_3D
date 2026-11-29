@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { scene, brancher, prendreCamera, image, indice, cellule, posCase, geo, MER } from '../anciens/scene.js';
 import { nouvelleCarte, dessus } from '../anciens/plateau.js';
-import { majClimat, climat } from '../anciens/vie.js';
+import { majClimat, climat, majVie } from '../anciens/vie.js';
+import '../anciens/faune.js'; // oiseaux migrateurs, bancs de poissons (automatiques)
+import '../anciens/eau.js';   // vagues sur les côtes, sillages
 import { ROYAUMES, palier, batis } from '../anciens/monde.js';
 import { maillageBatiment, QUARTIER } from '../anciens/modeles.js';
 import { majRemparts } from '../anciens/remparts.js';
@@ -72,6 +74,7 @@ export class Anciens {
     const E = this.etat; this.sale = false;
     this.batiments();
     preparerSieges(E); majRemparts(E, null); majForts(E, null); majSieges(E); majMarine(E); majEspions(E, rapport); majChroniques(E, rapport); majQuartiers(E);
+    majVie({ ...E, saison: climat.saison }, rapport); // passants, charrettes, troupeaux, barques, faune des lisières, travaux des champs
   }
 
   clear() {
