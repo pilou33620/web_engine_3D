@@ -278,10 +278,17 @@ function incendier(c) {
   return e.anciens.evenement('incendie', c);
 }
 // Scènes de marine de web_engine : la caméra se tourne vers la scène
-seg($('#marine'), [['bataille', 'Bataille'], ['abordage', 'Abordage'], ['depart', 'Départ'], ['calme', 'Calme']], 'calme', (v) => {
+seg($('#marine'), [['bataille', 'Bataille'], ['abordage', 'Abordage'], ['depart', 'Départ'], ['interception', 'Interception'], ['calme', 'Calme']], 'calme', (v) => {
   const c = e.anciens.marine(v);
   if (c) { e.rig.focus(c.x, c.z, v === 'bataille' ? 13 : 10); closePanels(); }
   toast(c ? 'Marine : ' + v : v === 'calme' ? 'Mer calme' : 'Pas de flotte ici (époques passées, carte avec la mer près de la ville)');
+});
+// Scènes de mission des agents (web_engine) : réussies, ou manquées si la case est cochée
+const MISSION = { duel: 'Duel', sabotage: 'Sabotage', assassinat: 'Assassinat', espionnage: 'Espionnage', apaisement: 'Apaisement', diplomate: 'Diplomate reçu', pris: 'Agent pris', inciter: 'Inciter', voler_tech: 'Vol de technologie', universite: 'Université', denoncer: 'Dénoncer', expulsion: 'Expulsion' };
+seg($('#missions'), Anciens.MISSIONS.map(t => [t, MISSION[t] || t]), '', (v) => {
+  const ratee = $('#mission-ratee').checked, c = e.anciens.mission(v, !ratee);
+  if (c) { e.rig.focus(c.x, c.z + 0.5, 5); closePanels(); }
+  toast(c ? `Mission : ${MISSION[v] || v}${ratee ? ' (manquée)' : ''}` : 'Les missions se jouent aux époques passées');
 });
 seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
   const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));

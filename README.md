@@ -75,6 +75,11 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   s'animent : jour de marché, promeneurs, linge, jardinières, fenêtres et lanternes le soir, allumeur de réverbères. Elle suit les bâtiments posés ou démolis.
 - **Marine (panneau « Carte ») :** bataille navale phase par phase, abordage d'un marchand par le corsaire, départ d'une flotte vers l'horizon ; les étiquettes
   de web_engine (effectifs, effets) sont affichées.
+- **web_engine 2.35 (branche `claude/jolly-franklin-sm7v6k`, pas encore sur son `main`) :** douze régiments en tenue propre au catalogue
+  (Garde à pied et à cheval, Highlanders, janissaires, cipayes, guerriers des Bois, uhlans, hussards ailés, cosaques, sipahis, cavaliers
+  des Plaines, fuséens) ; plantations à trois niveaux (la variante du bâtiment) ; les douze scènes de mission d'agent, réussies ou
+  manquées (`e.anciens.mission(type, reussite)`, panneau « Carte ») ; l'interception d'un cabotage en chaloupes (`e.anciens.marine('interception')`).
+  Le plateau de campagne de web_engine (rubans d'eau, mares, arbres ajourés) n'est pas repris : ce moteur a son propre terrain.
 - **Antiquité :** web_engine n'a ni remparts, ni fort, ni flotte, ni agent pour cette période. On y montre ceux de 1700 au plus bas niveau
   (palissade, redoute de terre, corvettes), pour voir ; à remplacer quand web_engine en aura d'antiques.
   La vie des quartiers y est aussi celle de 1700 (promeneurs, jour de marché, veilleur, torches le soir), posée sur les maisons, tavernes,

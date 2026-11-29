@@ -13,11 +13,11 @@ import { maillageBatiment, QUARTIER } from '../anciens/modeles.js';
 import { majRemparts } from '../anciens/remparts.js';
 import { majForts } from '../anciens/forts.js';
 import { preparerSieges, majSieges, casesOuvrages } from '../anciens/sieges.js';
-import { majMarine, sceneNavale, abordageCorsaire, departFlotte } from '../anciens/marine.js';
+import { majMarine, sceneNavale, abordageCorsaire, departFlotte, sceneInterception } from '../anciens/marine.js';
 import { majEspions } from '../anciens/espions.js';
 import { majChroniques } from '../anciens/chroniques.js';
 import { majQuartiers, etatQuartiers } from '../anciens/quartiers.js';
-import { maillageAgent, jeterAgent, TYPES_AGENT } from '../anciens/agents.js';
+import { maillageAgent, jeterAgent, TYPES_AGENT, sceneMission, finirMissions, TYPES_MISSION } from '../anciens/agents.js';
 import { tour, tirer, ennemi, avancer, ROLES, GENRES } from '../anciens/defense.js';
 
 const FORTIF = { ancien: 2, lumieres: 3, empire: 3, industrie: 4 }; // remparts par époque, comme la carte test de web_engine
@@ -43,6 +43,9 @@ export class Anciens {
     this.etat = null; this.agents = []; this.tours = []; this.ennemis = []; this.chemin = null; this.tir = 0; this.navale = null;
     engine.on('buildings', () => { this.sale = true; }); // un bâtiment posé, démoli ou incendié : la vie des quartiers suit
   }
+
+  /** Les scènes de mission que web_engine sait jouer. */
+  static get MISSIONS() { return TYPES_MISSION; }
 
   /** La position d'une case de web_engine (pour viser un ouvrage). */
   static pos(i) { return posCase(i); }
@@ -73,7 +76,7 @@ export class Anciens {
 
   clear() {
     for (const a of this.agents) jeterAgent(a);
-    this.libres.clear(); this.agents = []; this.tours = []; this.ennemis = []; this.chemin = null; this.navale = null; sceneNavale(null);
+    this.libres.clear(); this.agents = []; this.tours = []; this.ennemis = []; this.chemin = null; this.navale = null; sceneNavale(null); sceneInterception(null); finirMissions(); this.place = null;
     if (this.etat) { this.etat = vide(); this.appliquer(); this.etat = null; }
   }
 
@@ -111,7 +114,7 @@ export class Anciens {
         const g = maillageAgent({ type, couleur: ROYAUMES[0], epoque: this.ep, niveau: k + 1 }), p = posCase(indice(o.agents));
         g.position.set(p.x + (k - 1.5) * 0.3, dessus(indice(o.agents)), p.z + 0.1); this.libres.add(g); this.agents.push(g);
       });
-      prises.push(o.agents);
+      prises.push(o.agents); this.place = o.agents;
     }
     // tower defense : des tours le long d'une route, une colonne d'ennemis qui la remonte sans fin
     const D = o.defense || [];
@@ -142,12 +145,22 @@ export class Anciens {
     return true;
   }
 
+  /** Une scène de mission d'agent de web_engine (un des Anciens.MISSIONS), réussie ou manquée, jouée devant les agents.
+   *  Rend la cellule où regarder, ou null. */
+  mission(type, reussite = true) {
+    const c = this.place; if (!c || !this.etat) return null;
+    finirMissions();
+    const d = sceneMission({ type, position: { x: c.x, y: dessus(indice(c)), z: c.z + 0.5 }, couleurs: [ROYAUMES[0], ROYAUMES[1]], reussite, epoque: this.ep, parent: scene });
+    return d ? c : null;
+  }
+
   /** Une scène de marine : 'bataille' (approche, bordées, abordage, fin), 'abordage' (le corsaire prend un marchand), 'depart'
-   *  (une flotte gagne l'horizon), 'calme'. Rend la cellule où regarder, ou null si la mer manque. */
+   *  (une flotte gagne l'horizon), 'interception' (des chaloupes sous les bordées), 'calme'. Rend la cellule où regarder, ou null si la mer manque. */
   marine(genre) {
     const E = this.etat, F = E?.flottes || [];
-    sceneNavale(null); this.navale = null;
+    sceneNavale(null); sceneInterception(null); this.navale = null;
     if (genre === 'bataille' && this.large) { this.navale = { t: 0, k: -1 }; return this.large; }
+    if (genre === 'interception' && this.large && sceneInterception({ case: indice(this.large), proprio: 1, navires: { fregate: 1 }, armee: { proprio: 0, effectif: 1200, perdus: 400 }, epoque: this.ep })) return this.large;
     if (genre === 'abordage' && F[2] && F[1] && abordageCorsaire(3, F[1].case, { proprio: 0 })) return cellule(F[1].case);
     if (genre === 'depart' && F[0]) {
       departFlotte({ case: F[0].case, proprio: 0, navires: { fregate: 1, flute: 2 }, sortie: E.sorties[0]?.case, armee: 1200, epoque: this.ep });

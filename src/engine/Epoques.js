@@ -9,7 +9,7 @@ import { MODELS, Geo } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { hexDistance } from './hex.js';
 import { U } from './shared.js';
-import { maillageBatiment, maillageArmee, brasBarriere, PIECES_EMPIRE, QUARTIER } from '../anciens/modeles.js';
+import { maillageBatiment, maillageArmee, maillageTroupe, brasBarriere, PIECES_EMPIRE, QUARTIER } from '../anciens/modeles.js';
 import { animationsAncien } from '../anciens/animations.js';
 import { maillageAgent, TYPES_AGENT } from '../anciens/agents.js';
 import { tour, piege, ennemi, ERES, STYLES, ROLES, PIEGES, GENRES } from '../anciens/defense.js';
@@ -61,7 +61,7 @@ function verse(m, g, mat = null, vitres = true, s = S, teinte = null) {
 /** Verse tout un groupe de web_engine (tour, ennemi, agent… déjà à l'échelle du plateau), figé dans sa pose de repos. */
 function verseGroupe(m, groupe) {
   groupe.updateMatrixWorld(true);
-  groupe.traverse(o => { if (o.isMesh && o.material.visible && !o.material.transparent && !o.isInstancedMesh) verse(m, o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, o.matrixWorld, false, 1, o.material.vertexColors ? null : o.material.color); });
+  groupe.traverse(o => { if (o.isMesh && o.material.visible && !o.material.transparent && !o.isInstancedMesh) verse(m, o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, o.matrixWorld, false, 1, o.material.vertexColors ? null : o.material.map ? new THREE.Color(ROY) : o.material.color); }); // (un drapeau à texture prend la couleur du royaume)
   return m;
 }
 
@@ -175,6 +175,14 @@ const ANCIENS = [
   ['caserne', 'Caserne', 'militaire'], ['haras', 'Haras', 'militaire'], ['arsenal', 'Arsenal', 'militaire'], ['tour', 'Tour de guet', 'militaire'], ['ecole_militaire', 'École militaire', 'militaire'], ['remparts', 'Bastions Vauban', 'militaire'], ['citadelle', 'Citadelle étoilée', 'militaire'],
   ['colonie', 'Colonie', 'admin'], ['hotel', 'Hôtel de ville', 'admin'],
 ];
+// Les régiments en tenue propre de web_engine 2.35 : [clé, nom, arme, tenue] (figés dans leur pose de repos, comme l'armée)
+const REGIMENTS = [
+  ['garde_pied', 'Garde à pied', { inf: 1 }, { inf: 'garde' }], ['garde_cheval', 'Garde à cheval', { cav: 1 }, { cav: 'garde' }],
+  ['highlanders', 'Highlanders', { inf: 1 }, { inf: 'highlander' }], ['janissaires', 'Janissaires', { inf: 1 }, { inf: 'janissaire' }],
+  ['cipayes', 'Cipayes', { inf: 1 }, { inf: 'turban' }], ['guerriers', 'Guerriers des Bois', { inf: 1 }, { inf: 'guerrier' }],
+  ['uhlans', 'Uhlans', { cav: 1 }, { cav: 'uhlan' }], ['hussards_ailes', 'Hussards ailés', { cav: 1 }, { cav: 'aile' }], ['cosaques', 'Cosaques', { cav: 1 }, { cav: 'cosaque' }],
+  ['sipahis', 'Sipahis', { cav: 1 }, { cav: 'turban' }], ['cavaliers_plaines', 'Cavaliers des Plaines', { cav: 1 }, { cav: 'guerrier' }], ['fuseens', 'Fuséens de Mysore', { art: 1 }, { art: 'fusees' }],
+];
 const COTE = new Set(['port', 'pecheur', 'phare', 'chantier_naval', 'cale_seche', 'pecheurs']);
 const AGRICOLE = /^(ferme|champ_patates|bergerie|vignoble|plantation_.*|villa)$/, SEUL = /^(bucheron|forestier|carriere|chasseur|mine_.*|pecheur|pecheurs)$/;
 /** Famille de raccord (Liaisons.js) : les exploitations agricoles ensemble, les exploitations isolées à part, le reste d'après la catégorie. */
@@ -192,10 +200,11 @@ for (const { id: ep, palier } of EPOQUES) {
   if (!palier) continue;
   for (const [cle, name, cat, pop] of ANCIENS) {
     // l'hôtel de ville a cinq niveaux : autant de variantes
-    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }) }, (rng, v = 4) => ancien(cle, ep, v + 1));
+    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
     inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
+  for (const [cle, name, armes, genres] of REGIMENTS) inscrire(`${ep}_armee_${cle}`, { name, cat: 'militaire', epoque: ep }, () => verseGroupe(M(), maillageTroupe({ couleur: ROY, palier, armes, genres })));
   const NOMS = { espion: 'Espion', gentilhomme: 'Gentilhomme', pretre: 'Prêtre', diplomate: 'Diplomate' };
   for (const type of TYPES_AGENT) inscrire(`${ep}_agent_${type}`, { name: NOMS[type], cat: 'agents', epoque: ep }, () => verseGroupe(M(), maillageAgent({ type, couleur: ROY, epoque: ep })));
   defense(ep, ep);
