@@ -120,6 +120,8 @@ export class Buildings {
 
   canPlace(cell, type) {
     const def = CATALOG[type];
+    if (def.rule === 'riviere') return !!cell && cell.river && cell.h >= 0 && !cell.road && !cell.rail && !cell.building && !cell.reserve; // en travers d'une rivière
+    if (cell?.river) return false; // (une rivière ne porte que barrage et usine au fil de l'eau)
     if (def.rule === 'mer') return !!cell && cell.h < -0.15 && cell.biome !== 'marsh' && !cell.ice && !cell.building; // en pleine eau (éolien en mer)
     if (!cell || cell.h < 0 || cell.lava || cell.building || cell.road || cell.rail || cell.reserve) return false; // reserve : un ouvrage d'Anciens.js
     if (def.rule === 'coast' && !cell.coast) return false;
@@ -128,7 +130,8 @@ export class Buildings {
 
   /** Orientation : face vers l'eau pour le port, sinon multiple de 60°. */
   autoRot(cell, type, rng = Math.random) {
-    if (type === 'fusee') return -Math.PI / 2; // tour de lancement derrière la fusée (vue par défaut)
+    if (type === 'fusee') return -Math.PI / 2;
+    if (CATALOG[type].rule === 'riviere') return -cell.riverOut * Math.PI / 3; // le +x du modèle vers l'aval // tour de lancement derrière la fusée (vue par défaut)
     if (CATALOG[type].rule === 'coast') {
       const i = cell.n.findIndex(n => n && n.h < 0 && n.biome !== 'marsh');
       if (i >= 0) return Math.PI / 2 - i * Math.PI / 3 - (CATALOG[type].quai || 0); // quai : l'angle du côté de l'eau dans le modèle (0 : +z)

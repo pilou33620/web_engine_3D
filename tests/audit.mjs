@@ -24,12 +24,14 @@ for (const graine of graines) for (const ep of eres) {
       if (c.building?.type === 'offshore' && c.chenal) note('éolienne en mer sur le passage d’un cargo', c);
       if (c.road && c.h < 0) note('route dans l’eau', c);
       if (c.building && c.lava) note('bâtiment sur la lave', c);
+      if (c.building && c.river && !/^(barrage|fil)$/.test(c.building.type)) note('bâtiment sur une rivière', c);
+      if (/^(barrage|fil)$/.test(c.building?.type) && !c.river) note('barrage ou usine au fil de l’eau hors d’une rivière', c);
     }
     // végétation : rien sur une case bâtie (sauf le blé des champs), une route, une voie ou une case gardée
     const vus = new Set();
     for (const it of e.vegetation.items) {
       const c = it.cell; if (vus.has(c)) continue;
-      const pb = c.building && !/champ/.test(c.building.type) ? 'arbres sur un bâtiment' : c.road ? 'arbres sur une route' : c.rail ? 'arbres sur une voie ferrée' : c.reserve ? 'arbres sur un ouvrage ou un pylône' : null;
+      const pb = c.building && !/champ/.test(c.building.type) ? 'arbres sur un bâtiment' : c.river ? 'arbres dans une rivière' : c.road ? 'arbres sur une route' : c.rail ? 'arbres sur une voie ferrée' : c.reserve ? 'arbres sur un ouvrage ou un pylône' : null;
       if (pb) { vus.add(c); note(pb, c); }
     }
     for (const q of e.power.pylons) { const c = en(q.x, q.z); if (!c || c.road || c.rail) note('pylône sur une route ou une voie', c); else if (c.h < 0) note('pylône dans l’eau', c); else if (c.building && !q.bout) note('pylône sur un bâtiment traversé', c); }

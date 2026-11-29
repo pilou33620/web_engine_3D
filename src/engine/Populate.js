@@ -9,7 +9,7 @@ import { makeBridge } from './Buildings.js';
 export function populateDemo(engine, rng) {
   const { grid, buildings: B, roads, rails, power, vehicles: V } = engine;
   const land = grid.cells.filter(c => c.h >= 0 && !c.lava);
-  const free = (c) => c && c.h >= 0 && !c.lava && !c.building && !c.road && !c.rail;
+  const free = (c) => c && c.h >= 0 && !c.lava && !c.building && !c.road && !c.rail && !c.river;
   const low = (c) => c.h < 0.5;
   const near = (center, dMin, dMax, pred) => grid.within(center, dMax)
     .filter(c => hexDistance(c, center) >= dMin && pred(c))
@@ -26,7 +26,7 @@ export function populateDemo(engine, rng) {
   const roadCost = (a, b) => {
     if (b.h < 0 || b.lava || (b.building && b !== goalRef)) return Infinity;
     if (Math.abs(a.h - b.h) > 0.3) return Infinity;
-    return b.road ? 0.4 : low(b) ? 1 : 2.5;
+    return (b.road ? 0.4 : low(b) ? 1 : 2.5) + (b.river && !b.road ? 2 : 0); // (une rivière se franchit sur un pont, pas trop souvent)
   };
   let goalRef = null;
   const roadPath = (a, b) => { goalRef = b; const p = grid.path(a, b, roadCost); if (p) for (const c of p) { c.road = true; } return p; };
@@ -67,7 +67,7 @@ export function populateDemo(engine, rng) {
   if (towns.length >= 2) {
     const s = near(towns[0], 4, 6, c => free(c) && low(c))[0], g = near(towns[1], 3, 5, c => free(c) && low(c))[0];
     if (s && g) {
-      const p = grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > 0.15 || (a.road && b.road)) ? Infinity : b.road ? 6 : 1); // (une route se traverse, elle ne se longe pas)
+      const p = grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > 0.15 || (a.road && b.road)) ? Infinity : (b.road ? 6 : 1) + (b.river ? 4 : 0)); // (une route se traverse, elle ne se longe pas)
       if (p && p.length > 5) { const line = rails.add(p); V.addTrain(line, 4); }
     }
   }
@@ -167,7 +167,15 @@ export function populateDemo(engine, rng) {
   place(big, 5, 10, 'dangereux', low); place(big, 5, 10, 'metha', low);
   place(T1, 2, 5, 'chateau'); place(T1, 3, 6, 'decheterie', low); place(T1, 3, 7, 'forage', low); place(T1, 3, 6, 'reservoir');
   place(T2, 2, 5, 'source'); place(T2, 3, 6, 'compost', low); place(T2, 3, 6, 'lagunage', low); place(T2, 3, 7, 'forageP', low);
-  place(T1, 1, 10, 'dessal', cote); place(T2, 1, 10, 'fil', cote); place(T1, 1, 12, 'barrage', cote);
+  place(T1, 1, 10, 'dessal', cote);
+  // barrage et usine au fil de l'eau : en travers d'une rivière, le barrage de préférence au-dessus d'une chute
+  const riv = grid.cells.filter(c => B.canPlace(c, 'barrage')).sort((a, b) => hexDistance(a, big) - hexDistance(b, big));
+  const chute = c => { const n = c.n[c.riverOut]; return n && Math.max(n.h, 0) < c.h - 0.05; };
+  const barrage = riv.find(chute) || riv[0];
+  if (barrage) B.add(barrage, 'barrage', { animate: false, rng });
+  const fil = riv.find(c => c !== barrage && (!barrage || hexDistance(c, barrage) > 2));
+  if (fil) B.add(fil, 'fil', { animate: false, rng });
+  if (barrage) ligne(barrage, big, 225);
   for (const [t, d0, d1] of [['usine_charbon', 4, 8], ['charbon', 5, 9], ['charbonG', 6, 11], ['fioul', 5, 10], ['tac', 4, 8], ['gaz', 5, 10], ['biomasse', 4, 9], ['nucleaire', 7, 13], ['fusion', 8, 14], ['batterie', 2, 5]]) {
     const it = place(t === 'batterie' ? (desert || big) : big, d0, d1, t, low);
     if (it && ['charbonG', 'nucleaire', 'gaz'].includes(t)) ligne(it.cell, big, t === 'gaz' ? 225 : 400);

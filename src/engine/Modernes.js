@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 //  Le catalogue moderne de web_engine (modernes.js, d'après web_power) qui manquait à ce moteur, converti à son rendu :
-//  production (charbon, fioul, gaz, turbine à gaz, nucléaire, hydraulique, éolien en mer, biomasse, fusion), batteries,
+//  production (charbon, fioul, gaz, turbine à gaz, nucléaire, hydraulique en travers des rivières, éolien en mer, biomasse, fusion), batteries,
 //  réseau (poste, interconnexion), eau (11 installations), déchets (9), hôpital, zone industrielle, ferme d'élevage.
 //  Ce que le moteur avait déjà (solaire, éolienne, réacteur compact, quartiers d'habitation, ferme céréalière) n'est pas doublé.
 //  Les dix époques modernes de web_engine ne sont pas reprises : tout est disponible à l'époque « Moderne ».
@@ -11,7 +11,7 @@ import { CATALOG, CATEGORIES, PowerLines } from './Buildings.js';
 import { verse, verseGroupe, pieces, modeleVide as M, ECHELLE as S } from './Epoques.js';
 import { BAT, QBAT, bFerme, rotor, semer, pylone, modele, animer, INSTALLATIONS, QUARTIERS } from '../anciens/modernes.js';
 import { chantierVivant, piquetGreve, manifAntinucleaire } from '../anciens/chantiers.js';
-import { panache, chute, blackout, retablir } from '../anciens/crises.js';
+import { panache, chute, blackout, retablir, eteint } from '../anciens/crises.js';
 import { jeter } from '../anciens/toon.js';
 import { MER } from '../anciens/scene.js';
 import { lot } from '../anciens/toon.js';
@@ -44,7 +44,7 @@ const COTE = { rule: 'coast', quai: Math.PI / 2 };  // l'eau est du côté +x de
 const LISTE = [
   ['usine_charbon', 'usine', 'energie', 8], ['charbon', 'charbon', 'energie', 20], ['charbonG', 'charbonG', 'energie', 35], ['fioul', 'fioul', 'energie', 15],
   ['tac', 'tac', 'energie', 10], ['gaz', 'gaz', 'energie', 25], ['nucleaire', 'nucleaire', 'energie', 50], ['biomasse', 'biomasse', 'energie', 8], ['fusion', 'fusion', 'energie', 80],
-  ['fil', 'fil', 'energie', 6, COTE], ['barrage', 'barrage', 'energie', 25, COTE], ['offshore', 'offshore', 'energie', 12, { rule: 'mer', wind: true }],
+  ['fil', 'fil', 'energie', 6, { rule: 'riviere' }], ['barrage', 'barrage', 'energie', 25, { rule: 'riviere' }], ['offshore', 'offshore', 'energie', 12, { rule: 'mer', wind: true }],
   ['batterie', 'batterie', 'energie', 0], ['poste', 'poste', 'reseau', 0], ['frontiere', 'frontiere', 'reseau', 0],
   ['source', 'source', 'eau', 0], ['forage', 'forage', 'eau', -1], ['forageP', 'forageP', 'eau', -1], ['prise', 'prise', 'eau', -1, COTE], ['potab', 'potab', 'eau', -2],
   ['chateau', 'chateau', 'eau', 0], ['reservoir', 'reservoir', 'eau', 0], ['pompage', 'pompage', 'eau', -2, COTE], ['lagunage', 'lagunage', 'eau', 0],
@@ -98,15 +98,15 @@ export class Chantiers {
  *  (l'eau qui tombe du déversoir d'un barrage), 'panne' (la ville s'éteint par vagues puis se rallume), 'greve' (piquet devant une
  *  usine), 'manif' (manifestation antinucléaire), 'calme'. Rend la cellule où regarder, ou null s'il n'y a rien pour la jouer. */
 export class Crises {
-  constructor(e) { this.e = e; this.actives = []; }
+  constructor(e) { this.e = e; this.actives = []; this.noir = -1; this.sombre = false; }
   trouver(types) { for (const t of types) { const it = [...this.e.buildings.items.values()].find(i => i.type === t && !i.chantier); if (it) return it; } return null; }
   jouer(genre) {
     const e = this.e, t = e.time;
-    if (genre === 'calme') { for (const a of this.actives) if (a.g) jeter(a.g); this.actives = []; retablir(); return null; }
+    if (genre === 'calme') { for (const a of this.actives) { if (a.g) jeter(a.g); if (a.genre === 'panne') this.noir = t + 25; } this.actives = []; retablir(); return null; }
     let it = null;
     if (genre === 'accident' && (it = this.trouver(['nucleaire', 'centrale', 'charbonG', 'charbon', 'gaz', 'fioul', 'usine_charbon']))) this.actives.push({ genre, it, fin: t + 25 });
     else if (genre === 'lacher' && (it = this.trouver(['barrage', 'fil']))) this.actives.push({ genre, it, fin: t + 25 });
-    else if (genre === 'panne' && (it = this.trouver(['gratteciel', 'tours', 'immeubles', 'maisons']))) { blackout(it.cell.x, it.cell.z); this.actives.push({ genre, it, fin: t + 12 }); }
+    else if (genre === 'panne' && (it = this.trouver(['gratteciel', 'tours', 'immeubles', 'maisons']))) { blackout(it.cell.x, it.cell.z); this.noir = Infinity; this.actives.push({ genre, it, fin: t + 12 }); }
     else if (genre === 'greve' && (it = this.trouver(['industriel', 'usine', 'usine_charbon', 'charbon', 'raffinerie']))) this.actives.push({ genre, it, fin: t + 30, g: poser(e, piquetGreve(), it.cell, it.rot) });
     else if (genre === 'manif' && (it = this.trouver(['nucleaire', 'centrale', 'reacteur']))) this.actives.push({ genre, it, fin: t + 30, g: poser(e, manifAntinucleaire(), it.cell, it.rot) });
     return it?.cell || null;
@@ -115,13 +115,45 @@ export class Crises {
     const _a = new THREE.Vector3(), _b = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     for (let i = this.actives.length - 1; i >= 0; i--) {
       const a = this.actives[i], c = a.it.cell, fini = t > a.fin || c.building !== a.it;
-      if (fini) { if (a.g) jeter(a.g); if (a.genre === 'panne') retablir(); this.actives.splice(i, 1); continue; }
+      if (fini) { if (a.g) jeter(a.g); if (a.genre === 'panne') { retablir(); this.noir = t + 25; } this.actives.splice(i, 1); continue; } // (25 s : le temps que la vague de retour traverse la carte)
       // (les modules de web_engine comptent les hauteurs depuis sa mer, MER sous celle du moteur)
       if (a.genre === 'accident') panache('accident', c.x, c.h + 0.6 + MER, c.z, { genre: 'noire', force: 1 });
       if (a.genre === 'lacher') {
         const loc = (x, y, z, v) => v.set(x * S, y * S, z * S).applyAxisAngle(UP, a.it.rot).add(new THREE.Vector3(c.x, c.h + MER, c.z));
-        chute('lacher', loc(1.4, 5.2, 0, _a), loc(5.5, 0.2, 0, _b), { debit: 0.9, larg: 0.9 });
+        chute('lacher', loc(1.4, 5, 0, _a), loc(6, 0.3, 0, _b), { debit: 0.9, larg: 0.9 });
       }
     }
+    if (t < this.noir) { this.sombre = true; this.eteindre(false); } else if (this.sombre) { this.sombre = false; this.eteindre(true); }
+  }
+
+  /** Pendant une panne générale, la vague de crises.js éteint aussi les liserés des routes, les lampadaires et les halos au sol
+   *  (les fenêtres et les liserés des parcelles : Buildings.js) ; fin : tout se rallume. */
+  eteindre(fin) {
+    const e = this.e, noir = (x, z) => !fin && eteint(x, z);
+    const fondus = m => { // un maillage fusionné à couleurs par sommet : chaque sommet suit la vague
+      const C = m.geometry.attributes.color, P = m.geometry.attributes.position, c0 = m.geometry.userData.c0 ||= C.array.slice(); let change = false;
+      for (let i = 0; i < P.count; i++) {
+        const k = noir(P.getX(i), P.getZ(i)) ? 0 : 1, j = i * 3;
+        if (C.array[j] !== c0[j] * k || C.array[j + 1] !== c0[j + 1] * k) { C.array[j] = c0[j] * k; C.array[j + 1] = c0[j + 1] * k; C.array[j + 2] = c0[j + 2] * k; change = true; }
+      }
+      if (change) C.needsUpdate = true;
+      if (fin) delete m.geometry.userData.c0;
+    };
+    const instances = (im, couleur) => { // un maillage instancié : on cache l'instance (lampadaire) ou on éteint sa couleur (halo)
+      const M = im.instanceMatrix.array, A = couleur ? im.instanceColor?.array : M; if (!A) return;
+      const a0 = im.userData.a0 ||= A.slice(), m0 = couleur ? M : a0, st = im.userData.st ||= new Uint8Array(im.count).fill(1), pas = couleur ? 3 : 16; let change = false;
+      for (let i = 0; i < im.count; i++) {
+        const k = noir(m0[i * 16 + 12], m0[i * 16 + 14]) ? 0 : 1; // (position d'origine : une instance cachée a une matrice nulle)
+        if (st[i] !== k) { for (let j = 0; j < pas; j++) A[i * pas + j] = a0[i * pas + j] * k; st[i] = k; change = true; }
+      }
+      if (change) (couleur ? im.instanceColor : im.instanceMatrix).needsUpdate = true;
+      if (fin) { delete im.userData.a0; delete im.userData.st; }
+    };
+    for (const o of e.roads?.group.children || []) {
+      if (o.isMesh && !o.isInstancedMesh && o.material === e.roads.neonMat) fondus(o);
+      if (o.isInstancedMesh && o.geometry === e.roads.headGeo) instances(o, false);
+    }
+    for (const o of e.liaisons?.group.children || []) if (o.material === e.buildings.winMat) fondus(o); // les lanternes des rues raccordées
+    if (e.lights?.mesh) instances(e.lights.mesh, true);
   }
 }

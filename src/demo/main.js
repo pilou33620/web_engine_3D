@@ -26,6 +26,7 @@ import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons } from '../engine/Liaisons.js';
+import { Rivieres } from '../engine/Rivieres.js';
 import { Chantiers, Crises } from '../engine/Modernes.js'; // (et le catalogue moderne de web_engine, ajouté avant les miniatures)
 import { STYLE } from '../engine/models.js';
 
@@ -57,6 +58,7 @@ e.lights = e.add(new LightPools(e));
 e.fow = e.add(new FogOfWar(e));
 e.horizon = new Horizon(e);
 e.ambient = e.add(new Ambient(e));
+e.rivieres = e.add(new Rivieres(e)); // rubans d'eau, cascades et ponts
 e.liaisons = e.add(new Liaisons(e)); // villes, champs, usines voisines raccordées en un seul ensemble
 e.anciens = e.add(new Anciens(e));
 e.chantiers = e.add(new Chantiers(e)); // un bâtiment posé à la main est d'abord un chantier
@@ -84,6 +86,7 @@ function newMap() {
     $('#ere').textContent = `${ere.an} · ${ere.nom}`;
     e.grid = grid;
     e.terrain.build(grid);
+    e.rivieres.rebuild();
     e.liaisons.dirty = true;
     let info = { towns: [] };
     if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));

@@ -151,7 +151,7 @@ export class Vegetation {
       }
       return;
     }
-    if (c.building || c.road || c.rail || c.lava || c.reserve) return;
+    if (c.building || c.road || c.rail || c.lava || c.reserve || c.river) return;
     const spots = [];
     const spot = (minD = 0.24, maxR = 0.72) => {
       for (let t = 0; t < 16; t++) {

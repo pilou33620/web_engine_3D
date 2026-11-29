@@ -102,17 +102,25 @@ Tout ce que web_engine a pour l'époque moderne et que ce moteur n'avait pas, co
 defense ne sont pas repris : tout est disponible à l'époque « Moderne ») :
 
 - **Production :** usine électrique au charbon, centrales au charbon (petite et grande), au fioul, turbine à gaz, centrale au gaz,
-  nucléaire, biomasse, fusion, usine au fil de l'eau et barrage (sur la côte), éolien en mer (posé sur l'eau). **Stockage :** batteries.
+  nucléaire, biomasse, fusion, usine au fil de l'eau et barrage (en travers d'une rivière, tournés vers l'aval), éolien en mer (posé sur l'eau).
+  **Stockage :** batteries.
 - **Réseau :** poste de transformation, interconnexion ; les lignes ont quatre tensions (15 kV sur poteaux de bois, 63, 225 et 400 kV en
   treillis, à l'échelle de leur tension : `power.add(cases, kv)`), avec les pylônes de web_engine.
 - **Eau** (11 installations) et **déchets** (9), **hôpital**, **zone industrielle**, **ferme d'élevage** ; chacun avec ses pièces mobiles,
   ses fumées et, pour les quartiers, ses fenêtres la nuit.
 - **Chantiers** (`Chantiers`) : un bâtiment posé à la main est d'abord un chantier de web_engine (échafaudage, ouvriers, grue jaune, ou chèvre
   de levage aux époques passées) pendant 4 s, puis il sort de terre. Réglages : « Chantiers à la construction ».
-- **Crises** (`Crises`, panneau « Carte ») : accident (panache noir), lâcher de barrage, panne générale (les fenêtres et les liserés
-  s'éteignent par vagues puis se rallument), grève, manifestation antinucléaire.
+- **Crises** (`Crises`, panneau « Carte ») : accident (panache noir), lâcher de barrage (l'eau tombe de la crête vers l'aval), panne générale
+  (fenêtres, liserés des parcelles et des routes, lampadaires, lanternes et halos au sol s'éteignent par vagues puis se rallument), grève,
+  manifestation antinucléaire.
 - **Voies électrifiées :** poteaux, potences et fil de contact sur les voies ferrées de l'époque moderne.
 - Ce que le moteur avait déjà n'est pas doublé : solaire, éolienne, réacteur compact, quartiers d'habitation, ferme céréalière.
+
+## Rivières (`MapGen.js`, `Rivieres.js`)
+La carte trace deux à quatre rivières, des hauteurs vers la mer ou un marais, sans jamais remonter (chaque case sait d'où vient l'eau,
+`riverIn`, et où elle va, `riverOut`). Elles sont dessinées en ruban d'eau bordé de sable, courbé dans chaque case, avec une cascade et de
+l'écume là où elles tombent d'une case à une plus basse. Routes et voies ferrées les franchissent sur un petit pont de pierre. Rien ne se
+bâtit sur une rivière, sauf le barrage et l'usine au fil de l'eau (règle `riviere`). Aux époques passées aussi.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.

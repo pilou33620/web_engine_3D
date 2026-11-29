@@ -118,6 +118,40 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
 
   // Recalcule les côtes après toutes les modifications
   for (const c of grid.cells) c.coast = c.h >= 0 && c.n.some(n => n && n.h < 0 && n.biome !== 'marsh');
+
+  // ── Rivières : des hauteurs vers la mer ou un marais, sans jamais remonter. Chaque case de rivière sait d'où vient l'eau
+  //    (riverIn : directions des voisins amont) et où elle va (riverOut : direction du voisin aval, ou de l'eau où elle se jette).
+  for (const c of grid.cells) { c.river = false; c.riverIn = []; c.riverOut = -1; }
+  const eauFinale = c => c && c.h < 0;
+  const sources = grid.cells.filter(c => c.h >= 0.84 && !c.lava && c.biome !== 'volcanic' && c.moist > 0.4)
+    .map(c => ({ c, s: c.moist + c.h * 0.15 + rng() * 0.4 })).sort((a, b) => b.s - a.s).map(o => o.c);
+  const choisies = [];
+  for (const src of sources) {
+    if (choisies.length >= Math.max(2, Math.round(radius / 10))) break;
+    if (choisies.some(o => hexDistance(o, src) < 9)) continue;
+    // plus court chemin qui ne remonte jamais (Dijkstra), jusqu'à l'eau ou une rivière déjà tracée
+    const dist = new Map([[src, 0]]), prev = new Map(), file = [src]; let fin = null;
+    while (file.length) {
+      file.sort((a, b) => dist.get(a) - dist.get(b));
+      const cur = file.shift();
+      if (cur !== src && (eauFinale(cur) || cur.river)) { fin = cur; break; }
+      for (const n of cur.n) {
+        if (!n || n.lava || (!eauFinale(n) && n.h > cur.h + 0.001)) continue;
+        const d = dist.get(cur) + 1 + (n.h < cur.h - 0.001 ? 0 : 0.4); // (préfère descendre)
+        if (d < (dist.get(n) ?? Infinity)) { dist.set(n, d); prev.set(n, cur); file.push(n); }
+      }
+    }
+    if (!fin) continue;
+    const chemin = []; for (let k = fin; k; k = prev.get(k)) chemin.unshift(k);
+    if (chemin.length < 5) continue;
+    choisies.push(src);
+    for (let k = 0; k < chemin.length - 1; k++) {
+      const a = chemin[k], b = chemin[k + 1], d = a.n.indexOf(b);
+      if (a.river && a.riverOut >= 0) break; // (rejoint une rivière : la suite existe déjà)
+      a.river = true; a.riverOut = d;
+      if (!eauFinale(b)) { b.river = true; b.riverIn.push((d + 3) % 6); }
+    }
+  }
   grid.seed = seed; grid.shape = shape;
   return grid;
 }
