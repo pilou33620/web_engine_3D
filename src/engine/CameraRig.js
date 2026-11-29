@@ -17,6 +17,7 @@ export class CameraRig {
     this.dist = 40; this.goalDist = 40;
     this.yaw = 0.3; this.goalYaw = 0.3;
     this.tilt = 0; this.goalTilt = 0;
+    this.lift = 0; this.needLift = 0; // relèvement quand un pilier masque le point visé : appliqué en douceur
     this.minDist = 5; this.maxDist = 110;
     this.bounds = 50;
     this.pointers = new Map();
@@ -34,8 +35,9 @@ export class CameraRig {
     return clamp(lerp(0.36, 1.02, t) - 0.26 * (1 - smoothstep(0, 0.32, t)) + this.tilt, 0.08, 1.45);
   }
 
-  apply() {
-    let p = this.pitch();
+  /** Place la caméra. snap : sans transition (saut voulu vers un autre lieu). */
+  apply(snap = false) {
+    const p = this.pitch();
     const place = (pp) => {
       const cp = Math.cos(pp);
       this.cam.position.set(
@@ -44,8 +46,10 @@ export class CameraRig {
         this.target.z + Math.cos(this.yaw) * cp * this.dist);
     };
     place(p);
-    // Anti-masquage : si un pilier cache le point visé, la caméra se relève un peu
+    // Anti-masquage : si un pilier cache le point visé, la caméra se relève. Le relèvement nécessaire change d'un coup quand un pilier
+    // entre ou sort de la ligne de vue : on le rejoint en douceur (vite pour monter, lentement pour redescendre), sans à-coup.
     const grid = this.e.grid;
+    let need = 0;
     if (grid) {
       const T = this.target, C = this.cam.position;
       const hidden = () => {
@@ -55,8 +59,14 @@ export class CameraRig {
         }
         return false;
       };
-      for (let i = 0; i < 14 && hidden() && p < 1.45; i++) { p = Math.min(1.45, p + 0.06); place(p); }
+      // (une caméra qui entrerait dans un pilier compte comme masquée : elle se relève en douceur plutôt que d'être repoussée d'un coup)
+      const dedans = () => { const c = grid.at(C.x, C.z); return !!c && C.y < c.h + 0.6; };
+      while (need < 0.84 && p + need < 1.45 && (hidden() || dedans())) { need += 0.06; place(Math.min(1.45, p + need)); }
     }
+    const now = performance.now(), dt = Math.min(0.1, (now - (this._la ?? now)) / 1000); this._la = now;
+    this.needLift = need;
+    this.lift = snap ? need : this.lift + (need - this.lift) * (1 - Math.exp(-dt * (need > this.lift ? 4.5 : 2.5)));
+    place(Math.min(1.45, p + this.lift));
     // La caméra ne rentre pas dans les piliers
     const cell = this.e.grid?.at(this.cam.position.x, this.cam.position.z);
     if (cell && this.cam.position.y < cell.h + 0.6) this.cam.position.y = cell.h + 0.6;
@@ -71,7 +81,13 @@ export class CameraRig {
     const r = this.dom.getBoundingClientRect();
     const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.cam);
-    return this.ray.ray.intersectPlane(this.plane, out) || out.copy(this.target);
+    const R = this.ray.ray, T = this.target, max = this.dist * 2.2;
+    // Près de l'horizon (ou au-dessus), le rayon touche le sol très loin, voire jamais : le point est ramené à une distance bornée
+    // dans la même direction. Sans cela, un petit geste déplace la carte de façon démesurée.
+    if (!R.intersectPlane(this.plane, out)) out.set(R.origin.x + R.direction.x * 1e4, T.y, R.origin.z + R.direction.z * 1e4);
+    const dx = out.x - T.x, dz = out.z - T.z, L = Math.hypot(dx, dz);
+    if (L > max) { out.x = T.x + dx * max / L; out.z = T.z + dz * max / L; }
+    return out;
   }
 
   clampTarget() {
@@ -82,13 +98,18 @@ export class CameraRig {
   panBy(dx, dz) { this.target.x += dx; this.target.z += dz; this.clampTarget(); this.apply(); }
 
   zoomAt(factor, cx, cy) {
-    const p0 = cx != null ? this.groundPoint(cx, cy) : null;
+    const avant = this.dist, T = this.target;
     this.dist = this.goalDist = clamp(this.dist * factor, this.minDist, this.maxDist);
+    if (cx != null) {
+      // Le sol se resserre autour du point sous le curseur. Ce point est pris au plus à une distance de vue du point visé :
+      // viser l'horizon ne doit pas emporter la carte.
+      const p0 = this.groundPoint(cx, cy), dx = p0.x - T.x, dz = p0.z - T.z, k = Math.min(1, avant / (Math.hypot(dx, dz) || 1)) * (1 - this.dist / avant);
+      T.x += dx * k; T.z += dz * k; this.clampTarget();
+    }
     this.apply();
-    if (p0) { const p1 = this.groundPoint(cx, cy); this.panBy(p0.x - p1.x, p0.z - p1.z); }
   }
 
-  focus(x, z, dist, y = 0.3) { this.target.set(x, y, z); if (dist) this.dist = this.goalDist = dist; this.vel.set(0, 0, 0); this.apply(); }
+  focus(x, z, dist, y = 0.3) { this.target.set(x, y, z); if (dist) this.dist = this.goalDist = dist; this.vel.set(0, 0, 0); this.apply(true); }
 
   _bind() {
     const d = this.dom;
@@ -102,7 +123,9 @@ export class CameraRig {
       e.preventDefault();
       if (!this.enabled) return;
       const k = e.ctrlKey ? 0.01 : 0.0012; // ctrl+molette = pincement trackpad
-      this.zoomAt(Math.exp(e.deltaY * k), e.clientX, e.clientY);
+      // (certaines souris comptent en lignes ou en pages ; un cran accéléré ne doit pas faire un bond)
+      const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -200, 200);
+      this.zoomAt(Math.exp(dy * k), e.clientX, e.clientY);
     }, { passive: false });
     window.addEventListener('keydown', e => { if (e.target.closest?.('input,select,textarea')) return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -201,7 +224,7 @@ export class CameraRig {
       if (k.has('-')) this.goalDist = clamp(this.goalDist * Math.exp(dt * 1.5), this.minDist, this.maxDist);
     }
     const s = 1 - Math.exp(-dt * 7);
-    if (Math.abs(this.goalYaw - this.yaw) > 1e-4 || Math.abs(this.goalDist - this.dist) > 1e-3 || Math.abs(this.goalTilt - this.tilt) > 1e-4) {
+    if (Math.abs(this.goalYaw - this.yaw) > 1e-4 || Math.abs(this.goalDist - this.dist) > 1e-3 || Math.abs(this.goalTilt - this.tilt) > 1e-4 || Math.abs(this.needLift - this.lift) > 0.003) {
       this.yaw += (this.goalYaw - this.yaw) * s;
       this.dist += (this.goalDist - this.dist) * s;
       this.tilt += (this.goalTilt - this.tilt) * s;
