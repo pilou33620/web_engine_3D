@@ -69,7 +69,8 @@ e.buildings.setPlotStyle(store.get('plots', 'goudron'));
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
-const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: store.get('shape', 'ile'), populate: true };
+const forme = window.HEXA_FORME; // une page peut imposer sa carte (ex. la maquette de l'Aquitaine)
+const opts = { seed: store.get('seed', 'pilou'), radius: forme ? 38 : store.get('radius', 30), shape: forme || store.get('shape', 'ile'), populate: true };
 
 function newMap() {
   $('#splash').classList.add('on');
