@@ -503,13 +503,14 @@ export class PowerLines {
   clear() { for (const o of [...this.group.children]) { this.group.remove(o); o.geometry?.dispose(); } this.pylons = []; this.segments = []; this.cables = []; this.pulses = null; this.lineCount = 0; }
   add(cells) {
     const wood = this.lineCount++ % 2 === 1;
-    // Un pylône toutes les deux cases, jamais sur une route ni une voie ferrée : il se pose alors sur la case libre voisine la plus
+    // Un pylône toutes les deux cases, jamais sur une route, une voie ferrée ni un bâtiment traversé : il se pose alors sur la case libre voisine la plus
     // proche du tracé, et la ligne enjambe la route. Une case libre qui porte un pylône est gardée (reserve) : rien ne s'y bâtira.
     const libre = c => c && c.h >= 0 && !c.road && !c.rail && !c.building && !c.lava;
     const pts = [];
     cells.forEach((c, i) => {
       if (i % 2 !== 0 && i !== cells.length - 1) return;
-      if (c.road || c.rail) {
+      const bout = i === 0 || i === cells.length - 1; // (aux bouts, la ligne dessert un bâtiment : le pylône reste au bord de sa parcelle)
+      if (c.road || c.rail || (c.building && !bout)) {
         const a = cells[Math.max(i - 1, 0)], b = cells[Math.min(i + 1, cells.length - 1)];
         c = c.n.filter(v => libre(v) && Math.abs(v.h - c.h) < 0.6).sort((u, v) => Math.hypot(u.x - a.x, u.z - a.z) + Math.hypot(u.x - b.x, u.z - b.z) - Math.hypot(v.x - a.x, v.z - a.z) - Math.hypot(v.x - b.x, v.z - b.z))[0];
       }
@@ -524,7 +525,7 @@ export class PowerLines {
       const ang = Math.atan2(nx.z - pv.z, nx.x - pv.x);
       const off = c.building ? 0.42 : 0; // au centre de sa case gardée ; au bord de la parcelle quand il dessert un bâtiment
       const x = c.x + Math.cos(ang + Math.PI / 2) * off, z = c.z + Math.sin(ang + Math.PI / 2) * off;
-      this.pylons.push({ x, y: c.h, z, ry: -ang, wood });
+      this.pylons.push({ x, y: c.h, z, ry: -ang, wood, bout: i === 0 || i === pts.length - 1 });
       const s = new THREE.Vector3(Math.cos(ang + Math.PI / 2), 0, Math.sin(ang + Math.PI / 2));
       tops.push([new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, 0.23), new THREE.Vector3(x, c.h + 0.93, z).addScaledVector(s, -0.23)]);
     });

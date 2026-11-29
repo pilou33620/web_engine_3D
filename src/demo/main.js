@@ -74,7 +74,7 @@ function newMap() {
   $('#info').classList.remove('on');
   e.resetPerf(6);
   setTimeout(() => {
-    e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
+    e.bridge = null; e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
     const grid = generateMap(opts);
     const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
     STYLE.roads = passe ? 'terre' : 'goudron';

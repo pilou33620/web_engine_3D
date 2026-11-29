@@ -110,6 +110,12 @@ Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antique
 `familleDe(type)` donne la famille d'un type ; `lien: 'champ'` (ou `null` pour ne rien raccorder) dans le catalogue la fixe. Le tout tient en deux maillages,
 refaits quand un bâtiment est posé ou retiré. `populateEpoque` regroupe les exploitations agricoles en un terroir pour que leurs champs se touchent.
 
+## Audit des superpositions (`tests/audit.mjs`)
+Sur plusieurs cartes (graines et formes) et à chaque époque, vérifie que rien n'est posé là où il ne faut pas : bâtiment sur une route,
+une voie ou dans l'eau ; arbres sur une chaussée ou un ouvrage ; pylône sur une route, une voie ou un bâtiment traversé ; tour, agents,
+fort ou camp de siège sur un bâtiment ; flotte ou balise à terre ; cargo sur la terre ou sous un pont ; voilier qui passe sur la terre ;
+voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests/audit.mjs [graines] [époques] [forme]`.
+
 ## Performances
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.

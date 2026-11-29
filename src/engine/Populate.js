@@ -67,7 +67,7 @@ export function populateDemo(engine, rng) {
   if (towns.length >= 2) {
     const s = near(towns[0], 4, 6, c => free(c) && low(c))[0], g = near(towns[1], 3, 5, c => free(c) && low(c))[0];
     if (s && g) {
-      const p = grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > 0.15) ? Infinity : b.road ? 6 : 1);
+      const p = grid.path(s, g, (a, b) => (b.h < 0 || b.lava || b.building || Math.abs(a.h - b.h) > 0.15 || (a.road && b.road)) ? Infinity : b.road ? 6 : 1); // (une route se traverse, elle ne se longe pas)
       if (p && p.length > 5) { const line = rails.add(p); V.addTrain(line, 4); }
     }
   }
@@ -142,7 +142,7 @@ export function populateDemo(engine, rng) {
     let ships = 0;
     for (const f of far.slice(0, 30)) {
       const p = grid.path(sea, f, (a, b) => wet(b) ? (b.h < -0.5 ? 1 : 1.6) : Infinity);
-      if (p && p.length > 3) { V.addShip(p, 'cargo'); if (++ships >= 2) break; }
+      if (p && p.length > 3) { V.addShip(p, 'cargo'); for (const c of p) for (const n of [c, ...c.n]) if (n) n.chenal = true; if (++ships >= 2) break; } // (chenal : pas de pont ici)
     }
   }
   // Phare sur une pointe éloignée
@@ -160,22 +160,26 @@ export function populateDemo(engine, rng) {
 
   // ── 8. Pont au-dessus d'un bras de mer
   let bridge = null;
-  for (const a of land.filter(c => c.h < 0.6).sort((x, y) => hexDistance(x, big) - hexDistance(y, big))) {
+  for (const a of land.filter(c => c.h < 0.6 && !c.building).sort((x, y) => hexDistance(x, big) - hexDistance(y, big))) {
     for (let d = 0; d < 6 && !bridge; d++) {
-      let cur = a, k = 0;
-      while (cur.n[d] && cur.n[d].h < 0 && cur.n[d].biome !== 'marsh' && k < 4) { cur = cur.n[d]; k++; }
+      let cur = a, k = 0, chenal = false;
+      while (cur.n[d] && cur.n[d].h < 0 && cur.n[d].biome !== 'marsh' && k < 4) { cur = cur.n[d]; k++; chenal ||= !!cur.chenal; }
       const b = cur.n[d];
-      if (k >= 2 && b && b.h >= 0 && b.h < 0.6 && Math.abs(b.h - a.h) < 0.2) bridge = [a, b];
+      if (k >= 2 && !chenal && b && b.h >= 0 && b.h < 0.6 && !b.building && Math.abs(b.h - a.h) < 0.2) bridge = [a, b]; // jamais sur le passage d'un cargo
     }
     if (bridge) break;
   }
-  if (bridge) engine.props.add(makeBridge(bridge[0], bridge[1], B.bodyMat));
+  engine.bridge = bridge; // (ses deux culées, pour qui veut savoir où il est)
+  if (bridge) { for (const c of bridge) c.reserve = true; engine.props.add(makeBridge(bridge[0], bridge[1], B.bodyMat)); }
 
   // ── 9. Véhicules et décor mobile
   roads.rebuild();
   V.addCars(16, rng);
   const shallow = grid.cells.filter(c => c.h < 0 && c.h > -0.8 && c.biome !== 'marsh' && !c.ice).sort(() => rng() - 0.5);
-  for (const c of shallow.slice(0, 6)) V.addBoat(c.x, c.z, 0.8 + rng() * 1.2);
+  // (un voilier tourne en rond : son cercle doit tenir tout entier sur l'eau)
+  const large = (c, r) => grid.within(c, r).length === 1 + 3 * r * (r + 1) && grid.within(c, r).every(n => n.h < 0 && n.biome !== 'marsh');
+  let voiliers = 0;
+  for (const c of shallow) { if (voiliers >= 6) break; const r = large(c, 2) ? 0.8 + rng() * 1.2 : large(c, 1) ? 0.8 : 0; if (r) { V.addBoat(c.x, c.z, r); voiliers++; } }
   for (let i = 0; i < 6; i++) { const c = rng.pick(land); V.addBalloon(c.x, c.z, 4 + rng() * 4); }
   power.rebuild();
   return { towns };
