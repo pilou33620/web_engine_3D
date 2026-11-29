@@ -1,6 +1,7 @@
 // Remplace plateau.js de web_engine : le terrain est celui du moteur 3D. Reste de web_engine ce que la vie (vie0.js, faune.js,
 // eau.js) et un jeu demandent au plateau : la carte (celle du jeu si elle est donnée, au format de web_engine), le point de passage
-// des routes, le parcellaire des champs cultivés (sillons, épouvantails, meules et gerbes l'été) et les ponts.
+// des routes, le parcellaire des champs cultivés (sillons, épouvantails, meules et gerbes l'été), les rivières en courbes, les
+// routes avec leurs ponts et leurs arbres d'alignement.
 import { THREE, scene, caseA, cellule, geo, MER, posCase, hache } from './scene.js';
 import { lot, put, fige, jeter, boite, cyl, cone, sphere } from './toon.js';
 
@@ -87,23 +88,82 @@ export function majChamps(o = null) {
   return pris;
 }
 
-// ------------------------------------------------------------------ ponts : là où une route passe une rivière, comme routes.js de web_engine
-let PONTS = null;
-/** Les ponts des routes ([[a, b, niveau]] : 1 chemin de terre, en planches ; au-delà, en pierre) sur les cases de rivière, sauf
- *  celles de sansPont (gués, bacs). */
-export function majPonts(routes = [], sansPont = new Set()) {
-  jeter(PONTS); PONTS = null;
+// ------------------------------------------------------------------ rubans : rivières et routes, à plat sur les cases
+/** Une bande de demi-largeur w le long de pts ([x, y, z]), un hexagone à chaque point (coudes pleins), versée dans le lot L. */
+function bande(L, pts, w, col) {
+  const P = [], k = new THREE.Color(col), tri = (a, b, c) => P.push(...a, ...b, ...c);
+  pts.forEach(([x, y, z], i) => {
+    for (let d = 0; d < 6; d++) { const a0 = Math.PI / 3 * d, a1 = a0 + Math.PI / 3; tri([x, y, z], [x + Math.cos(a1) * w, y, z + Math.sin(a1) * w], [x + Math.cos(a0) * w, y, z + Math.sin(a0) * w]); }
+    const b = pts[i + 1]; if (!b) return;
+    const dx = b[0] - x, dz = b[2] - z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w, nz = dx / l * w;
+    tri([x + nx, y, z + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz]); tri([x + nx, y, z + nz], [b[0] - nx, b[1], b[2] - nz], [x - nx, y, z - nz]);   // (tournés vers le haut)
+  });
+  const g = new THREE.BufferGeometry(), n = P.length / 3, N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { N[i * 3 + 1] = 1; C[i * 3] = k.r; C[i * 3 + 1] = k.g; C[i * 3 + 2] = k.b; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  L.g.push(g);
+}
+/** La courbe d'une rivière dans ses cases, comme celle des barques de vie0.js : du milieu du bord d'amont au milieu du bord
+ *  d'aval, tirée vers un point un peu décalé du centre. */
+function courbe(ch) {
+  const pts = [];
+  ch.forEach((i, n) => {
+    const kk = posCase(i), mil = q => { const o = posCase(q); return [(kk.x + o.x) / 2, (kk.z + o.z) / 2]; }, y = dessus(i) + 0.008;
+    const A0 = n ? mil(ch[n - 1]) : [kk.x, kk.z], B0 = n < ch.length - 1 ? mil(ch[n + 1]) : [kk.x, kk.z], M = [kk.x + (hache(kk.c, kk.r, 5) - 0.5) * 0.4, kk.z + (hache(kk.c, kk.r, 6) - 0.5) * 0.4];
+    for (let s = n ? 1 : 0; s <= 4; s++) { const u = s / 4; pts.push([(1 - u) ** 2 * A0[0] + 2 * u * (1 - u) * M[0] + u * u * B0[0], y, (1 - u) ** 2 * A0[1] + 2 * u * (1 - u) * M[1] + u * u * B0[1]]); }
+  });
+  return pts;
+}
+let RIVIERES = null;
+/** Les rivières (rubans d'eau courbes) et les bras de mer (plus larges) de la carte. */
+export function majRivieres() {
+  jeter(RIVIERES); RIVIERES = null;
   if (!C) return;
-  const liens = new Map();
-  for (const [a, b, n = 1] of routes) for (const [x, y] of [[a, b], [b, a]]) { if (!liens.has(x)) liens.set(x, []); liens.get(x).push([y, n]); }
   const L = lot();
-  for (const [i, ls] of liens) {
-    if (!C.riviere[i] || !TERRE(C.terrain[i]) || sansPont.has(i)) continue;
-    const c = passage(i), y0 = dessus(i) + 0.012, niv = Math.max(...ls.map(l => l[1]));
-    const bords = ls.map(([v]) => { const q = passage(v); return [(c[0] + q[0]) / 2, (c[1] + q[1]) / 2]; });
-    const d0 = bords[0], d1 = bords[1] ?? c, dx = d1[0] - d0[0], dz = d1[1] - d0[1], l = Math.hypot(dx, dz) || 1, cap = -Math.atan2(dz, dx);
-    put(L, boite(0.5, 0.03, 0.2), niv === 1 ? 0x8b5a2b : 0xb9b3a6, c[0], y0 + 0.02, c[1], cap, 0);
-    for (const s of [-1, 1]) put(L, boite(0.5, 0.05, 0.025), niv === 1 ? 0x6b4423 : 0x8a8478, c[0] - dz / l * s * 0.1, y0 + 0.055, c[1] + dx / l * s * 0.1, cap, 0);
+  for (const ch of C.rivieres || []) if (ch.length > 1) bande(L, courbe(ch), 0.15, 0x4c95c8);
+  for (const ch of C.bras || []) if (ch.length > 1) bande(L, courbe(ch), 0.38, 0x4c95c8);
+  if (L.g.length) RIVIERES = fige(L, scene);
+}
+
+// ------------------------------------------------------------------ routes et ponts, comme routes.js de web_engine
+const COULEUR = { 1: 0xc9a874, 2: 0xb9b2a2, 3: 0x8a867e, 4: 0xd8cdb4, 5: 0x5f5d5a }, LARGE = { 1: 0.07, 2: 0.075, 3: 0.085, 4: 0.1, 5: 0.095 };
+let ROUTES = null;
+/** Les routes ([[a, b, niveau]] : 1 chemin de terre, 2 pavé, 3 route royale, 4 impériale, 5 empierrée) par les points de passage
+ *  des cases, une marche au milieu quand les hauteurs diffèrent ; arbres d'alignement le long des routes royales et impériales ;
+ *  un pont sur chaque case de rivière où passe une route (planches au niveau 1, pierre à arches ensuite), sauf celles de sansPont. */
+export function majRoutes(routes = [], sansPont = new Set()) {
+  jeter(ROUTES); ROUTES = null;
+  if (!C || !routes.length) return;
+  const L = lot(), liens = new Map();
+  for (const [a, b, n = 1] of routes) {
+    for (const [x, y] of [[a, b], [b, a]]) { if (!liens.has(x)) liens.set(x, []); liens.get(x).push([y, n]); }
+    const p = passage(a), q = passage(b), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ya = dessus(a) + 0.014, yb = dessus(b) + 0.014;
+    bande(L, [[p[0], ya, p[1]], [m[0], ya, m[1]]], LARGE[n] || 0.07, COULEUR[n] || COULEUR[1]); bande(L, [[m[0], yb, m[1]], [q[0], yb, q[1]]], LARGE[n] || 0.07, COULEUR[n] || COULEUR[1]);
   }
-  if (L.g.length) PONTS = fige(L, scene);
+  for (const [i, ls] of liens) {
+    if (!TERRE(C.terrain[i])) continue;
+    const c = passage(i), y = dessus(i), niv = Math.max(...ls.map(l => l[1]));
+    const bords = ls.map(([v, n]) => { const q = passage(v); return { M: [(c[0] + q[0]) / 2, (c[1] + q[1]) / 2], n, v }; });
+    if (C.riviere[i] && !sansPont.has(i)) {
+      const d0 = bords[0].M, d1 = bords[1]?.M ?? c, dx = d1[0] - d0[0], dz = d1[1] - d0[1], l = Math.hypot(dx, dz) || 1, cap = -Math.atan2(dz, dx), y0 = y + 0.014;
+      put(L, boite(0.5, 0.03, 0.2), niv === 1 ? 0x8b5a2b : 0xb9b3a6, c[0], y0 + 0.02, c[1], cap, 0);
+      for (const s of [-1, 1]) put(L, boite(0.5, 0.05, 0.025), niv === 1 ? 0x6b4423 : 0x8a8478, c[0] - dz / l * s * 0.1, y0 + 0.055, c[1] + dx / l * s * 0.1, cap, 0);
+      if (niv > 1) {   // pierre : deux piles et une arche sous le tablier
+        const arche = new THREE.CylinderGeometry(0.11, 0.11, 0.18, 10, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);   // (l'axe en travers du tablier)
+        put(L, arche, 0xa29b8e, c[0], y0 - 0.1, c[1], cap, 0);
+        for (const s of [-1, 1]) put(L, boite(0.06, 0.12, 0.19), 0xa29b8e, c[0] + dx / l * s * 0.17, y0 - 0.05, c[1] + dz / l * s * 0.17, cap, 0);
+      } else for (const s of [-1, 1]) put(L, cyl(0.012, 0.012, 0.1, 5), 0x5b3a1e, c[0] + dx / l * s * 0.15, y0 - 0.03, c[1] + dz / l * s * 0.15, 0, 0);   // pieux
+    }
+    if (niv === 3 || niv === 4) for (const b of bords) {
+      // routes royale et impériale : arbres d'alignement des deux côtés (l'impériale, plus serrés : des peupliers)
+      if (hache(i, b.v, 3) > (niv === 4 ? 0.85 : 0.6)) continue;
+      const dx = b.M[0] - c[0], dz = b.M[1] - c[1], l = Math.hypot(dx, dz) || 1;
+      for (const s of [-1, 1]) {
+        const x = c[0] + dx * 0.55 - dz / l * s * 0.2, z = c[1] + dz * 0.55 + dx / l * s * 0.2;
+        put(L, cyl(0.018, 0.024, 0.12, 5), 0x6b4a2a, x, y + 0.06, z, 0, 0);
+        if (niv === 4) put(L, cone(0.04, 0.2, 6), 0x3f7f34, x, y + 0.2, z, 0, 0); else put(L, sphere(0.07, 0), 0x4c8f3a, x, y + 0.16, z, 0, 0);
+      }
+    }
+  }
+  if (L.g.length) ROUTES = fige(L, scene);
 }

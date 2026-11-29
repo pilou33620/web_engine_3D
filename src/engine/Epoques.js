@@ -33,6 +33,16 @@ export const typesDe = (epoque) => Object.keys(CATALOG).filter(id => (CATALOG[id
 
 /** La saison des bâtiments de 1700 à 1816 (champs, vignes, arbres, jardins) : 0 hiver, 1 printemps, 2 été, 3 automne. */
 let SAISON = 2;
+const ANCIEN = {}; // type du catalogue → [clé de web_engine, époque] : les bâtiments de 1700 à 1816, qu'on peut teinter
+/** Le type d'un bâtiment de 1700 à 1816 aux couleurs d'un royaume (toits, drapeaux, gens) : inscrit au catalogue à la première
+ *  demande (caché), puis le même. Les autres types sont rendus tels quels. */
+export function teinter(engine, type, couleur) {
+  const a = ANCIEN[type];
+  if (!a || !couleur || couleur === ROY) return type;
+  const id = `${type}~${couleur}`;
+  if (!CATALOG[id]) { inscrire(id, { ...CATALOG[type], hidden: true }, (rng, v = 4) => ancien(a[0], a[1], v + 1, false, couleur)); engine.buildings.models[id] = new Array(CATALOG[id].variants || 1); }
+  return id;
+}
 export function setSaison(engine, s) { SAISON = climat.saison = s; engine.buildings.resetModels(); }
 
 Object.assign(CATEGORIES, { habitat: 'Habitat', ressources: 'Ressources', artisanat: 'Artisanat', commerce: 'Commerce', services: 'Services', militaire: 'Militaire', admin: 'Expansion', batiments: 'Bâtiments', armee: 'Armée', agents: 'Agents', defense: 'Défense' });
@@ -120,8 +130,8 @@ function pieces(m, liste) {
 
 // ── Les modèles
 /** Un bâtiment de 1700 à 1816 (modeles.js), dans le style de son époque. */
-function ancien(cle, epoque, niveau, ruine = false) {
-  const r = maillageBatiment({ cle, epoque, couleur: ROY, niveau, saison: SAISON, ruine }), m = M();
+function ancien(cle, epoque, niveau, ruine = false, couleur = ROY) {
+  const r = maillageBatiment({ cle, epoque, couleur, niveau, saison: SAISON, ruine }), m = M();
   verse(m, r.mesh.children[0].geometry);
   for (const a of r.anim) {
     const [x, y, z] = a.pos.map(v => v * S);
@@ -138,7 +148,7 @@ function ancien(cle, epoque, niveau, ruine = false) {
     }
   }
   if (ruine) m.emitters.push({ x: 0, y: 0.15, z: 0, type: 'smoke', rate: 0.8 }); // les ruines fument encore
-  else if (!QUARTIER.has(cle)) { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, ROY)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment (celle des maisons, tavernes, marchés… vient de quartiers.js, près du regard)
+  else if (!QUARTIER.has(cle)) { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, couleur)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment (celle des maisons, tavernes, marchés… vient de quartiers.js, près du regard)
   return m;
 }
 /** L'armée d'un royaume, à l'allure de son époque. */
@@ -200,7 +210,7 @@ for (const { id: ep, palier } of EPOQUES) {
   if (!palier) continue;
   for (const [cle, name, cat, pop] of ANCIENS) {
     // l'hôtel de ville a cinq niveaux : autant de variantes
-    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
+    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); ANCIEN[`${ep}_${cle}`] = [cle, ep]; // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
     inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));

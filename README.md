@@ -87,7 +87,7 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
   « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
-- **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale
+- **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')`, ou aux couleurs d'un royaume `e.buildings.add(cell, teinter(e, 'empire_cathedrale', '#c0392b'))` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale
   et, si `e.anciens = e.add(new Anciens(e))` existe, son monde vivant ; `e.anciens.evenement('incendie', cell)` ; `setSaison(e, 0)`.
 
 ### Les fichiers de `src/anciens/`
@@ -96,7 +96,8 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   `toon0` (le `toon.js` d'origine) et `vie0` (le `vie.js` d'origine : passants, voyageurs et charrettes des routes, troupeaux et bergers, barques des rivières,
   faune des lisières, travaux des champs, foule des villes, fenêtres la nuit).
 - **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain ; la carte d'un jeu au format de web_engine si on la donne,
-  `nouvelleCarte(carte)`, le parcellaire des champs cultivés, `majChamps`, et les ponts des routes sur les rivières, `majPonts`), `toon` (ses matériaux),
+  `nouvelleCarte(carte)`, le parcellaire des champs cultivés, `majChamps`,
+  les rivières en courbes, `majRivieres`, les routes avec leurs ponts et leurs arbres d'alignement, `majRoutes`), `toon` (ses matériaux),
   `vie` (`vie0` avec ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `traces` (presque vides).
 - Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
