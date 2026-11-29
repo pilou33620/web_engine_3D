@@ -26,9 +26,13 @@ const vide = (cle = 'ancien') => ({
   villes: [], batiments: [], routes: [], armees: [], forts: [], sieges: [], flottes: [], espions: [], blocus: [], comptoirs: [], routes_mer: [], sorties: [],
 });
 // L'Antiquité n'a pas de vie des quartiers dans web_engine : ses maisons, tavernes, marchés et places prennent celle de 1700
-// (promeneurs, jour de marché, veilleur, torches le soir). Faute de relevés (portes, fenêtres), on leur donne une porte et une torche devant.
-const ANTIQUE = { hutte: 'cabane', longue: 'maison', chef: 'hotel', taverne: 'taverne', marcheG: 'marche', domus: 'maison_pierre', insula: 'immeuble', villa: 'hotel_particulier', forum: 'hotel', macellum: 'marche', pistrinum: 'boulangerie' };
-const relAntique = () => ({ fen: [], portes: [{ x: 0, z: 3.2, ry: 0, w: 0.6, h: 1 }], toits: [], lant: [[1, 1.6, 3.2, 0.3]], lampes: [], tables: [], seaux: [], linge: null, braise: null });
+// (promeneurs, jour de marché, veilleur, torches le soir). Faute de relevés (portes, fenêtres), on leur donne leur porte et une torche à côté.
+// [sorte de bâtiment de 1700, x et z de la vraie porte du modèle (antiques.js ; elle regarde vers +z)]
+const ANTIQUE = {
+  hutte: ['cabane', -0.5, 1.1], longue: ['maison', 0, -0.4], chef: ['hotel', 0, 2], taverne: ['taverne', -0.6, -1.4], marcheG: ['marche', 0, 1],
+  domus: ['maison_pierre', 0, 3.6], insula: ['immeuble', 0, 1.6], villa: ['hotel_particulier', -1.4, -1.5], forum: ['hotel', 0, -3.2], macellum: ['marche', 0, -3.9], pistrinum: ['boulangerie', -1.6, -2.7],
+};
+const relAntique = (x, z) => ({ fen: [], portes: [{ x, z, ry: 0, w: 1, h: 1.6 }], toits: [], lant: [[x + 0.8, 1.7, z + 0.15, 0.3]], lampes: [], tables: [], seaux: [], linge: null, braise: null });
 // la bataille navale, phase par phase : [durée (s), phase, coulés par camp, pris par camp]
 const BATAILLE = [[7, 'approche', [0, 0], [0, 0]], [9, 'bordees', [0, 1], [0, 0]], [9, 'abordage', [0, 1], [0, 1]], [8, 'fin', [0, 1], [0, 1]]];
 
@@ -49,11 +53,11 @@ export class Anciens {
     if (!E.villes.length) return;
     let id = 0;
     for (const it of this.e.buildings.items.values()) {
-      const nom = it.type.replace(/^[a-z]+_/, ''), cle = this.antique ? ANTIQUE[nom] || nom + '_antique' : nom, b = { id: ++id, cle, case: indice(it.cell), proprio: 0, ville: 1, reste: 0 };
+      const nom = it.type.replace(/^[a-z]+_/, ''), A = this.antique && ANTIQUE[nom], cle = this.antique ? (A ? A[0] : nom + '_antique') : nom, b = { id: ++id, cle, case: indice(it.cell), proprio: 0, ville: 1, reste: 0 };
       E.batiments.push(b);
       if (!QUARTIER.has(cle)) continue;
       const mesh = new THREE.Object3D(); mesh.position.set(it.cell.x, it.cell.h + MER, it.cell.z); mesh.rotation.y = it.rot; mesh.scale.setScalar(0.1);
-      batis.set(b.id, { cle, mesh, rel: this.antique ? relAntique() : maillageBatiment({ cle, couleur: ROYAUMES[0], epoque: E.epoque.cle, saison: climat.saison, niveau: it.variant + 1 }).rel });
+      batis.set(b.id, { cle, mesh, rel: A ? relAntique(A[1], A[2]) : maillageBatiment({ cle, couleur: ROYAUMES[0], epoque: E.epoque.cle, saison: climat.saison, niveau: it.variant + 1 }).rel });
     }
   }
 
