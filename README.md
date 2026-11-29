@@ -121,6 +121,10 @@ La carte trace deux à quatre rivières, des hauteurs vers la mer ou un marais, 
 `riverIn`, et où elle va, `riverOut`). Elles sont dessinées en ruban d'eau bordé de sable, courbé dans chaque case, avec une cascade et de
 l'écume là où elles tombent d'une case à une plus basse. Routes et voies ferrées les franchissent sur un petit pont de pierre. Rien ne se
 bâtit sur une rivière, sauf le barrage et l'usine au fil de l'eau (règle `riviere`). Aux époques passées aussi.
+- **Ponts bombés :** le tablier, la chaussée ou la voie montent et redescendent sur le pont ; voitures et trains les suivent.
+- **Routes le long du lit :** là où une route et la rivière passent ensemble d'une case à l'autre, la route roule sur une rive et l'eau
+  est décalée sur l'autre, sans pont (`longe`, `decalage` dans `Rivieres.js`, repris par les routes et les voitures).
+- **Hiver :** l'eau gèle avec celle de la carte (pâle, mate, cascades figées, plus d'écume).
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.

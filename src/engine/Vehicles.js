@@ -3,6 +3,7 @@
 //  cargos et voiliers sur l'eau, montgolfières portées par le vent.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import { decalage, decalageCentre, bossePont, DEC_ROUTE } from './Rivieres.js';
 import { vehicleGeo } from './models.js';
 import { makeRng } from './noise.js';
 
@@ -98,7 +99,10 @@ export class Vehicles {
       }
       const dx = c.b.x - c.a.x, dz = c.b.z - c.a.z, L = Math.hypot(dx, dz) || 1;
       const px = -dz / L * 0.075, pz = dx / L * 0.075; // conduite à droite
-      c.g.position.set(c.a.x + dx * c.t + px, (c.t < 0.5 ? c.a.h : c.b.h) + 0.016, c.a.z + dz * c.t + pz);
+      // le long d'une rivière, la route roule sur la rive : la voiture suit le même décalage (au centre, puis à l'arête, puis au centre suivant)
+      const i = c.a.n.indexOf(c.b), oE = decalage(c.a, i, DEC_ROUTE), oC = c.t < 0.5 ? decalageCentre(c.a) : decalageCentre(c.b), k = c.t < 0.5 ? c.t * 2 : 2 - c.t * 2;
+      const x = c.a.x + dx * c.t + px + oC[0] + (oE[0] - oC[0]) * k, z = c.a.z + dz * c.t + pz + oC[1] + (oE[1] - oC[1]) * k, ici = c.t < 0.5 ? c.a : c.b;
+      c.g.position.set(x, ici.h + 0.016 + bossePont(ici, x, z), z); // (sur un pont, elle monte et redescend avec lui)
       c.g.rotation.y = Math.atan2(dx, dz);
     }
     // Cargos : aller-retour sur leur route maritime

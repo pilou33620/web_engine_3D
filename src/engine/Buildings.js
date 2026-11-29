@@ -8,6 +8,7 @@ import { makeRng, clamp } from './noise.js';
 import { surfaceMaterial, U } from './shared.js';
 import { CORNERS } from './hex.js';
 import { eteint } from '../anciens/crises.js';
+import { decalage, bosse, pont, bossePont, DEC_ROUTE } from './Rivieres.js';
 
 /** Catalogue : tout ce qui peut être posé. energy > 0 = production. */
 export const CATALOG = {
@@ -374,8 +375,8 @@ export class Roads {
       const n = Math.max(1, Math.ceil((s1 - s0) / step));
       let prev = null;
       for (let i = 0; i <= n; i++) {
-        const p = pl.at(s0 + (s1 - s0) * i / n), px = -p.tz, pz = p.tx;
-        const cur = [[p.x + px * w0, y, p.z + pz * w0], [p.x + px * w1, y, p.z + pz * w1]];
+        const p = pl.at(s0 + (s1 - s0) * i / n), px = -p.tz, pz = p.tx, xa = p.x + px * w0, za = p.z + pz * w0, xb = p.x + px * w1, zb = p.z + pz * w1;
+        const cur = [[xa, y + (bombe ? bossePont(bombe, xa, za) : 0), za], [xb, y + (bombe ? bossePont(bombe, xb, zb) : 0), zb]]; // (bombe : la case d'un pont)
         if (prev) b.quad(prev[0], cur[0], cur[1], prev[1], col, col, col, col, UP);
         prev = cur;
       }
@@ -389,9 +390,10 @@ export class Roads {
     };
     const lamp = (x, z, y, ry) => { if (!dirt) this.lamps.push({ x, y, z, ry }); };
 
+    let bombe = null;
     for (const c of grid.cells) {
       if (!c.road) continue;
-      const y = c.h + 0.014;
+      const y = c.h + 0.014; bombe = pont(c) ? c : null;
       const con = [];
       c.n.forEach((nb, i) => { if (nb && nb.road && Math.abs(nb.h - c.h) <= 0.3) con.push(i); });
       const mid = (i) => { const a = Math.PI / 3 * i; return [c.x + Math.cos(a) * MID, c.z + Math.sin(a) * MID]; };
@@ -400,10 +402,10 @@ export class Roads {
         for (let i = 0; i < 6; i++) body.tri([c.x, y, c.z], ring[i], ring[(i + 1) % 6], asph, asph, asph, UP);
       } else if (con.length === 2) {
         // Virage lissé (courbe de Bézier passant près du centre)
-        const A = mid(con[0]), B = mid(con[1]), pts = [];
+        const A = mid(con[0]), B = mid(con[1]), pts = [], oA = decalage(c, con[0], DEC_ROUTE), oB = decalage(c, con[1], DEC_ROUTE); // (le long d'une rivière : sur la rive)
         for (let k = 0; k <= 12; k++) {
           const t = k / 12, u = 1 - t;
-          pts.push([u * u * A[0] + 2 * u * t * c.x + t * t * B[0], u * u * A[1] + 2 * u * t * c.z + t * t * B[1]]);
+          pts.push([u * u * A[0] + 2 * u * t * c.x + t * t * B[0] + oA[0] * u + oB[0] * t, u * u * A[1] + 2 * u * t * c.z + t * t * B[1] + oA[1] * u + oB[1] * t]);
         }
         const pl = polyline(pts);
         dressed(pl, y, 0, 0);
@@ -416,7 +418,7 @@ export class Roads {
           for (let i = 0; i < 6; i++) body.tri([c.x, y, c.z], ring[i], ring[(i + 1) % 6], asph, asph, asph, UP);
         }
         for (const i of con) {
-          const M = mid(i), pl = polyline([[c.x, c.z], M]);
+          const M0 = mid(i), o = decalage(c, i, DEC_ROUTE), M = [M0[0] + o[0], M0[1] + o[1]], pl = polyline([[c.x, c.z], M]);
           dressed(pl, y, junction ? 0.42 : 0.12, 0);
           if (junction && !dirt) {
             // Ligne d'arrêt + passage piéton
@@ -462,8 +464,8 @@ export class Rails {
   }
   clear() { for (const o of [...this.group.children]) { this.group.remove(o); o.geometry.dispose(); } this.lines = []; }
   add(cells) {
-    for (const c of cells) c.rail = true;
-    const pts = cells.map(c => new THREE.Vector3(c.x, c.h + 0.03, c.z));
+    for (const c of cells) c.rail = true; // (avant les hauteurs : un pont se reconnaît à sa voie)
+    const pts = cells.map(c => new THREE.Vector3(c.x, c.h + 0.03 + (pont(c) ? bosse(0) : 0), c.z));
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
     this.lines.push({ cells, curve });
     const L = curve.getLength(), n = Math.ceil(L / 0.06);
