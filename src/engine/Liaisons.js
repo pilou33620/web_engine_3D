@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────
 //  Liaisons : des cases voisines de même famille (ville, champs, industrie, champ solaire) sont raccordées en un seul ensemble,
 //  à toutes les époques. Les effets s'ajoutent avec la taille du groupe :
-//   2 cases et plus : le sol est raccordé le long de chaque arête commune (rue pavée, terre labourée, dalle) ;
+//   2 cases et plus : le sol est raccordé le long de chaque arête commune (rue pavée, terre labourée, dalle), et un embranchement
+//                     rejoint chaque route qui longe le groupe ;
 //   3 cases et plus : une placette à chaque angle commun à trois cases (arbre, meule, cuve…) et une bordure autour du groupe
 //                     (trottoir, haie, clôture), ouverte du côté des routes ;
 //   6 cases et plus : réverbères ou lanternes le long des rues (allumés la nuit), puits, épouvantails.
@@ -22,15 +23,16 @@ for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'min
 // le sol de chaque famille, par époque (moderne : d'après le style des parcelles)
 const PAVE = { gaulois: 0xb39a72, romain: 0xd8d0bc, ancien: 0xd8c9a0, lumieres: 0xe0d3b0, empire: 0xcfc6b0, industrie: 0xb5b0a4 };
 const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78
-  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x9a94a6 : PAL.asph) : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
+  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x7a7088 : PAL.asph) /* la teinte des routes */ : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
 
 export class Liaisons {
   constructor(engine) {
     this.e = engine;
     this.mat = surfaceMaterial({ snow: true, roughness: 0.9 });
     this.group = new THREE.Group(); this.group.name = 'liaisons'; engine.scene.add(this.group);
-    this.n = { joints: 0, places: 0, bordures: 0 };
+    this.n = { joints: 0, places: 0, bordures: 0, acces: 0 };
     this.dirty = true;
+    engine.on('roads', () => { this.dirty = true; });
     const sale = () => { this.dirty = true; };
     engine.on('buildings', sale); engine.on('plotstyle', sale);
   }
@@ -38,7 +40,7 @@ export class Liaisons {
   rebuild() {
     this.dirty = false;
     for (const o of [...this.group.children]) { this.group.remove(o); o.geometry.dispose(); }
-    const B = this.e.buildings, n = this.n = { joints: 0, places: 0, bordures: 0 };
+    const B = this.e.buildings, n = this.n = { joints: 0, places: 0, bordures: 0, acces: 0 };
     if (!B?.items.size) return;
     // la famille de chaque case bâtie ; deux cases se raccordent si elles sont de même famille, de même époque et à la même hauteur
     const F = new Map();
@@ -65,6 +67,11 @@ export class Liaisons {
           if (f.fam === 'champ') for (const d of [-0.05, 0, 0.05]) g.box(R, 0.006, 0.014, 0x6e5230, { x: mx + ca * d, y: y + h, z: mz + sa * d, ry }); // sillons
           else if (f.fam === 'ville') g.box(R * 0.9, 0.003, 0.02, moderne ? 0xd8d2e0 : 0xf0e6cc, { x: mx, y: y + h, z: mz, ry }); // caniveau, ligne médiane
           if (grand && f.fam === 'ville') lampe(g, win, mx - sa * R * 0.3, y + h, mz + ca * R * 0.3, moderne);
+        } else if (v && v.road && Math.abs(v.h - c.h) < 0.05) {
+          // une route longe le groupe : la rue fait le tour de la case de ce côté, et un embranchement rejoint la chaussée
+          n.acces++;
+          g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+          g.box(0.75, 0.011, 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
         } else if (f.taille >= 3 && !(v && (v.road || v.rail))) { // bordure du groupe, ouverte vers les routes
           n.bordures++;
           const d = R * 0.866 + 0.035, t = { x: c.x + ca * d, y: c.h, z: c.z + sa * d, ry };
