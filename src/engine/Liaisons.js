@@ -21,7 +21,7 @@ CATALOG.solaire.lien = 'solaire';
 for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'mine', 'fusee', 'antennes', 'meteo', 'dome', 'labo']) if (CATALOG[t]) CATALOG[t].lien = null;
 
 // le sol de chaque famille, par époque (moderne : d'après le style des parcelles)
-const PAVE = { gaulois: 0xb39a72, romain: 0xd8d0bc, ancien: 0xd8c9a0, lumieres: 0xe0d3b0, empire: 0xcfc6b0, industrie: 0xb5b0a4 };
+const PAVE = { gaulois: 0xb39a72, romain: 0xcdbf9e, ancien: 0xc9b488, lumieres: 0xcfbd92, empire: 0xc4b596, industrie: 0xb0a690 }; // rues en terre claire, pas en pavé blanc
 const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78
   : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x7a7088 : PAL.asph) /* la teinte des routes */ : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
 

@@ -10,6 +10,8 @@ import { nouvelleCarte, dessus } from '../anciens/plateau.js';
 import { majClimat, climat, majVie } from '../anciens/vie.js';
 import '../anciens/faune.js'; // oiseaux migrateurs, bancs de poissons (automatiques)
 import '../anciens/eau.js';   // vagues sur les côtes, sillages
+// (les vagues de web_engine, des tirets d'écume le long des côtes, doublent l'écume de l'eau du moteur : on ne les montre pas)
+for (const o of scene.children) if (o.isInstancedMesh && o.geometry.type === 'PlaneGeometry') o.visible = false;
 import { ROYAUMES, palier, batis } from '../anciens/monde.js';
 import { maillageBatiment, QUARTIER } from '../anciens/modeles.js';
 import { majRemparts } from '../anciens/remparts.js';
