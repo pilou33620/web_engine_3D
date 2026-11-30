@@ -74,7 +74,7 @@ export function populateDemo(engine, rng) {
 
   // ── 3. Énergie
   const plant = place(big, 4, 7, 'centrale', low);
-  if (plant) { goalRef = big; const p = grid.path(plant.cell, big, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) power.add(p); }
+  if (plant) { goalRef = big; const p = grid.path(plant.cell, big, (a, b) => b.h < 0 ? Infinity : b.building ? 12 : b.road || b.rail ? 3 : 1) /* la ligne contourne les bâtiments : ses pylônes ont besoin de cases libres */; if (p) power.add(p); }
   let nTurb = 0;
   for (const c of land.filter(c => (c.h >= 0.5 || c.coast) && ['grass', 'meadow', 'tundra', 'beach', 'savanna', 'rock'].includes(c.biome)).sort(() => rng() - 0.5)) {
     if (nTurb >= 10) break;
@@ -87,7 +87,7 @@ export function populateDemo(engine, rng) {
     for (const c of near(desert, 0, 3, c => free(c) && (c.biome === 'desert' || c.biome === 'savanna'))) { if (n++ >= 7) break; B.add(c, 'solaire', { animate: false, rng }); }
     place(desert, 3, 7, 'raffinerie');
     const town = towns.slice().sort((a, b) => hexDistance(a, desert) - hexDistance(b, desert))[0];
-    if (town) { const p = grid.path(desert, town, (a, b) => b.h < 0 ? Infinity : b.road || b.rail || b.building ? 3 : 1); if (p) power.add(p); }
+    if (town) { const p = grid.path(desert, town, (a, b) => b.h < 0 ? Infinity : b.building ? 12 : b.road || b.rail ? 3 : 1) /* la ligne contourne les bâtiments : ses pylônes ont besoin de cases libres */; if (p) power.add(p); }
   }
   // Réacteurs compacts alignés le long d'une route
   // (cherche une rangée de 4 cases plates libres, de plus en plus loin des villes)

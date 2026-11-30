@@ -46,8 +46,10 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
       const mesa = smoothstep(0.72, 0.86, nH(c.x * 0.085, c.z * 0.085) * 0.5 + 0.5) * smoothstep(0.08, 0.3, t);
       const hi = Math.max(mountain, mesa * 0.7);
       if (hi > 0.1) {
-        h = 0.55 + hi * 3.3 + nX(c.x * 0.4, c.z * 0.4) * 0.3 + (rng() < 0.3 ? (rng() - 0.5) * 0.6 : 0);
-        h = Math.round(h / 0.28) * 0.28;
+        // Falaises en escalier : relief lissé (plus de piliers isolés), arrondi à de grands paliers → terrasses larges
+        if (rng() < 0.3) rng(); // (tirages gardés : le reste de la carte ne change pas)
+        h = 0.55 + hi * 3.3 + nX(c.x * 0.1, c.z * 0.1) * 0.25;
+        h = Math.round(h / 0.42) * 0.42;
         h = Math.max(h, 0.56);
       }
       c.h = h;
