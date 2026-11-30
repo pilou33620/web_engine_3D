@@ -165,7 +165,9 @@ export function populateDemo(engine, rng) {
       let cur = a, k = 0, chenal = false;
       while (cur.n[d] && cur.n[d].h < 0 && cur.n[d].biome !== 'marsh' && k < 4) { cur = cur.n[d]; k++; chenal ||= !!cur.chenal; }
       const b = cur.n[d];
-      if (k >= 2 && !chenal && b && b.h >= 0 && b.h < 0.6 && !b.building && Math.abs(b.h - a.h) < 0.2) bridge = [a, b]; // jamais sur le passage d'un cargo
+      // jamais sur le passage d'un cargo, ni dans le rectangle que couvre l'ouvrage (un pont en biais déborde de ses cases)
+      const M = 1.3, pres = (c) => c.chenal && c.x > Math.min(a.x, b.x) - M && c.x < Math.max(a.x, b.x) + M && c.z > Math.min(a.z, b.z) - M && c.z < Math.max(a.z, b.z) + M;
+      if (k >= 2 && !chenal && b && b.h >= 0 && b.h < 0.6 && !b.building && Math.abs(b.h - a.h) < 0.2 && !grid.cells.some(pres)) bridge = [a, b];
     }
     if (bridge) break;
   }
