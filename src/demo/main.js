@@ -64,7 +64,7 @@ e.THREE = THREE;
 e.weathers = WEATHERS; e.U = U;
 
 e.buildings.setPlotStyle(store.get('plots', 'herbe'));
-e.buildings.setHouseStyle(new URLSearchParams(location.search).get('maisons') || 'classique'); // ?maisons=cube|pente|patio|mixte
+e.buildings.setHouseStyle(new URLSearchParams(location.search).get('maisons') || 'villa'); // ?maisons=classique|cube|pente|patio|mixte
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';

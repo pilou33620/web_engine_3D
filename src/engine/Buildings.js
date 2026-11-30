@@ -98,7 +98,7 @@ export class Buildings {
     }
   }
 
-  /** Style des maisons : 'classique' (toit à deux pans), 'cube', 'pente', 'patio' ou 'mixte' (maisons modernes). */
+  /** Style des maisons : 'villa' (moderne, par défaut), 'cube', 'pente', 'patio', 'mixte' ou 'classique' (toit à deux pans). */
   setHouseStyle(style) { if (STYLE.houses === style) return; STYLE.houses = style; this.resetModels(); this.e.emit('plotstyle', STYLE.plots); }
 
   /** Style des parcelles : 'goudron' (asphalte + liseré orange) ou 'herbe' (posé sur le terrain). */
