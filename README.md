@@ -18,8 +18,8 @@ src/engine/                   le moteur (réutilisable)
   noise.js       hasard et bruit à graine
   MapGen.js      générateur de cartes (île, archipel, continent)
   biomes.js      couleurs des biomes
-  Terrain.js     piliers, eau, lave
-  Vegetation.js  arbres et décor instanciés (vent, neige)
+  Terrain.js     piliers, eau (brune dans les rivières, lacs et anses : `terrain.brown`, 0 pour une eau claire partout), lave
+  Vegetation.js  arbres et décor instanciés (vent, neige) : feuillus, pins, palmiers hauts et nains, fougères, hautes herbes blondes, nénuphars en fleur…
   models.js      modèles low-poly procéduraux (bâtiments, véhicules)
   Buildings.js   catalogue, bâtiments instanciés, routes, rails, lignes HT, ponts
   Ambiance.js    ambiances lumineuses + cycle jour/nuit

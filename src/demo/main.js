@@ -63,7 +63,7 @@ window.hexa = e; // accès console pour expérimenter
 e.THREE = THREE;
 e.weathers = WEATHERS; e.U = U;
 
-e.buildings.setPlotStyle(store.get('plots', 'goudron'));
+e.buildings.setPlotStyle(store.get('plots', 'herbe'));
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
@@ -306,7 +306,7 @@ $('#generate').addEventListener('click', () => {
 
 // Réglages
 seg($('#quality'), Object.entries(QUALITY).map(([id, q]) => [id, q.name]).reverse(), e.qualityId, (v) => { e.setQuality(v); store.set('quality', v); });
-seg($('#plotstyle'), [['goudron', 'Goudron (nuit)'], ['herbe', 'Herbe (jour)']], store.get('plots', 'goudron'), (v) => {
+seg($('#plotstyle'), [['goudron', 'Goudron (nuit)'], ['herbe', 'Herbe (jour)']], store.get('plots', 'herbe'), (v) => {
   store.set('plots', v); e.buildings.setPlotStyle(v); e.roads.rebuild(); e.lights?.rebuild?.();
   setTimeout(() => buildTray(thumbnails()), 30);
 });
