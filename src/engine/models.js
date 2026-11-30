@@ -1174,6 +1174,205 @@ for (const k of Object.keys(PLUS)) {
   MODELS[k] = (rng = makeRng(k)) => { const m = base(rng); PLUS[k](m, rng); return m; };
 }
 
+// ─────────────────────────────────────────────────────────────
+//  Animations (ANIM[type]) : pièces mobiles ajoutées à m.parts — passants, voitures, ascenseurs, ventilateurs, engins…
+//  Une pièce = une géométrie rigide et son mouvement move(t, matrice) ou pivot/axis/speed ; chaque bâtiment a sa phase.
+// ─────────────────────────────────────────────────────────────
+const geoDe = (f) => { const g = new Geo(); f(g); return g.build(); };
+const passant = (c = 0x3a6fd8) => geoDe(g => { g.box(0.012, 0.028, 0.009, c, { y: 0 }); g.box(0.012, 0.012, 0.009, 0x2f3446, { y: -0.0 }); g.ball(0.0075, 0xf0c8a0, { y: 0.036 }); });
+const auto = (c = 0xe0503a) => geoDe(g => { g.box(0.06, 0.022, 0.11, c, { y: 0.008 }); g.box(0.054, 0.02, 0.055, 0x2f3446, { y: 0.03 }); });
+const camion = (c = 0xf2f0ea) => geoDe(g => { g.box(0.07, 0.06, 0.13, c, { y: 0.014, z: -0.02 }); g.box(0.066, 0.045, 0.05, 0xd8433a, { y: 0.014, z: 0.075 }); });
+const helice = (r = 0.03, c = DARKM) => geoDe(g => { g.box(r * 2, 0.004, r * 0.35, c); g.box(r * 0.35, 0.004, r * 2, c); });
+const gyro = (c = 0xffa040) => geoDe(g => { g.box(0.05, 0.012, 0.012, c, { x: 0.025 }); });
+/** Déplacement le long d'une polyligne [[x, z], …] : en boucle (loop) ou en va-et-vient ; flip : demi-tour au retour (sinon marche arrière). */
+function trajet(pts, v, y, { loop = false, flip = true } = {}) {
+  const P = loop ? [...pts, pts[0]] : pts, cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const L = cum[cum.length - 1];
+  return (t, o) => {
+    let s = (((t * v) % (loop ? L : 2 * L)) + 2 * L) % (loop ? L : 2 * L), back = false;
+    if (!loop && s > L) { s = 2 * L - s; back = true; }
+    let i = 1; while (i < P.length - 1 && cum[i] < s) i++;
+    const a = P[i - 1], b = P[i], k = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    return o.makeRotationY(Math.atan2(b[0] - a[0], b[1] - a[1]) + (back && flip ? Math.PI : 0)).setPosition(a[0] + (b[0] - a[0]) * k, y, a[1] + (b[1] - a[1]) * k);
+  };
+}
+const tour6 = (r, sens = 1) => [0, 1, 2, 3, 4, 5].map(i => [Math.cos(sens * i * Math.PI / 3) * r, Math.sin(sens * i * Math.PI / 3) * r]);
+const monte = (x, z, y0, y1, w) => (t, o) => o.makeTranslation(x, y0 + (y1 - y0) * (0.5 - 0.5 * Math.cos(t * w)), z);            // ascenseur, ballon
+const balance = (x, y, z, amp, w, axe = 'x') => (t, o) => (axe === 'x' ? o.makeRotationX(Math.sin(t * w) * amp) : o.makeRotationZ(Math.sin(t * w) * amp)).setPosition(x, y, z);
+const A = (m, id, geo, extra) => m.parts.push({ id, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, ...(typeof extra === 'function' ? { move: extra } : extra) });
+/** Ascenseur éclairé sur la façade d'un toit noté dans m.roofs, et ventilateur sur ce toit. */
+function ascenseur(m, rf, y, id) {
+  if (!rf) return; const o = rot(rf.w / 2 + 0.01, rf.d * 0.25, rf.ry);
+  m.body.box(0.006, rf.y - y, 0.006, 0xb8bcc6, { x: rf.x + o.x, y, z: rf.z + o.z });
+  A(m, id, geoDe(g => g.box(0.022, 0.03, 0.022, 0xfff0c8)), { glow: true, move: monte(rf.x + o.x, rf.z + o.z, y + 0.02, rf.y - 0.05, 0.5) });
+}
+function ventilo(m, x, y, z, id, r = 0.03) { m.body.cyl(0.004, 0.004, 0.03, 4, METAL, { x, y, z }); A(m, id, helice(r), { pivot: [x, y + 0.032, z], speed: 6 }); }
+
+const ANIM = {
+  maisons(m) {
+    const y = 0.035;
+    A(m, 'voiture', auto(0x3a6fd8), trajet([[-0.12, 0.27], [0.34, 0.126], [0.8, -0.02]], 0.07, y, { flip: false }));             // la voiture sort de l'allée et y revient
+    A(m, 'passant', passant(0xe0503a), trajet(tour6(0.76), 0.035, y, { loop: true }));
+    A(m, 'promeneur', geoDe(g => { g.box(0.012, 0.028, 0.009, 0x3fa86b); g.ball(0.0075, 0xf0c8a0, { y: 0.036 }); g.box(0.008, 0.01, 0.02, 0x8a5a3a, { x: 0.02, y: 0, z: 0.012 }); }), trajet(tour6(0.7, -1), 0.028, y, { loop: true })); // avec son chien
+    A(m, 'tondeuse', geoDe(g => { g.cyl(0.016, 0.018, 0.01, 8, 0xd8433a); }), trajet([[-0.3, 0.6], [0.0, 0.66], [-0.3, 0.66], [0.0, 0.6]], 0.02, y));  // robot tondeuse
+    m.body.seg([-0.62, y, -0.12], [-0.6, y + 0.09, -0.15], 0.004, WOOD); m.body.seg([-0.58, y, -0.18], [-0.6, y + 0.09, -0.15], 0.004, WOOD);           // balançoire
+    m.body.seg([-0.5, y, -0.12], [-0.52, y + 0.09, -0.15], 0.004, WOOD); m.body.seg([-0.54, y, -0.18], [-0.52, y + 0.09, -0.15], 0.004, WOOD); m.body.seg([-0.6, y + 0.09, -0.15], [-0.52, y + 0.09, -0.15], 0.004, WOOD);
+    A(m, 'balancoire', geoDe(g => { g.box(0.003, 0.06, 0.003, DARKM, { x: -0.012, y: -0.06 }); g.box(0.003, 0.06, 0.003, DARKM, { x: 0.012, y: -0.06 }); g.box(0.03, 0.004, 0.012, PAL.red, { y: -0.062 }); g.ball(0.007, 0xf0c8a0, { y: -0.03 }); g.box(0.012, 0.02, 0.008, PAL.yellow, { y: -0.058 }); }), balance(-0.56, y + 0.09, -0.15, 0.55, 2.4));
+    m.emitters.push({ x: 0.5, y: y + 0.04, z: 0.52, type: 'smoke', rate: 0.5 }); m.body.box(0.03, 0.03, 0.02, DARKM, { x: 0.5, y, z: 0.52 });                // barbecue
+  },
+  immeubles(m) {
+    const y = 0.035;
+    ascenseur(m, m.roofs[0], y, 'ascenseur'); ascenseur(m, m.roofs[1], y, 'ascenseur2');
+    if (m.roofs[2]) ventilo(m, m.roofs[2].x, m.roofs[2].y, m.roofs[2].z, 'ventilo');
+    A(m, 'voiture', auto(0xf2b033), trajet([[0.44, -0.3], [0.62, -0.5], [0.82, -0.44]], 0.06, y, { flip: false }));
+    A(m, 'passant', passant(0x3a6fd8), trajet(tour6(0.76), 0.04, y, { loop: true }));
+    A(m, 'passante', passant(0xe2607e), trajet(tour6(0.72, -1), 0.03, y, { loop: true }));
+    A(m, 'velo', geoDe(g => { g.box(0.004, 0.014, 0.04, DARKM, { y: 0.004 }); g.box(0.012, 0.022, 0.009, 0x3fa86b, { y: 0.018 }); g.ball(0.007, 0xf0c8a0, { y: 0.046 }); }), trajet(tour6(0.8), 0.11, y, { loop: true }));
+  },
+  tours(m) {
+    const y = 0.035;
+    m.roofs.slice(0, 3).forEach((rf, i) => ascenseur(m, rf, y, 'ascenseur' + i));
+    const top = m.roofs.reduce((a, b) => (b.y > a.y ? b : a), m.roofs[0]);
+    if (top) A(m, 'gyro', gyro(0xff5a3a), { glow: true, pivot: [top.x, top.y + 0.26, top.z], speed: 2.5 });
+    A(m, 'passant', passant(0x8a4fb0), trajet(tour6(0.76), 0.04, y, { loop: true })); A(m, 'passante', passant(0xf2b033), trajet(tour6(0.72, -1), 0.032, y, { loop: true }));
+    A(m, 'taxi', auto(PAL.yellow), trajet(tour6(0.82), 0.09, y, { loop: true }));
+  },
+  gratteciel(m) {
+    const y = 0.035;
+    m.roofs.slice(0, 4).forEach((rf, i) => ascenseur(m, rf, y, 'ascenseur' + i));
+    const top = m.roofs.reduce((a, b) => (b.y > a.y ? b : a), m.roofs[0]);
+    if (top) { A(m, 'helico', geoDe(g => { g.box(0.03, 0.022, 0.06, PAL.red, { x: 0.3 }); g.box(0.008, 0.008, 0.05, PAL.red, { x: 0.3, y: 0.008, z: -0.05 }); g.box(0.1, 0.003, 0.012, DARKM, { x: 0.3, y: 0.026 }); g.box(0.012, 0.003, 0.1, DARKM, { x: 0.3, y: 0.026 }); }), { pivot: [top.x, top.y + 0.5, top.z], speed: 0.5 }); } // hélicoptère qui tourne au-dessus
+    A(m, 'passant', passant(0x3a6fd8), trajet(tour6(0.78), 0.045, y, { loop: true })); A(m, 'passante', passant(0xe0503a), trajet(tour6(0.74, -1), 0.035, y, { loop: true }));
+    A(m, 'taxi', auto(PAL.yellow), trajet(tour6(0.83, -1), 0.1, y, { loop: true }));
+  },
+  labo(m) {
+    const y = 0.035;
+    m.body.cyl(0.006, 0.008, 0.06, 4, METAL, { x: 0.0, y: y + 0.22, z: -0.18 }); A(m, 'radar', geoDe(g => { g.box(0.07, 0.03, 0.006, 0xe8ecf2, { y: 0.01, rx: -0.3 }); }), { pivot: [0.0, y + 0.28, -0.18], speed: 1.4 });
+    if (m.roofs[0]) ventilo(m, m.roofs[0].x + 0.06, m.roofs[0].y, m.roofs[0].z, 'ventilo');
+    A(m, 'chercheur', passant(0xf2f0ea), trajet([[-0.28, 0.4], [-0.05, 0.5], [0.2, 0.5], [0.3, 0.05]], 0.03, y)); A(m, 'chercheuse', passant(0xf2f0ea), trajet(tour6(0.74), 0.03, y, { loop: true }));
+  },
+  centrale(m) {
+    const y = 0.035;
+    A(m, 'gyro', gyro(), { glow: true, pivot: [0.38, y + 0.8, 0.32], speed: 3 });
+    A(m, 'ronde', camion(0xf2b033), trajet(tour6(0.72), 0.05, y, { loop: true }));
+    A(m, 'technicien', passant(PAL.orange), trajet([[-0.5, 0.2], [-0.1, 0.5], [0.4, 0.5]], 0.03, y));
+    ventilo(m, 0.1, y + 0.28, 0.25, 'ventilo', 0.04);
+  },
+  eolienne(m) { A(m, 'technicien', passant(PAL.orange), trajet([[0.13, 0.06], [0.3, 0.2], [0.1, 0.3], [-0.15, 0.1]], 0.02, 0)); A(m, 'gyro', gyro(0xff5a3a), { glow: true, pivot: [0, 1.56, 0], speed: 2 }); },
+  solaire(m) {
+    const y = m.grassField ? 0 : 0.035;
+    A(m, 'robot', geoDe(g => { g.box(0.03, 0.012, 0.022, 0xf2f0ea, { y: 0.1 }); g.box(0.034, 0.004, 0.006, 0x3a6fd8, { y: 0.098, z: 0.012 }); }), trajet([[-0.6, 0.0], [0.6, 0.0]], 0.05, y));         // robot nettoyeur
+    A(m, 'technicien', passant(PAL.orange), trajet([[0.62, -0.2], [0.72, 0.1], [0.5, 0.42]], 0.025, y));
+    A(m, 'gyro', gyro(0x5aff8a), { glow: true, pivot: [-0.68, y + 0.31, 0.1], speed: 2 });
+  },
+  reacteur(m) {
+    const y = 0.035;
+    A(m, 'anneau', geoDe(g => { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.box(0.03, 0.012, 0.012, 0xffd6f0, { x: Math.cos(a) * 0.2, z: Math.sin(a) * 0.2, ry: -a + Math.PI / 2 }); } }), { glow: true, pivot: [0, y + 0.4, 0], speed: 1.2 }); // plasma qui tourne
+    A(m, 'gyro', gyro(0xff9ad6), { glow: true, pivot: [0, y + 0.5, 0], speed: -3 });
+    A(m, 'technicien', passant(0xf2f0ea), trajet(tour6(0.52), 0.03, y, { loop: true })); A(m, 'chariot', geoDe(g => g.box(0.04, 0.03, 0.06, PAL.steel, { y: 0.006 })), trajet([[0.56, 0.3], [0.7, -0.1], [0.5, -0.5]], 0.04, y, { flip: false }));
+  },
+  geothermie(m) {
+    const y = 0.035;
+    for (let k = 0; k < 3; k++) A(m, 'ventilo' + k, helice(0.026), { pivot: [-0.16 + k * 0.16, y + 0.262, 0.2], speed: 7 + k });
+    A(m, 'vanne', geoDe(g => { g.box(0.05, 0.006, 0.006, 0xd8433a); g.box(0.006, 0.006, 0.05, 0xd8433a); }), { pivot: [-0.25, y + 0.18, -0.1], speed: 0.8 });
+    A(m, 'technicien', passant(PAL.orange), trajet([[-0.4, 0.45], [0.0, 0.5], [0.45, 0.45]], 0.03, y));
+  },
+  raffinerie(m) {
+    const y = 0.035;
+    A(m, 'torche', geoDe(g => g.cone(0.04, 0.1, 6, 0xffc060)), { glow: true, move: (t, o) => o.makeScale(1 + Math.sin(t * 9) * 0.2, 1 + Math.sin(t * 13) * 0.3, 1 + Math.cos(t * 7) * 0.2).setPosition(0.45, y + 1.32, 0.05) });   // la torchère vacille
+    A(m, 'citerne', geoDe(g => { g.add(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8).rotateX(Math.PI / 2), 0xe8ecf2, { y: 0.045, z: -0.02 }); g.box(0.06, 0.04, 0.045, PAL.blue, { y: 0.014, z: 0.07 }); g.box(0.05, 0.012, 0.17, DARKM, { y: 0.008 }); }), trajet(tour6(0.72), 0.05, y, { loop: true }));
+    A(m, 'gyro', gyro(), { glow: true, pivot: [-0.15, y + 1.12, -0.35], speed: 3 }); A(m, 'technicien', passant(PAL.orange), trajet([[-0.4, 0.3], [0.1, 0.24], [0.45, 0.5]], 0.03, y));
+  },
+  usine(m) {
+    const y = 0.035;
+    A(m, 'chariot', geoDe(g => { g.box(0.035, 0.03, 0.05, PAL.yellow, { y: 0.008 }); g.box(0.004, 0.06, 0.004, DARKM, { z: 0.03 }); g.box(0.04, 0.03, 0.03, WOOD, { y: 0.012, z: 0.05 }); }), trajet([[0.2, 0.42], [-0.05, 0.5], [-0.35, 0.44]], 0.05, y, { flip: false }));
+    A(m, 'camion', camion(), trajet([[-0.12, 0.42], [-0.12, 0.62], [0.3, 0.74], [0.75, 0.4]], 0.05, y, { flip: false }));
+    for (let k = 0; k < 3; k++) A(m, 'ventilo' + k, helice(0.02), { pivot: [-0.2 + k * 0.15, y + 0.355, 0.18], speed: 8 });
+    A(m, 'ouvrier', passant(0x3a6fd8), trajet([[0.45, 0.2], [0.5, -0.1], [0.2, -0.4]], 0.03, y));
+  },
+  chimie(m) {
+    const y = 0.035;
+    A(m, 'agitateur', helice(0.05, PAL.steel), { pivot: [-0.35, y + 0.39, -0.3], speed: 2 }); A(m, 'agitateur2', helice(0.04, PAL.steel), { pivot: [-0.38, y + 0.34, 0.05], speed: -2.6 });
+    A(m, 'citerne', camion(0xe8ecf2), trajet(tour6(0.72, -1), 0.045, y, { loop: true })); A(m, 'gyro', gyro(), { glow: true, pivot: [0.25, y + 0.99, -0.25], speed: 3 });
+    A(m, 'technicien', passant(0xf2f0ea), trajet([[0.1, 0.56], [0.45, 0.5], [0.5, 0.2]], 0.03, y));
+  },
+  mine(m) {
+    const y = 0.035;
+    A(m, 'wagonnet', geoDe(g => { g.box(0.05, 0.03, 0.07, 0x3d3a44, { y: 0.012 }); g.box(0.04, 0.016, 0.06, 0xf0a8d0, { y: 0.04 }); }), trajet([[-0.15, -0.15], [0.2, 0.2]], 0.05, y, { flip: false }));   // sort de la galerie, va à la trémie
+    A(m, 'molette', geoDe(g => { g.box(0.12, 0.012, 0.012, 0xf2f0ea); g.box(0.012, 0.12, 0.012, 0xf2f0ea); }), { pivot: [0.12, y + 0.56, -0.42 + 0.008], axis: 'z', speed: 1.5 });
+    A(m, 'mineur', passant(PAL.yellow), trajet([[-0.1, -0.02], [0.3, 0.06], [0.42, 0.18]], 0.03, y)); A(m, 'mineur2', passant(PAL.orange), trajet([[-0.45, 0.32], [-0.1, 0.4], [0.3, 0.5]], 0.025, y));
+    A(m, 'gyro', gyro(), { glow: true, pivot: [0.42, y + 0.2, 0.3], speed: 3 });
+  },
+  serre(m) {
+    const y = 0.035;
+    for (const [i, z] of [-0.2, 0.16].entries()) A(m, 'ventilo' + i, geoDe(g => { g.box(0.004, 0.05, 0.01, 0xf2f2f2); g.box(0.004, 0.01, 0.05, 0xf2f2f2); }), { pivot: [0.24, y + 0.13, z], axis: 'x', speed: 5 });
+    A(m, 'jardinier', passant(0x3fa86b), trajet([[-0.3, 0.39], [0.2, 0.39], [0.2, 0.63], [-0.3, 0.63]], 0.025, y, { loop: true }));
+    A(m, 'brouette', geoDe(g => { g.box(0.03, 0.016, 0.04, 0x3fa86b, { y: 0.012, z: 0.03 }); g.box(0.012, 0.028, 0.009, 0x8a5a3a); g.ball(0.0075, 0xf0c8a0, { y: 0.036 }); }), trajet([[-0.5, 0.3], [-0.55, -0.1], [-0.6, -0.3]], 0.03, y));
+    A(m, 'arroseur', geoDe(g => { g.box(0.12, 0.004, 0.004, 0x5fc8e8, { x: 0.06 }); g.box(0.004, 0.004, 0.12, 0x5fc8e8, { z: 0.06 }); }), { pivot: [-0.05, y + 0.04, 0.51], speed: 3 });
+  },
+  ferme(m) {
+    const y = 0.035;
+    A(m, 'tracteur', geoDe(g => { g.box(0.05, 0.035, 0.08, 0xd8433a, { y: 0.02 }); g.box(0.045, 0.035, 0.035, 0x3a3f55, { y: 0.055, z: -0.02 }); for (const sx of [-1, 1]) g.cyl(0.02, 0.02, 0.012, 8, DARKM, { x: sx * 0.03, y: 0.02, z: -0.02, rz: Math.PI / 2 }); g.box(0.06, 0.02, 0.06, WOOD, { y: 0.012, z: -0.085 }); }), trajet(tour6(0.7), 0.045, y, { loop: true }));
+    m.body.seg([0.55, y, -0.45], [0.55, y + 0.3, -0.45], 0.005, METAL); A(m, 'eolienne', geoDe(g => { for (let k = 0; k < 8; k++) g.box(0.01, 0.05, 0.002, PAL.steel, { y: 0.03, rz: k * Math.PI / 4 }); }), { pivot: [0.55, y + 0.3, -0.44], axis: 'z', speed: 'wind' }); // éolienne de pompage
+    A(m, 'poules', geoDe(g => { for (const [x, z] of [[0, 0], [0.03, 0.02], [-0.02, 0.035]]) { g.ball(0.008, PAL.white, { x, y: 0.008, z }); g.box(0.004, 0.004, 0.004, PAL.red, { x, y: 0.016, z: z + 0.006 }); } }), trajet([[-0.45, 0.42], [-0.38, 0.5], [-0.52, 0.52]], 0.012, y, { loop: true }));
+    A(m, 'fermier', passant(0x3a6fd8), trajet([[-0.1, 0.3], [0.2, 0.4], [0.05, -0.4]], 0.025, y));
+  },
+  champ(m) {
+    A(m, 'oiseaux', geoDe(g => { for (const [x, z, yy] of [[0.25, 0, 0], [0.2, 0.08, 0.03], [0.3, -0.07, -0.02]]) { g.box(0.03, 0.003, 0.008, 0x2a2730, { x, y: yy, z, rz: 0.3 }); g.box(0.03, 0.003, 0.008, 0x2a2730, { x: x + 0.026, y: yy, z, rz: -0.3 }); } }), { pivot: [0.2, 0.5, -0.1], speed: 0.9 }); // corbeaux autour de l'épouvantail
+    A(m, 'tracteur', geoDe(g => { g.box(0.05, 0.035, 0.08, 0x3fa86b, { y: 0.02 }); g.box(0.045, 0.035, 0.035, 0x3a3f55, { y: 0.055, z: -0.02 }); }), trajet(tour6(0.8), 0.04, 0.015, { loop: true }));
+    A(m, 'manche', geoDe(g => g.box(0.08, 0.012, 0.004, 0xc8402f, { x: 0.04 })), balance(0.2, 0.2, -0.1, 0.4, 3, 'z'));
+  },
+  pivot(m) { A(m, 'technicien', passant(PAL.orange), trajet([[0.55, 0.3], [0.7, 0.1], [0.62, -0.2]], 0.02, 0.03)); A(m, 'gyro', gyro(0x5aff8a), { glow: true, pivot: [0.55, 0.11, 0.38], speed: 2 }); },
+  verger(m) {
+    A(m, 'abeilles', geoDe(g => { for (let k = 0; k < 6; k++) g.box(0.005, 0.005, 0.005, PAL.yellow, { x: Math.cos(k * 1.1) * (0.03 + k * 0.008), y: (k % 3) * 0.012, z: Math.sin(k * 1.1) * (0.03 + k * 0.008) }); }), { pivot: [-0.66, 0.08, -0.04], speed: 4 });
+    A(m, 'cueilleur', geoDe(g => { g.box(0.012, 0.028, 0.009, 0xe0503a); g.ball(0.0075, 0xf0c8a0, { y: 0.036 }); g.box(0.02, 0.012, 0.014, WOOD, { y: 0.012, z: 0.014 }); }), trajet([[0.6, 0.2], [0.14, 0.13], [-0.14, 0.13], [-0.42, 0.13]], 0.025, 0.01));
+    A(m, 'papillons', geoDe(g => { for (let k = 0; k < 4; k++) g.box(0.008, 0.001, 0.006, k % 2 ? 0xf2c94c : PAL.white, { x: 0.3 + k * 0.05, y: Math.sin(k * 2) * 0.03, z: Math.cos(k * 3) * 0.1 }); }), { pivot: [0, 0.28, 0], speed: 0.7 });
+  },
+  port(m) {
+    const y = 0.035;
+    A(m, 'chariot-portique', geoDe(g => { g.box(0.08, 0.05, 0.1, PAL.white); g.box(0.004, 0.07, 0.004, DARKM, { x: -0.03, y: -0.07 }); g.box(0.004, 0.07, 0.004, DARKM, { x: 0.03, y: -0.07 }); g.box(0.13, 0.01, 0.05, PAL.orange, { y: -0.075 }); g.box(0.15, 0.066, 0.07, 0x3a6fd8, { y: -0.141 }); }), (t, o) => o.makeTranslation(-0.35 + (0.5 - 0.5 * Math.cos(t * 0.35)) * 0.4, y + 0.42, -0.13)); // le portique de parc déplace un conteneur
+    A(m, 'camion', geoDe(g => { g.box(0.04, 0.035, 0.05, PAL.white, { y: 0.012, z: 0.065 }); g.box(0.04, 0.008, 0.11, DARKM, { y: 0.012 }); g.box(0.04, 0.04, 0.09, 0x3fa86b, { y: 0.02, z: -0.01 }); }), trajet([[-0.5, 0.22], [0.45, 0.22], [0.6, 0.0], [0.6, -0.3]], 0.06, y, { flip: false }));
+    A(m, 'docker', passant(PAL.orange), trajet([[-0.4, 0.8], [0.4, 0.8]], 0.03, 0.04)); A(m, 'docker2', passant(PAL.yellow), trajet([[0.3, 0.3], [-0.2, 0.34]], 0.025, y + 0.012));
+    for (const [i, x] of [-0.3, 0.3].entries()) A(m, 'gyro' + i, gyro(), { glow: true, pivot: [x, y + 0.94, 0.62], speed: 3 });
+  },
+  phare(m) {
+    A(m, 'feu', geoDe(g => { g.box(0.2, 0.02, 0.03, 0xfff2b0, { x: 0.15 }); g.box(0.2, 0.02, 0.03, 0xfff2b0, { x: -0.15 }); }), { glow: true, pivot: [0, 1.04, 0], speed: 0.9 });      // double faisceau tournant
+    A(m, 'pavillon', geoDe(g => g.box(0.06, 0.035, 0.004, PAL.red, { x: 0.03 })), balance(-0.3, 0.215, 0.2, 0.5, 4, 'z'));
+    A(m, 'gardien', passant(0x3a6fd8), trajet([[0.1, 0.25], [-0.2, 0.3], [-0.3, -0.1]], 0.02, 0)); A(m, 'mouettes', geoDe(g => { for (const [x, yy] of [[0.3, 0], [0.38, 0.04]]) { g.box(0.03, 0.003, 0.008, PAL.white, { x, y: yy, rz: 0.3 }); g.box(0.03, 0.003, 0.008, PAL.white, { x: x + 0.026, y: yy, rz: -0.3 }); } }), { pivot: [0, 1.3, 0], speed: -0.7 });
+  },
+  dome(m) {
+    const y = 0.035;
+    A(m, 'balise', geoDe(g => { g.box(0.03, 0.014, 0.03, 0x9ff0ff, { x: 0.7 }); g.box(0.03, 0.014, 0.03, 0x9ff0ff, { x: -0.7 }); }), { glow: true, pivot: [0, y + 0.012, 0], speed: 0.8 });     // lumières qui courent autour du dôme
+    A(m, 'visiteur', passant(0xe2607e), trajet(tour6(0.78), 0.035, y, { loop: true })); A(m, 'visiteuse', passant(0x3a6fd8), trajet([[0.0, 0.76], [0.3, 0.72], [0.0, 0.8]], 0.02, y));
+    A(m, 'drone', geoDe(g => { g.box(0.03, 0.006, 0.03, DARKM, { x: 0.4 }); g.box(0.05, 0.002, 0.006, 0xe8ecf2, { x: 0.4, y: 0.006 }); g.box(0.006, 0.002, 0.05, 0xe8ecf2, { x: 0.4, y: 0.006 }); }), { pivot: [0, y + 0.75, 0], speed: 1.1 });
+  },
+  antennes(m) {
+    const y = 0.035;
+    m.body.cyl(0.005, 0.006, 0.05, 4, METAL, { x: 0.4, y: y + 0.12, z: 0.45 }); A(m, 'radar', geoDe(g => g.box(0.09, 0.02, 0.006, 0xe8ecf2, { y: 0.01 })), { pivot: [0.4, y + 0.17, 0.45], speed: 1.6 });
+    A(m, 'gyro', gyro(0xff5a3a), { glow: true, pivot: [-0.3, y + 0.5, -0.15], speed: 2.5 }); A(m, 'technicien', passant(0xf2f0ea), trajet([[0.4, 0.3], [0.0, 0.1], [-0.2, -0.3]], 0.025, y));
+    A(m, 'voiturette', geoDe(g => { g.box(0.04, 0.02, 0.07, PAL.white, { y: 0.008 }); g.box(0.04, 0.004, 0.05, 0x3a6fd8, { y: 0.045 }); for (const sx of [-1, 1]) g.box(0.003, 0.02, 0.003, DARKM, { x: sx * 0.017, y: 0.026, z: 0.02 }); }), trajet(tour6(0.74), 0.05, y, { loop: true }));
+  },
+  meteo(m) {
+    const y = 0.035;
+    m.body.seg([-0.5, y, 0.35], [-0.5, y + 0.02, 0.35], 0.006, DARKM); A(m, 'ballon', geoDe(g => { g.ball(0.05, 0xf2f0ea, {}, 1); g.box(0.002, 0.6, 0.002, 0xc0c4cc, { y: -0.62 }); g.box(0.016, 0.016, 0.016, PAL.orange, { y: -0.08 }); }), monte(-0.5, 0.35, y + 0.7, y + 1.0, 0.4)); // ballon-sonde captif
+    A(m, 'girouette', geoDe(g => { g.box(0.07, 0.004, 0.004, DARKM); g.box(0.02, 0.016, 0.003, PAL.red, { x: -0.03 }); }), { pivot: [-0.2, y + 0.3, 0.1], speed: 'wind' }); m.body.cyl(0.003, 0.004, 0.03, 4, METAL, { x: -0.2, y: y + 0.27, z: 0.1 });
+    A(m, 'manche', geoDe(g => g.add(new THREE.ConeGeometry(0.02, 0.08, 6).rotateZ(Math.PI / 2), PAL.orange, { x: 0.04 })), balance(0.55, y + 0.29, -0.35, 0.3, 3, 'z'));
+    A(m, 'meteorologue', passant(0x3a6fd8), trajet([[-0.2, 0.4], [0.3, 0.45], [0.43, 0.25]], 0.025, y));
+  },
+  fusee(m) {
+    const y = 0.035;
+    A(m, 'transporteur', geoDe(g => { g.box(0.2, 0.03, 0.12, 0x6a6e78, { y: 0.008 }); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(0.05, 0.02, 0.03, DARKM, { x: sx * 0.07, z: sz * 0.05 }); g.box(0.05, 0.03, 0.04, PAL.yellow, { x: 0.06, y: 0.038 }); }), trajet([[0.12, 0.5], [0.12, 0.74]], 0.012, y, { flip: false }));
+    for (const [i, [x, z]] of [[-0.6, 0.45], [0.3, -0.55]].entries()) A(m, 'gyro' + i, gyro(0xff5a3a), { glow: true, pivot: [x, y + 1.7, z], speed: 2.5 });
+    A(m, 'ingenieur', passant(0xf2f0ea), trajet([[-0.5, 0.2], [-0.3, 0.55], [0.3, 0.6]], 0.03, y)); A(m, 'ingenieure', passant(PAL.orange), trajet([[0.5, -0.2], [0.6, 0.2], [0.4, 0.5]], 0.025, y));
+    A(m, 'jeep', auto(0xf2f0ea), trajet(tour6(0.76), 0.06, y, { loop: true }));
+  },
+};
+for (const k of Object.keys(ANIM)) {
+  const base = MODELS[k];
+  MODELS[k] = (rng = makeRng(k)) => { const m = base(rng); ANIM[k](m, rng); return m; };
+}
+
 // ── Véhicules (géométries simples, à instancier) ─────────────
 export function vehicleGeo(kind, rng = makeRng(kind)) {
   const g = new Geo(), win = new Geo();
