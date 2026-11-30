@@ -8,7 +8,7 @@ import { makeRng } from './noise.js';
 import { U, surfaceMaterial, NOISE_GLSL, ATMOS_PARS, atmosGLSL } from './shared.js';
 
 const BOTTOM = -3.2;   // base des piliers en bordure de carte
-const INNER = 0.9;     // rayon du dessus (le reste = biseau lumineux)
+const INNER = 0.93;    // rayon du dessus (le reste = liseré blanc aux ruptures de niveau)
 const _c = new THREE.Color(), _c2 = new THREE.Color();
 const VERTS = new Set(['grass', 'meadow', 'forest', 'jungle', 'swamp']), SAISONS = { 0: [0xa59a78, 0.45], 1: [0xa6d860, 0.25], 3: [0xc8a050, 0.35] };
 // 1 herbe · 2 sable · 3 terre craquelée · 4 roche · 5 neige · 6 boue/volcan
@@ -102,34 +102,40 @@ export class Terrain {
     const grid = this.grid, mb = new MeshBuilder();
     const rng = makeRng(grid.seed + ':terrain');
     const UP = [0, 1, 0];
+    const tops = new Map(); for (const c of grid.cells) tops.set(c, this.topColor(c, rng));
     for (const c of grid.cells) {
       const b = BIOMES[c.biome] || BIOMES.grass;
       const h = c.h, cx = c.x, cz = c.z;
-      const top = this.topColor(c, rng);
-      const topIn = top.clone().multiplyScalar(0.96);
+      const top = tops.get(c);
+      // Couleur d'un coin : moyenne des cases de même niveau qui s'y touchent → le sol se fond d'une case à l'autre, sans contour
+      const coin = [0, 1, 2, 3, 4, 5].map((i) => {
+        const k = top.clone(); let w = 1;
+        for (const n of [c.n[(i + 5) % 6], c.n[i]]) if (n && Math.abs(n.h - h) < 0.03) { k.add(tops.get(n)); w++; }
+        return k.multiplyScalar(1 / w);
+      });
       const side = new THREE.Color(b.side);
       const sideDark = side.clone().multiplyScalar(0.74);
       const center = [cx, h, cz];
       const inner = CORNERS.map(([x, z]) => [cx + x * INNER, h, cz + z * INNER]);
       // Dessus (texture procédurale selon le biome)
       mb.soil = SOIL[c.biome] || 0;
-      for (let i = 0; i < 6; i++) mb.tri(center, inner[i], inner[(i + 1) % 6], top, topIn, topIn, UP);
-      mb.soil = 0;
+      for (let i = 0; i < 6; i++) mb.tri(center, inner[i], inner[(i + 1) % 6], top, coin[i], coin[(i + 1) % 6], UP);
       // Biseau + flancs, arête par arête
       for (let i = 0; i < 6; i++) {
         const j = (i + 1) % 6, nb = c.n[i];
         const nh = nb ? nb.h : BOTTOM;
         const drop = h - nh;
         const cliff = drop > 0.03, big = drop > 0.2;
-        const bev = big ? 0.045 : cliff ? 0.025 : 0.01;
-        const rimK = c.biome === 'volcanic' ? 0.18 : c.h < 0 ? 0.25 : 0.6;
-        const rim = big ? top.clone().lerp(_c2.setHex(0xffffff), rimK)
-          : cliff ? top.clone().lerp(_c2.setHex(0xffffff), 0.28) : top.clone().multiplyScalar(1.05);
+        const bev = big ? 0.045 : cliff ? 0.025 : 0;
+        const rimK = c.biome === 'volcanic' ? 0.18 : c.h < 0 ? 0.25 : big ? 0.88 : 0.6;
+        const rim = cliff ? top.clone().lerp(_c2.setHex(0xffffff), rimK) : null;
+        mb.soil = cliff ? 0 : SOIL[c.biome] || 0; // à plat, la texture du sol continue jusqu'au bord
         const o0 = [cx + CORNERS[i][0], h - bev, cz + CORNERS[i][1]];
         const o1 = [cx + CORNERS[j][0], h - bev, cz + CORNERS[j][1]];
         const a = Math.PI / 3 * i;
         const outN = [Math.cos(a), 0, Math.sin(a)];
-        mb.quad(inner[i], inner[j], o1, o0, rim, rim, rim, rim, [outN[0], 1, outN[2]]);
+        mb.quad(inner[i], inner[j], o1, o0, rim || coin[i], rim || coin[j], rim || coin[j], rim || coin[i], [outN[0], 1, outN[2]]);
+        mb.soil = 0;
         if (cliff) {
           const yb = Math.max(nh - 0.06, BOTTOM); // descend un peu sous le voisin : aucune fente visible
           const b0 = [o0[0], yb, o0[2]], b1 = [o1[0], yb, o1[2]];

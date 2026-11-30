@@ -29,7 +29,7 @@ src/engine/                   le moteur (réutilisable)
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
-  PostFX.js      occlusion ambiante (GTAO), rayons de soleil, halo, étalonnage, voile, grain
+  PostFX.js      occlusion ambiante (GTAO), flou de maquette (`e.post.dofEnabled`, `e.post.dofAmount`), rayons de soleil, halo, étalonnage (ombres violettes), voile, grain
   FogOfWar.js    brouillard de guerre (zones inexplorées délavées)
   Lights.js      halos de lumière au sol la nuit
   Horizon.js     îles et villes lointaines dans la brume

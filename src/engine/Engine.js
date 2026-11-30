@@ -9,10 +9,10 @@ import { CameraRig } from './CameraRig.js';
 import { PostFX } from './PostFX.js';
 
 export const QUALITY = {
-  ultra:   { name: 'Ultra',   dpr: 2.0, shadow: 4096, msaa: 4, bloom: true, ao: true, rays: true, grass: 1 },
-  haute:   { name: 'Haute',   dpr: 1.5, shadow: 2048, msaa: 4, bloom: true, ao: true, rays: true, grass: 0.85 },
-  moyenne: { name: 'Moyenne', dpr: 1.15, shadow: 2048, msaa: 2, bloom: true, ao: false, rays: true, grass: 0.6 },
-  basse:   { name: 'Basse',   dpr: 0.85, shadow: 1024, msaa: 0, bloom: false, ao: false, rays: false, grass: 0.4 },
+  ultra:   { name: 'Ultra',   dpr: 2.0, shadow: 4096, msaa: 4, bloom: true, ao: true, rays: true, dof: true, grass: 1 },
+  haute:   { name: 'Haute',   dpr: 1.5, shadow: 2048, msaa: 4, bloom: true, ao: true, rays: true, dof: true, grass: 0.85 },
+  moyenne: { name: 'Moyenne', dpr: 1.15, shadow: 2048, msaa: 2, bloom: true, ao: false, rays: true, dof: true, grass: 0.6 },
+  basse:   { name: 'Basse',   dpr: 0.85, shadow: 1024, msaa: 0, bloom: false, ao: false, rays: false, dof: false, grass: 0.4 },
 };
 
 export class Engine {
