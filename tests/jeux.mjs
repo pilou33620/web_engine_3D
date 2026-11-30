@@ -1,0 +1,42 @@
+// La bibliothèque des jeux (lib/) dans Chromium, sur une carte et un état au format de web_engine (tests/jeux.html) :
+// grille rectangulaire, rivières et cascades, montagnes, lacs gelés, halos des bâtiments, saisons, marais, météo, brouillard.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const srv = createServer(async (q, r) => {
+  const f = normalize(join(RACINE, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
+  if (!f.startsWith(RACINE)) { r.writeHead(403); return r.end(); }
+  try { const d = await readFile(f); r.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); }
+}).listen(0, '127.0.0.1');
+await new Promise(ok => srv.once('listening', ok));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1000, height: 700 } });
+const erreurs = [];
+p.on('pageerror', e => erreurs.push(e.message));
+p.on('response', r => { if (r.status() >= 400) erreurs.push(`${r.status()} ${r.url()}`); });
+await p.goto(`http://127.0.0.1:${srv.address().port}/tests/jeux.html`);
+await p.waitForFunction(() => window.__resultat, null, { timeout: 60000 });
+const R = await p.evaluate(() => window.__resultat);
+await p.screenshot({ path: '/tmp/jeux.png' });
+await b.close(); srv.close();
+const tests = [
+  ['aucune erreur', !erreurs.length && !R.erreurs.length, [...erreurs, ...R.erreurs].join(' | ')],
+  ['grille rectangulaire 20 × 14', R.cases === 280 && R.centre[1] === 0.75 * 13],
+  ['rivière sur ses 8 cases de terre, avec ses points', R.rivieres === 8 && R.riviereCases === 8],
+  ['cascade au pied de la montagne ou vers la mer', R.cascades >= 1],
+  ['montagnes à 0,97 (repère de web_engine)', Math.abs(R.montagne - 0.97) < 1e-6],
+  ['deux cases de lac, gel donné par le jeu', R.lacs === 2 && R.glace > 0.5],
+  ['un halo par bâtiment', R.halos === 2],
+  ["l'hiver : feuillus et prairies changent", R.saison === 0 && R.arbresChangent && R.solChange],
+  ['marais au bord du lac, constructible', R.marais],
+  ['neige du moteur et brouillard de guerre', R.meteo === 'neige' && R.brouillard],
+];
+let ko = 0;
+for (const [nom, ok, info] of tests) { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${nom}${ok || !info ? '' : ' : ' + info}`); if (!ok) ko++; }
+console.log(JSON.stringify(R));
+process.exit(ko ? 1 : 0);

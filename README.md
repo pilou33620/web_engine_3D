@@ -41,6 +41,7 @@ src/engine/                   le moteur (réutilisable)
   Anciens.js     monde vivant des époques passées : remparts, fort assiégé, flottes, agents, tours de défense, événements
 src/anciens/                  modules de web_engine/lib/rendu copiés tels quels, et leurs remplaçants (voir « Époques »)
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
+tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
 lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/, three/
@@ -143,8 +144,20 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
 - **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie) :** tout le reste (bâtiments anciens et modernes, armées,
   vie, quartiers, routes, marine, sièges, forts, espions, agents, crises, boue, nuit, faune, eau, étiquettes…) et `toon0.js`.
-- **Ce que le moteur a gagné pour eux :** `new Engine(parent, { canvas })` (un canevas déjà dans la page, dont la taille est suivie),
-  l'événement `rightclick` (clic droit bref), une carte qui n'est pas centrée sur l'origine (`grid.cx`, `grid.cz` : eau, brouillard
-  de guerre, nuages, horizon, bornes de la caméra), `weather.strike(x, z, y)` (la foudre sur un point), `vegetation.scale`.
+- **Ce que le moteur a gagné pour eux :**
+  - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;
+  - `rectGrid(l, h)` (hex.js) : la grille rectangulaire des cartes de jeu (la cellule i est la case i), non centrée sur l'origine
+    (`grid.cx`, `grid.cz` : eau, brouillard de guerre, nuages, horizon et bornes de la caméra s'y règlent) ;
+  - `Rivers` : rivières en rubans courbes sur leur berge, eau qui coule vers l'aval, cascades, teintes de crue, de pollution et de gel
+    (`build(chaînes)`, `setTint`, `points()`, `falls`) ;
+  - les saisons : `terrain.setSeason(s)` (prairies jaunies l'hiver, vert tendre au printemps, rousses à l'automne) et
+    `vegetation.setSeason(s)` (feuillus nus l'hiver, arbres en fleurs au printemps, feuillages roux à l'automne, fleurs fanées) ;
+  - le gel des seuls lacs : `cell.lake`, et `terrain.waterUniforms.uSeaIce` (part de la glace hors des lacs, 1 par défaut) ;
+  - le biome `swamp` (prairie humide, roseaux, massettes : un marais constructible) ;
+  - `lights.setExtra([{ x, y, z, r, c, k }])` : les halos de nuit des bâtiments d'un jeu ;
+  - `weather.strike(x, z, y)` (la foudre sur un point), `vegetation.scale`.
+- **Ce qui n'y est pas, faute de jeu qui le demande :** lacs en altitude, décor clairsemé et cases simplifiées de la vue lointaine
+  (`hexagonesSimples`, `decor: false` sont acceptés sans effet).
+- **Test :** `node tests/jeux.mjs` ouvre `tests/jeux.html` (la bibliothèque `lib/` sur une carte au format de web_engine) dans Chromium.
 - **Mettre à jour un jeu :** modifier `src/`, `npm run lib`, commiter `lib/`, puis `outils/maj-graphismes.sh` dans le jeu
   (modèle dans `outils/jeu/`) ; la CI du jeu vérifie que son dossier `graphismes/` est le `lib/` du commit noté dans `VERSION.json`.

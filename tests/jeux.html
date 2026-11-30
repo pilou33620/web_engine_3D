@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Bibliothèque des jeux</title>
+<link rel="stylesheet" href="../lib/rendu/rendu.css">
+<style>html, body { margin: 0; height: 100%; background: #000; } #carte { width: 100vw; height: 100vh; display: block; }</style></head>
+<body><canvas id="carte"></canvas><div id="etiquettes"></div><div id="eclair"></div>
+<script type="module">
+// Une carte et un état au format de web_engine (comme web_royaumes), donnés à la bibliothèque lib/ : tests/jeux.mjs vérifie le résultat.
+import * as S from '../lib/rendu/scene.js';
+import * as P from '../lib/rendu/plateau.js';
+import { appliquerMeteo } from '../lib/rendu/meteo.js';
+import { majBrouillard } from '../lib/rendu/brouillard.js';
+const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
+for (let i = 0; i < N; i++) {
+  const c = i % l, r = (i / l) | 0, bord = Math.min(c, r, l - 1 - c, h - 1 - r);
+  C.terrain[i] = bord === 0 ? 0 : bord === 1 ? 1 : 4;
+  if (C.terrain[i] === 4 && c > 12) { C.foret[i] = 1; C.arbres[i] = 6; }
+  if (C.terrain[i] === 4 && c < 6 && r > 8) C.fertile[i] = 1;
+}
+const ix = (c, r) => r * l + c;
+for (const [c, r] of [[4, 3], [5, 3], [4, 4]]) C.terrain[ix(c, r)] = 6;
+for (const [c, r] of [[9, 9], [10, 9]]) C.terrain[ix(c, r)] = 2;
+C.gisement[ix(6, 3)] = 'fer';
+const riv = [ix(6, 4), ix(7, 5), ix(7, 6), ix(8, 7), ix(8, 8), ix(8, 9), ix(8, 10), ix(8, 11), ix(8, 12)];
+for (const i of riv) C.riviere[i] = 1;
+C.rivieres.push(riv);
+const etat = (saison, neige) => ({
+  cases: { arbres: C.arbres, foret: C.foret, proprio: C.terrain.map((t, i) => (t >= 3 && i % l < 10 ? 0 : -1)) },
+  batiments: [{ case: ix(10, 6) }, { case: ix(11, 6) }], routes: [[ix(10, 6), ix(11, 6)]], forts: [], royaumes: [{ id: 0, couleur: '#2f5fa8' }],
+  saison, meteo: { neige_sol: neige },
+});
+const M = S.moteur, erreurs = [];
+addEventListener('error', ev => erreurs.push(ev.message));
+P.construire(C, etat(2, 0));
+const couleursRondes = () => { const m = M.vegetation.meshes.round?.crown; return m ? Array.from(m.instanceColor.array.slice(0, 30)).map(v => v.toFixed(2)).join() : ''; };
+const ete = couleursRondes(), teteEte = M.terrain.mesh.geometry.attributes.color.array.reduce((a, v) => a + v, 0).toFixed(1);
+P.majEtat(etat(0, 0.8));
+appliquerMeteo({ genre: 'neige', pluie: 0.6, vent: 0.3, temperature: -6, direction: 0, neige_sol: 0.8 }, 0);
+majBrouillard({ explore: C.terrain.map((t, i) => i % l < 15), visible: C.terrain.map((t, i) => i % l < 10) });
+S.viser(...Object.values(S.posCase(ix(10, 6))).slice(0, 2), 18);
+setTimeout(() => {
+  window.__resultat = {
+    erreurs, cases: M.grid.cells.length, centre: [M.grid.cx, M.grid.cz],
+    rivieres: P.pointsRiviere().size, cascades: P.piedsCascades().length, riviereCases: M.grid.cells.filter(c => c.river).length,
+    montagne: P.hauteur(ix(4, 3)), lacs: M.grid.cells.filter(c => c.lake).length, glace: M.terrain.waterUniforms.uIce.value,
+    halos: M.lights.extra.length, saison: M.vegetation.season, arbresChangent: ete !== couleursRondes(), solChange: teteEte !== M.terrain.mesh.geometry.attributes.color.array.reduce((a, v) => a + v, 0).toFixed(1),
+    marais: M.grid.cells.some(c => c.biome === 'swamp'), meteo: M.weather.current, brouillard: M.fow.on,
+  };
+}, 2500);
+</script></body></html>

@@ -33,14 +33,18 @@ export class LightPools {
     });
     this.geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.mesh = null;
+    this.extra = []; // halos donnés par un jeu : { x, y, z, r, c (THREE.Color), k }
     const re = () => { this.dirty = true; };
     engine.on('roads', re); engine.on('buildings', re);
   }
 
+  /** Les halos d'un jeu (bâtiments qui ne sont pas au catalogue du moteur) : { x, y, z, r, c, k }. */
+  setExtra(list) { this.extra = list; this.dirty = true; }
+
   rebuild() {
     this.dirty = false;
     if (this.mesh) { this.e.scene.remove(this.mesh); this.mesh.dispose(); this.mesh = null; }
-    const src = [];
+    const src = [...this.extra];
     for (const l of this.e.roads?.lamps || []) src.push({ x: l.x + Math.sin(l.ry) * 0.08, y: l.y + 0.012, z: l.z + Math.cos(l.ry) * 0.08, r: 0.42, c: WARM, k: 1 });
     for (const it of this.e.buildings?.items.values() || []) {
       const def = CATALOG[it.type]; const sp = SPECIAL[it.type];
