@@ -91,8 +91,8 @@ export class CameraRig {
   }
 
   clampTarget() {
-    const d = Math.hypot(this.target.x, this.target.z);
-    if (d > this.bounds) { this.target.x *= this.bounds / d; this.target.z *= this.bounds / d; }
+    const cx = this.e.grid?.cx || 0, cz = this.e.grid?.cz || 0, dx = this.target.x - cx, dz = this.target.z - cz, d = Math.hypot(dx, dz);
+    if (d > this.bounds) { this.target.x = cx + dx * this.bounds / d; this.target.z = cz + dz * this.bounds / d; }
   }
 
   panBy(dx, dz) { this.target.x += dx; this.target.z += dz; this.clampTarget(); this.apply(); }
@@ -189,8 +189,10 @@ export class CameraRig {
     const quick = performance.now() - p.t < 600;
     if (!cancel && this.pointers.size === 0 && this.moved < 8 && quick && p.btn === 0) {
       this.vel.set(0, 0, 0);
-      this.e.emit('tap', { x: e.clientX, y: e.clientY, pointerType: e.pointerType });
+      this.e.emit('tap', { x: e.clientX, y: e.clientY, pointerType: e.pointerType, event: e });
     }
+    // clic droit bref, sans faire tourner la caméra
+    if (!cancel && this.pointers.size === 0 && this.moved < 8 && quick && p.btn === 2) this.e.emit('rightclick', { x: e.clientX, y: e.clientY, pointerType: e.pointerType, event: e });
     if (this.pointers.size === 0 && performance.now() - (this._lt || 0) > 80) this.vel.set(0, 0, 0);
     if (this.pointers.size === 1) { // on repasse à 1 doigt : nouvelle prise
       const q = [...this.pointers.values()][0];

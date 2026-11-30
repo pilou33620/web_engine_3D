@@ -1,12 +1,14 @@
 {
   "name": "hexa3d",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hexa 3D — moteur de jeu web hexagonal (maquette)",
   "main": "index.js",
   "scripts": {
     "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js",
     "anciens": "for f in modeles antiques remparts forts sieges guerre_commun marine agents defense animations chantiers espions chroniques quartiers etiquettes faune eau; do cp ../web_engine/lib/rendu/$f.js src/anciens/; done; cp ../web_engine/lib/rendu/toon.js src/anciens/toon0.js; cp ../web_engine/lib/rendu/vie.js src/anciens/vie0.js",
-    "test": "node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs"
+    "test": "node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs",
+    "lib": "node outils/lib.mjs",
+    "rendu": "for f in agents ambiance animations antiques boue chantiers chroniques crises eau espions etiquettes faune forts guerre_commun marine modeles modernes monde nuit quartiers rail remparts routes sieges traces vie; do cp ../web_engine/lib/rendu/$f.js src/rendu/; done; cp ../web_engine/lib/rendu/toon.js src/rendu/toon0.js"
   },
   "keywords": [],
   "author": "",

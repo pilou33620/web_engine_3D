@@ -42,6 +42,9 @@ src/engine/                   le moteur (réutilisable)
 src/anciens/                  modules de web_engine/lib/rendu copiés tels quels, et leurs remplaçants (voir « Époques »)
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 src/demo/main.js              assemblage + interface
+src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
+lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/, three/
+outils/jeu/                   maj-graphismes.sh et graphismes.yml, modèles pour les jeux
 ```
 
 ## Utiliser le moteur dans un nouveau jeu
@@ -125,3 +128,23 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
   Avant / après les lots : Empire 2 325 → 385 appels, Gaule 756 → 212, moderne 516 → 282.
+
+## Les jeux (`src/rendu/`, `lib/`)
+web_royaumes et web_power dessinent avec ce moteur. Ils parlaient à l'ancienne bibliothèque web_engine par ses modules
+(`graphismes/rendu/scene.js`, `plateau.js`, `monde.js`, `modernes.js`, `meteo.js`…) : `src/rendu/` garde ces noms et ces fonctions,
+mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
+
+- **Réécrits sur le moteur :** `scene.js` (l'objet `Engine` sur le canevas `#carte` de la page, sa caméra et ses gestes vus par l'objet `cam`
+  de web_engine, `surTap`, `surClicDroit`, `solA`, qualité `leger` / `normal` / `riche` → `basse` / `moyenne` / `haute` ; `moteur` donne
+  l'objet `Engine`), `plateau.js` (la carte du jeu au format de web_engine devient une grille du moteur : piliers, eau, végétation,
+  neige, gel et sécheresse du moteur ; restent dessinés à la façon de web_engine les rivières, les bras de mer, le parcellaire,
+  les gisements, les pics des montagnes, les liserés et les surbrillances), `meteo.js` (les temps du jeu → les douze météos du
+  moteur, le cycle du jour → l'heure de `Ambiance`), `brouillard.js` (le brouillard de guerre du moteur, avec les terres connues
+  à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
+- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie) :** tout le reste (bâtiments anciens et modernes, armées,
+  vie, quartiers, routes, marine, sièges, forts, espions, agents, crises, boue, nuit, faune, eau, étiquettes…) et `toon0.js`.
+- **Ce que le moteur a gagné pour eux :** `new Engine(parent, { canvas })` (un canevas déjà dans la page, dont la taille est suivie),
+  l'événement `rightclick` (clic droit bref), une carte qui n'est pas centrée sur l'origine (`grid.cx`, `grid.cz` : eau, brouillard
+  de guerre, nuages, horizon, bornes de la caméra), `weather.strike(x, z, y)` (la foudre sur un point), `vegetation.scale`.
+- **Mettre à jour un jeu :** modifier `src/`, `npm run lib`, commiter `lib/`, puis `outils/maj-graphismes.sh` dans le jeu
+  (modèle dans `outils/jeu/`) ; la CI du jeu vérifie que son dossier `graphismes/` est le `lib/` du commit noté dans `VERSION.json`.

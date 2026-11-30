@@ -151,11 +151,12 @@ export class Weather {
     this.e.scene.add(this.auroraGroup);
   }
 
-  strike() {
+  /** Un éclair : sur le point (x, z) s'il est donné (y : la hauteur visée), sinon au hasard près du regard. */
+  strike(x0, z0, y0) {
     const rig = this.e.rig, grid = this.e.grid;
     const a = Math.random() * 6.28, r = Math.random() * rig.dist * 0.5;
-    const x = rig.target.x + Math.cos(a) * r, z = rig.target.z + Math.sin(a) * r;
-    const groundY = Math.max(grid?.at(x, z)?.h ?? 0, 0);
+    const x = x0 ?? rig.target.x + Math.cos(a) * r, z = z0 ?? rig.target.z + Math.sin(a) * r;
+    const groundY = y0 ?? Math.max(grid?.at(x, z)?.h ?? 0, 0);
     const pts = []; const px = x + (Math.random() - 0.5) * 4, pz = z + (Math.random() - 0.5) * 4;
     const top = 26, steps = 22;
     for (let i = 0; i <= steps; i++) {

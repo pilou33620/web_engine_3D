@@ -27,6 +27,7 @@ export const U = {
   uFowTex: { value: blankFow }, // masque d'exploration (1 = exploré)
   uFowOn: { value: 0 },         // brouillard de guerre actif
   uFowExtent: { value: 50 },    // demi-taille couverte par le masque
+  uFowCenter: { value: new THREE.Vector2() }, // centre de la carte (grid.cx, grid.cz)
 };
 
 export const NOISE_GLSL = `
@@ -40,7 +41,7 @@ export const NOISE_GLSL = `
 
 /** Déclarations pour le brouillard de vallée et le brouillard de guerre. */
 export const ATMOS_PARS = `
-  uniform float uHFog, uHFogTop, uFowExtent, uFowOn; uniform sampler2D uFowTex;`;
+  uniform float uHFog, uHFogTop, uFowExtent, uFowOn; uniform vec2 uFowCenter; uniform sampler2D uFowTex;`;
 
 /** Code à insérer après <fog_fragment> : wp = nom de la variable de position monde (vec3). */
 export function atmosGLSL(wp, fogK = 1, fowK = 1, washK = 0.42) {
@@ -54,7 +55,7 @@ export function atmosGLSL(wp, fogK = 1, fowK = 1, washK = 0.42) {
     float hf = (1.0 - smoothstep(-0.15, uHFogTop, ${wp}.y)) * uHFog * (0.6 + 0.4 * vnoise(${wp}.xz * 0.12 + vec2(uTime * 0.02, uTime * 0.013)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, aFog, clamp(hf * ${fogK.toFixed(2)}, 0.0, 0.9));
     // Brouillard de guerre : zones inexplorées délavées et voilées
-    vec2 fuv = ${wp}.xz / (2.0 * uFowExtent) + 0.5;
+    vec2 fuv = (${wp}.xz - uFowCenter) / (2.0 * uFowExtent) + 0.5;
     float un = (1.0 - texture2D(uFowTex, clamp(fuv, 0.0, 1.0)).r) * uFowOn;
     float lum = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
     vec3 wash = mix(vec3(lum), aFog, ${washK.toFixed(2)}) * 0.9 + 0.035;

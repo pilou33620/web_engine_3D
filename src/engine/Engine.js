@@ -16,7 +16,9 @@ export const QUALITY = {
 };
 
 export class Engine {
-  constructor(container, { quality = 'haute' } = {}) {
+  /** container : l'élément qui reçoit le canevas ; ou, avec canvas (un canevas déjà dans la page), son parent, et la taille
+   *  suivie est celle du canevas (une carte qui ne couvre qu'une partie de la page). */
+  constructor(container, { quality = 'haute', canvas = null } = {}) {
     this.container = container;
     this.listeners = {};
     this.systems = [];
@@ -24,13 +26,14 @@ export class Engine {
     this.timeScale = 1;
     this.fps = 60;
 
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.sizeEl = canvas || container;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: canvas || undefined, antialias: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(r.domElement);
+    if (!canvas) container.appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1000);
@@ -40,7 +43,7 @@ export class Engine {
     this.q = { ...QUALITY[quality] };
     this._resize();
     this.post = new PostFX(this, this.q);
-    new ResizeObserver(() => this._resize()).observe(container);
+    new ResizeObserver(() => this._resize()).observe(this.sizeEl);
   }
 
   // ── Événements
@@ -63,11 +66,10 @@ export class Engine {
   }
 
   _resize() {
-    const w = this.container.clientWidth || window.innerWidth, h = this.container.clientHeight || window.innerHeight;
+    const w = this.sizeEl.clientWidth || window.innerWidth, h = this.sizeEl.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.dpr));
     this.renderer.setSize(w, h, false);
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
+    if (this.sizeEl === this.container) { this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%'; }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.post?.resize();

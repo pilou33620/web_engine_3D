@@ -19,6 +19,7 @@ export class FogOfWar {
     this.explored = new Uint8Array(grid.cells.length);
     this.E = grid.extent + 3;
     U.uFowExtent.value = this.E;
+    this.cx = grid.cx || 0; this.cz = grid.cz || 0; U.uFowCenter.value.set(this.cx, this.cz);
     this.dirty = true;
   }
 
@@ -37,7 +38,7 @@ export class FogOfWar {
     const v = new Float32Array(N * N);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const border = x < 2 || y < 2 || x > N - 3 || y > N - 3;
-      const c = border ? null : grid.at((x + 0.5) / N * 2 * E - E, (y + 0.5) / N * 2 * E - E);
+      const c = border ? null : grid.at(this.cx + (x + 0.5) / N * 2 * E - E, this.cz + (y + 0.5) / N * 2 * E - E);
       v[y * N + x] = c ? this.explored[c.i] : 1; // hors carte = « exploré » (pas de voile sur l'horizon)
     }
     // Lissage des bords (deux passes)

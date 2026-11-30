@@ -72,7 +72,7 @@ export class Clouds {
 
   layout(grid, seed = 'nuages') {
     const rng = makeRng(seed);
-    const E = grid.extent;
+    const E = grid.extent, cx = this.cx = grid.cx || 0, cz = this.cz = grid.cz || 0;
     this.E = E;
     const P = this.iPos.array, D = this.iData.array;
     for (let i = 0; i < this.nLow + this.nHigh; i++) {
@@ -80,7 +80,7 @@ export class Clouds {
       if (!high) {
         // Brume basse : de préférence au-dessus des terres basses et de l'eau
         let x, z, tries = 0;
-        do { x = (rng() * 2 - 1) * E; z = (rng() * 2 - 1) * E; tries++; }
+        do { x = cx + (rng() * 2 - 1) * E; z = cz + (rng() * 2 - 1) * E; tries++; }
         while (tries < 6 && (grid.at(x, z)?.h ?? 0) > 1.0);
         P[i * 3] = x; P[i * 3 + 1] = 0.7 + rng() * 1.2; P[i * 3 + 2] = z;
         D[i * 4] = 5 + rng() * 9; D[i * 4 + 2] = 0.3 + rng() * 0.45;
@@ -92,9 +92,9 @@ export class Clouds {
         const ox = (cr() - 0.5) * 2, oz = (cr() - 0.5) * 2; void ox; void oz;
         const spread = [[0, 0, 1], [-0.55, -0.1, 0.75], [0.55, -0.08, 0.78], [-0.25, 0.32, 0.7], [0.3, 0.3, 0.66], [0.05, 0.55, 0.5]][j];
         const ang = a + Math.PI / 2;
-        P[i * 3] = Math.cos(a) * r + Math.cos(ang) * spread[0] * S;
+        P[i * 3] = cx + Math.cos(a) * r + Math.cos(ang) * spread[0] * S;
         P[i * 3 + 1] = y0 + spread[1] * S;
-        P[i * 3 + 2] = Math.sin(a) * r + Math.sin(ang) * spread[0] * S;
+        P[i * 3 + 2] = cz + Math.sin(a) * r + Math.sin(ang) * spread[0] * S;
         D[i * 4] = S * spread[2] * (0.9 + rng() * 0.2); D[i * 4 + 2] = 0.85 + rng() * 0.15;
       }
       D[i * 4 + 1] = rng(); D[i * 4 + 3] = high ? 1 : 0;
@@ -125,8 +125,9 @@ export class Clouds {
     for (let i = 0; i < n; i++) {
       const lim = i >= this.nLow ? E * 2.7 : E * 1.05;
       P[i * 3] += vx * (i >= this.nLow ? 1.6 : 1); P[i * 3 + 2] += vz * (i >= this.nLow ? 1.6 : 1);
-      if (P[i * 3] > lim) P[i * 3] -= 2 * lim; if (P[i * 3] < -lim) P[i * 3] += 2 * lim;
-      if (P[i * 3 + 2] > lim) P[i * 3 + 2] -= 2 * lim; if (P[i * 3 + 2] < -lim) P[i * 3 + 2] += 2 * lim;
+      const cx = this.cx || 0, cz = this.cz || 0;
+      if (P[i * 3] - cx > lim) P[i * 3] -= 2 * lim; if (P[i * 3] - cx < -lim) P[i * 3] += 2 * lim;
+      if (P[i * 3 + 2] - cz > lim) P[i * 3 + 2] -= 2 * lim; if (P[i * 3 + 2] - cz < -lim) P[i * 3 + 2] += 2 * lim;
     }
     this.iPos.needsUpdate = true;
   }

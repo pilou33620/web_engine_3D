@@ -130,6 +130,7 @@ export class Vegetation {
     this.items = [];
     this.meshes = {};
     this.trunkMat = surfaceMaterial({ snow: false });
+    this.scale = 1; // facteur de taille de toute la végétation (un jeu aux bâtiments plus petits la réduit)
   }
 
   clear() { this.items = []; }
@@ -223,7 +224,7 @@ export class Vegetation {
         p.set(c.x + it.dx, y, c.z + it.dz);
         q.setFromAxisAngle(up, it.ry);
         // Coraux toujours sous la surface
-        sc.setScalar(kind === 'coral' && c.h < 0 ? Math.min(it.s, Math.max(0.35, (-c.h - 0.06) / 0.3)) : it.s);
+        sc.setScalar((kind === 'coral' && c.h < 0 ? Math.min(it.s, Math.max(0.35, (-c.h - 0.06) / 0.3)) : it.s) * this.scale);
         m4.compose(p, q, sc);
         ms.crown.setMatrixAt(i, m4);
         ms.crown.setColorAt(i, col.setHex(it.color));

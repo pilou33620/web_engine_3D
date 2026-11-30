@@ -23,8 +23,8 @@ export class Horizon {
     const nIsl = 11;
     for (let k = 0; k < nIsl; k++) {
       const a = (k / nIsl) * Math.PI * 2 + rng() * 0.4, R = E * (1.25 + rng() * 0.9);
-      const cx = Math.cos(a) * R, cz = Math.sin(a) * R;
-      const cold = cz < -E * 0.6, city = rng() < 0.45;
+      const cx = (grid.cx || 0) + Math.cos(a) * R, cz = (grid.cz || 0) + Math.sin(a) * R;
+      const cold = cz - (grid.cz || 0) < -E * 0.6, city = rng() < 0.45;
       // Petite île en hexagones : un noyau et quelques anneaux irréguliers
       const cells = [[0, 0]];
       let frontier = [[0, 0]];

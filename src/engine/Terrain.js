@@ -49,7 +49,7 @@ export class Terrain {
     engine.scene.add(this.group);
     this.material = surfaceMaterial({ snow: true, roughness: 0.92, soil: true });
     this.waterUniforms = {
-      uDepthTex: { value: null }, uExtent: { value: 40 },
+      uDepthTex: { value: null }, uExtent: { value: 40 }, uCenter: { value: new THREE.Vector2() },
       uDeep: { value: new THREE.Color(0x1d5fb0) }, uShallow: { value: new THREE.Color(0x5fd6d0) },
       uMud: { value: new THREE.Color(0x6a5232) }, uSky: { value: new THREE.Color(0xbfd8f0) },
       uWave: { value: 1 }, uFlecks: { value: 0.4 }, uRain: { value: 0 }, uFlood: { value: 0 }, uIce: { value: 0 },
@@ -146,13 +146,13 @@ export class Terrain {
     const grid = this.grid, N = 256, E = grid.extent + 3;
     const data = new Float32Array(N * N * 3);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const wx = (x + 0.5) / N * 2 * E - E, wz = (y + 0.5) / N * 2 * E - E;
+      const wx = (grid.cx || 0) + (x + 0.5) / N * 2 * E - E, wz = (grid.cz || 0) + (y + 0.5) / N * 2 * E - E;
       const c = grid.at(wx, wz);
       const k = (y * N + x) * 3;
       if (!c) { data[k] = 1; data[k + 1] = 0; data[k + 2] = 0.5; continue; }
       data[k] = c.h >= 0 ? 0 : Math.min(1, -c.h / 2.2);
       data[k + 1] = c.biome === 'marsh' ? 1 : 0;
-      data[k + 2] = 1 - c.temp;
+      data[k + 2] = 1 - (c.temp ?? 0.5);
     }
     // Flou 3×3 en deux passes pour adoucir les rivages
     for (let pass = 0; pass < 2; pass++) {
@@ -174,6 +174,7 @@ export class Terrain {
     tex.needsUpdate = true;
     this.waterUniforms.uDepthTex.value = tex;
     this.waterUniforms.uExtent.value = E;
+    this.waterUniforms.uCenter.value.set(grid.cx || 0, grid.cz || 0);
   }
 
   buildWater() {
@@ -184,11 +185,11 @@ export class Terrain {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, transparent: true, depthWrite: false });
     const wu = this.waterUniforms;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, wu, { uTime: U.uTime, uCloudShadow: U.uCloudShadow, uCloudOff: U.uCloudOff, uHFog: U.uHFog, uHFogTop: U.uHFogTop, uFowTex: U.uFowTex, uFowExtent: U.uFowExtent, uFowOn: U.uFowOn, uSunDir: U.uSunDir, uNight: U.uNight });
+      Object.assign(sh.uniforms, wu, { uTime: U.uTime, uCloudShadow: U.uCloudShadow, uCloudOff: U.uCloudOff, uHFog: U.uHFog, uHFogTop: U.uHFogTop, uFowTex: U.uFowTex, uFowExtent: U.uFowExtent, uFowCenter: U.uFowCenter, uFowOn: U.uFowOn, uSunDir: U.uSunDir, uNight: U.uNight });
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = `varying vec3 vWPos;
-        uniform sampler2D uDepthTex; uniform float uExtent, uTime, uWave, uFlecks, uRain, uFlood, uIce, uCloudShadow, uNight;
+        uniform sampler2D uDepthTex; uniform vec2 uCenter; uniform float uExtent, uTime, uWave, uFlecks, uRain, uFlood, uIce, uCloudShadow, uNight;
         uniform vec3 uDeep, uShallow, uMud, uSky, uSunDir, uSunCol; uniform vec2 uCloudOff;
         ${ATMOS_PARS}
         ${NOISE_GLSL}
@@ -201,7 +202,7 @@ export class Terrain {
         }
         ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec2 duv = vWPos.xz / (2.0 * uExtent) + 0.5;
+          vec2 duv = (vWPos.xz - uCenter) / (2.0 * uExtent) + 0.5;
           float inside = step(0.0, duv.x) * step(duv.x, 1.0) * step(0.0, duv.y) * step(duv.y, 1.0);
           vec4 dt = texture2D(uDepthTex, clamp(duv, 0.0, 1.0));
           float depth = mix(1.0, dt.r, inside);
