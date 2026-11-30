@@ -19,8 +19,8 @@ export const CATALOG = {
   usine:      { name: 'Usine',             cat: 'industrie', energy: -4, variants: 2 },
   mine:       { name: 'Mine de cristaux',  cat: 'industrie', energy: -2 },
   chimie:     { name: 'Complexe chimique', cat: 'industrie', energy: -6 },
-  maisons:    { name: 'Maisons',           cat: 'ville',     energy: -1, variants: 4, pop: 40 },
-  immeubles:  { name: 'Immeubles',         cat: 'ville',     energy: -3, variants: 3, pop: 160 },
+  maisons:    { name: 'Maisons',           cat: 'ville',     energy: -1, variants: 5, pop: 40 },
+  immeubles:  { name: 'Immeubles',         cat: 'ville',     energy: -3, variants: 5, pop: 160 },
   tours:      { name: 'Tours',             cat: 'ville',     energy: -6, variants: 3, pop: 450 },
   gratteciel: { name: 'Gratte-ciel',       cat: 'ville',     energy: -10, variants: 2, pop: 1200 },
   port:       { name: 'Port',              cat: 'ville',     energy: -2, rule: 'coast' },
@@ -98,7 +98,7 @@ export class Buildings {
     }
   }
 
-  /** Style des maisons : 'villa' (moderne, par défaut), 'cube', 'pente', 'patio', 'mixte' ou 'classique' (toit à deux pans). */
+  /** Style des maisons : 'moderne' (par défaut : cinq variantes mêlées), une seule variante ('villa', 'cube', 'patio', 'duplex', 'pente') ou 'classique'. */
   setHouseStyle(style) { if (STYLE.houses === style) return; STYLE.houses = style; this.resetModels(); this.e.emit('plotstyle', STYLE.plots); }
 
   /** Style des parcelles : 'goudron' (asphalte + liseré orange) ou 'herbe' (posé sur le terrain). */

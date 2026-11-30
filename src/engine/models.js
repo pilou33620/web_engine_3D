@@ -113,7 +113,7 @@ export function fromTris(list) {
 const M = () => ({ body: new Geo(), win: new Geo(), neon: new Geo(), parts: [], emitters: [], height: 0.5, roofs: [] });
 
 /** Style global : 'goudron' (parcelles d'asphalte à liseré orange) ou 'herbe' (bâtiments posés sur le terrain). */
-export const STYLE = { plots: 'herbe', roads: 'goudron', houses: 'villa' }; // houses : 'villa' (moderne, par défaut), 'cube', 'pente', 'patio', 'mixte' ou 'classique' (toit à deux pans) // roads : 'terre' pour les chemins des époques passées
+export const STYLE = { plots: 'herbe', roads: 'goudron', houses: 'moderne' }; // houses : 'moderne' (par défaut : cinq variantes mêlées), une seule variante ('villa', 'cube', 'patio', 'duplex', 'pente') ou 'classique' (toit à deux pans) // roads : 'terre' pour les chemins des époques passées
 
 /** Socle de parcelle : hexagone d'asphalte + liseré orange lumineux (rien en style « herbe »). */
 function plot(m, r = 0.84) {
@@ -138,30 +138,36 @@ function rot(x, z, a = 0) { const c = Math.cos(a), s = Math.sin(a); return { x: 
 
 // ── Ville ─────────────────────────────────────────────────────
 /** Maison moderne, dans l'esprit des immeubles (volumes blancs, toits plats, bandeau de couleur, grandes baies) :
- *  'villa' la fusion du cube et du patio · 'cube' deux volumes décalés à toit-terrasse · 'pente' toit monopente sombre et bardage bois · 'patio' plain-pied en L, toit végétalisé, terrasse et bassin. */
+ *  'villa' la fusion du cube et du patio · 'duplex' maison de ville sur trois niveaux · 'cube' deux volumes décalés à toit-terrasse · 'pente' toit monopente sombre et bardage bois · 'patio' plain-pied en L, toit végétalisé, terrasse et bassin. */
+const VARIANTES_MAISON = ['villa', 'villa', 'cube', 'patio', 'duplex', 'pente']; // tirées maison par maison (style « moderne »)
 function houseModerne(m, x, z, ry, rng, y0, style) {
   const accent = rng.pick([PAL.orange, PAL.teal, PAL.roofP, PAL.yellow, PAL.blue]), wall = rng.pick([PAL.white, 0xeef0f4, 0xf2e8de]);
   const w = 0.2 + rng() * 0.07, d = 0.17 + rng() * 0.05, BOIS = 0xb07a4a, ACRO = 0xd4d0da, VITRE = 0xffe2a8;
   const B = (g, bw, bh, bd, c, lx, lz, yy) => { const r = rot(lx, lz, ry); g.box(bw, bh, bd, c, { x: x + r.x, y: y0 + yy, z: z + r.z, ry }); };
+  const NOIR = 0x3d3a44;
+  const Wn = (bw, bh, bd, c, lx, lz, yy) => { // une baie et son encadrement sombre (pas pour les verrières de toit)
+    B(m.win, bw, bh, bd, c, lx, lz, yy); if (bh < 0.01) return;
+    if (bd < bw) B(m.body, bw + 0.01, bh + 0.01, 0.006, NOIR, lx, lz - Math.sign(lz) * 0.003, yy - 0.005); else B(m.body, 0.006, bh + 0.01, bd + 0.01, NOIR, lx - Math.sign(lx) * 0.003, lz, yy - 0.005);
+  };
   if (style === 'cube') {
     B(m.body, w, 0.11, d, wall, 0, 0, 0); B(m.body, w + 0.012, 0.012, d + 0.012, ACRO, 0, 0, 0.11);
     B(m.body, w * 0.68, 0.1, d * 0.92, wall, w * 0.2, 0.02, 0.122); B(m.body, w * 0.68 + 0.014, 0.012, d * 0.92 + 0.014, ACRO, w * 0.2, 0.02, 0.222); B(m.body, w * 0.68 + 0.008, 0.016, d * 0.92 + 0.008, accent, w * 0.2, 0.02, 0.2); // étage en porte-à-faux, bandeau de couleur
-    B(m.win, w * 0.48, 0.07, 0.008, VITRE, w * 0.16, d / 2 + 0.002, 0.02); B(m.win, w * 0.5, 0.04, 0.008, VITRE, w * 0.2, d * 0.46 + 0.022, 0.16);
-    B(m.win, w * 0.4, 0.04, 0.008, VITRE, w * 0.2, -d * 0.46 + 0.018, 0.16); B(m.win, 0.008, 0.05, d * 0.4, VITRE, -w / 2 - 0.002, 0, 0.035);
+    Wn(w * 0.48, 0.07, 0.008, VITRE, w * 0.16, d / 2 + 0.002, 0.02); Wn(w * 0.5, 0.04, 0.008, VITRE, w * 0.2, d * 0.46 + 0.022, 0.16);
+    Wn(w * 0.4, 0.04, 0.008, VITRE, w * 0.2, -d * 0.46 + 0.018, 0.16); Wn(0.008, 0.05, d * 0.4, VITRE, -w / 2 - 0.002, 0, 0.035);
     B(m.body, 0.036, 0.085, 0.008, accent, -w * 0.32, d / 2 + 0.003, 0);
+    B(m.body, w + 0.006, 0.012, d + 0.006, 0xb8b2ba, 0, 0, 0); B(m.body, w * 0.4, 0.004, d * 0.5, PAL.panel, w * 0.2, 0.02, 0.236); B(m.body, w * 0.34, 0.1, 0.006, BOIS, -w * 0.3, d / 2 + 0.001, 0.005); // soubassement, panneaux solaires, bardage
     B(m.body, w * 0.3, 0.022, 0.004, 0xbfe0ea, -w * 0.34, d / 2 - 0.004, 0.122); B(m.body, 0.004, 0.022, d * 0.9, 0xbfe0ea, -w / 2 + 0.004, 0, 0.122); // garde-corps vitré de la terrasse
   } else if (style === 'villa') { // fusion : rez-de-chaussée en L avec aile en bois, terrasse et bassin (patio) + étage blanc en porte-à-faux à bandeau de couleur (cube)
     B(m.body, w * 1.1, 0.1, d * 0.6, wall, 0, -d * 0.25, 0); B(m.body, w * 1.1 + 0.014, 0.012, d * 0.6 + 0.014, ACRO, 0, -d * 0.25, 0.1);
-    B(m.body, w * 0.4, 0.006, d * 0.5, 0x8fb63c, -w * 0.32, -d * 0.25, 0.112); B(m.win, w * 0.16, 0.004, d * 0.18, 0xcfeaf2, -w * 0.32, -d * 0.25, 0.118);      // toit végétalisé, verrière
+    B(m.body, w * 0.4, 0.006, d * 0.5, 0x8fb63c, -w * 0.32, -d * 0.25, 0.112); Wn(w * 0.16, 0.004, d * 0.18, 0xcfeaf2, -w * 0.32, -d * 0.25, 0.118);      // toit végétalisé, verrière
     B(m.body, w * 0.62, 0.1, d * 0.7, wall, w * 0.22, -d * 0.17, 0.112); B(m.body, w * 0.62 + 0.008, 0.016, d * 0.7 + 0.008, accent, w * 0.22, -d * 0.17, 0.19); // étage en porte-à-faux, bandeau
     B(m.body, w * 0.62 + 0.014, 0.012, d * 0.7 + 0.014, ACRO, w * 0.22, -d * 0.17, 0.212);
     B(m.body, w * 0.42, 0.11, d * 0.7, BOIS, -w * 0.34, d * 0.22, 0); B(m.body, w * 0.42 + 0.012, 0.01, d * 0.7 + 0.012, ACRO, -w * 0.34, d * 0.22, 0.11);         // aile en bois, toit-terrasse
     B(m.body, w * 0.42, 0.02, 0.004, 0xbfe0ea, -w * 0.34, d * 0.57 - 0.004, 0.12); B(m.body, 0.034, 0.08, 0.008, accent, -w * 0.34, d * 0.57 + 0.003, 0);        // garde-corps vitré, porte
-    B(m.win, w * 0.56, 0.065, 0.008, VITRE, w * 0.22, d * 0.05 + 0.002, 0.02); B(m.win, w * 0.5, 0.04, 0.008, VITRE, w * 0.22, d * 0.18 + 0.002, 0.145);
-    B(m.win, w * 0.5, 0.04, 0.008, VITRE, 0.0, -d * 0.55 - 0.002, 0.04); B(m.win, 0.008, 0.05, d * 0.4, VITRE, w * 0.53 + 0.002, -d * 0.17, 0.14);
+    Wn(w * 0.56, 0.065, 0.008, VITRE, w * 0.22, d * 0.05 + 0.002, 0.02); Wn(w * 0.5, 0.04, 0.008, VITRE, w * 0.22, d * 0.18 + 0.002, 0.145);
+    Wn(w * 0.5, 0.04, 0.008, VITRE, 0.0, -d * 0.55 - 0.002, 0.04); Wn(0.008, 0.05, d * 0.4, VITRE, w * 0.53 + 0.002, -d * 0.17, 0.14);
     B(m.body, w * 0.62, 0.006, d * 0.48, 0xc9a070, w * 0.22, d * 0.3, 0); B(m.body, w * 0.3, 0.004, d * 0.2, 0x5fc8e8, w * 0.3, d * 0.36, 0.006);                  // terrasse en bois, bassin
     // Finitions : soubassement, encadrements et meneaux sombres, lames de terrasse, margelle, pergola, auvent, bardage, toiture équipée, haie
-    const NOIR = 0x3d3a44;
     B(m.body, w * 1.1 + 0.006, 0.012, d * 0.6 + 0.006, 0xb8b2ba, 0, -d * 0.25, 0); B(m.body, w * 0.42 + 0.006, 0.012, d * 0.7 + 0.006, 0x8a5a36, -w * 0.34, d * 0.22, 0);
     B(m.body, w * 0.56 + 0.01, 0.075, 0.006, NOIR, w * 0.22, d * 0.05 - 0.001, 0.015); B(m.body, w * 0.5 + 0.01, 0.05, 0.006, NOIR, w * 0.22, d * 0.18 - 0.001, 0.14);
     for (const k of [-1, 0, 1]) { B(m.body, 0.004, 0.065, 0.012, NOIR, w * (0.22 + k * 0.14), d * 0.05 + 0.002, 0.02); B(m.body, 0.004, 0.04, 0.012, NOIR, w * (0.22 + k * 0.125), d * 0.18 + 0.002, 0.145); }
@@ -174,6 +180,16 @@ function houseModerne(m, x, z, ry, rng, y0, style) {
     for (const lx of [0.1, 0.32]) B(m.body, w * 0.18, 0.004, d * 0.3, PAL.panel, w * lx, -d * 0.2, 0.226);
     B(m.body, 0.03, 0.02, 0.025, 0xc8ccd4, w * 0.45, -d * 0.42, 0.224); B(m.body, 0.012, 0.04, 0.012, NOIR, -w * 0.1, -d * 0.45, 0.112);
     B(m.body, w * 1.0, 0.025, 0.018, 0x5e9a3a, 0, -d * 0.6, 0); for (const lx of [-0.5, -0.18]) { const r = rot(w * lx, d * 0.62, ry); m.body.ball(0.02, 0x7fb23c, { x: x + r.x, y: y0 + 0.015, z: z + r.z }, 1); }
+  } else if (style === 'duplex') { // maison de ville sur trois niveaux : socle blanc, étage en bois, attique en retrait, garage accolé
+    B(m.body, w * 0.7, 0.1, d * 0.9, wall, 0, 0, 0); B(m.body, w * 0.7 + 0.006, 0.012, d * 0.9 + 0.006, 0xb8b2ba, 0, 0, 0);
+    B(m.body, w * 0.7 + 0.01, 0.085, d * 0.9 + 0.01, BOIS, 0, 0, 0.1);
+    B(m.body, w * 0.6, 0.075, d * 0.65, wall, -w * 0.04, -d * 0.1, 0.185); B(m.body, w * 0.6 + 0.008, 0.014, d * 0.65 + 0.008, accent, -w * 0.04, -d * 0.1, 0.246); B(m.body, w * 0.6 + 0.014, 0.01, d * 0.65 + 0.014, ACRO, -w * 0.04, -d * 0.1, 0.26);
+    B(m.body, w * 0.3, 0.004, d * 0.35, PAL.panel, -w * 0.04, -d * 0.1, 0.27);
+    B(m.body, w * 0.7, 0.02, 0.004, 0xbfe0ea, 0, d * 0.45 - 0.004, 0.185);                         // garde-corps de l'attique
+    B(m.body, w * 0.4, 0.075, d * 0.7, 0xe4e0e8, w * 0.53, -d * 0.08, 0); B(m.body, w * 0.4 + 0.01, 0.01, d * 0.7 + 0.01, ACRO, w * 0.53, -d * 0.08, 0.075); B(m.body, w * 0.3, 0.055, 0.006, accent, w * 0.53, d * 0.27 + 0.003, 0); // garage
+    Wn(w * 0.2, 0.15, 0.008, VITRE, -w * 0.15, d * 0.45 + 0.007, 0.02); Wn(w * 0.26, 0.045, 0.008, VITRE, w * 0.16, d * 0.45 + 0.007, 0.12); Wn(w * 0.4, 0.04, 0.008, VITRE, -w * 0.04, d * 0.225 + 0.002, 0.2);
+    Wn(0.008, 0.05, d * 0.4, VITRE, -w * 0.35 - 0.007, 0, 0.12); Wn(w * 0.4, 0.04, 0.008, VITRE, 0, -d * 0.45 - 0.007, 0.13);
+    B(m.body, 0.034, 0.08, 0.008, NOIR, w * 0.18, d * 0.45 + 0.003, 0);
   } else if (style === 'pente') {
     const H = 0.12, r = d * 0.3, p = rot(0, 0, ry);
     B(m.body, w, H, d, wall, 0, 0, 0);
@@ -181,20 +197,21 @@ function houseModerne(m, x, z, ry, rng, y0, style) {
       [-w / 2, 0, -d / 2], [-w / 2, 0, d / 2], [-w / 2, r, d / 2], [w / 2, 0, -d / 2], [w / 2, r, d / 2], [w / 2, 0, d / 2]]), wall, { x: x + p.x, y: y0 + H, z: z + p.z, ry });
     m.body.add(new THREE.BoxGeometry(w + 0.03, 0.012, Math.hypot(d, r) + 0.035), 0x6e6a7a, { x: x + p.x, y: y0 + H + r / 2 + 0.009, z: z + p.z, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(r, d), ry, 0, 'YXZ')) }); // toit monopente
     B(m.body, w + 0.044, 0.01, 0.012, accent, 0, d / 2 + 0.024, H + r - 0.002);                       // rive de couleur
-    B(m.win, w * 0.8, r * 0.62, 0.008, VITRE, 0, d / 2 + 0.002, H + r * 0.18); B(m.win, w * 0.42, 0.065, 0.008, VITRE, w * 0.2, d / 2 + 0.002, 0.025);
+    Wn(w * 0.8, r * 0.62, 0.008, VITRE, 0, d / 2 + 0.002, H + r * 0.18); Wn(w * 0.42, 0.065, 0.008, VITRE, w * 0.2, d / 2 + 0.002, 0.025);
     B(m.body, w * 0.34, H, 0.007, BOIS, -w * 0.3, d / 2 + 0.002, 0); B(m.body, 0.034, 0.08, 0.008, 0x3d3a44, -w * 0.3, d / 2 + 0.006, 0);     // bardage bois, porte
-    B(m.win, 0.008, 0.05, d * 0.4, VITRE, w / 2 + 0.002, 0, 0.04); B(m.win, w * 0.4, 0.04, 0.008, VITRE, 0, -d / 2 - 0.002, 0.05);
+    Wn(0.008, 0.05, d * 0.4, VITRE, w / 2 + 0.002, 0, 0.04); Wn(w * 0.4, 0.04, 0.008, VITRE, 0, -d / 2 - 0.002, 0.05);
   } else {
-    B(m.body, w * 1.1, 0.1, d * 0.6, wall, 0, -d * 0.25, 0); B(m.body, w * 1.1 + 0.014, 0.012, d * 0.6 + 0.014, ACRO, 0, -d * 0.25, 0.1);
-    B(m.body, w * 1.0, 0.006, d * 0.5, 0x8fb63c, 0, -d * 0.25, 0.112); B(m.win, w * 0.2, 0.004, d * 0.2, 0xcfeaf2, w * 0.25, -d * 0.25, 0.118);    // toit végétalisé, verrière
+    B(m.body, w * 1.1, 0.1, d * 0.6, wall, 0, -d * 0.25, 0); B(m.body, w * 1.1 + 0.014, 0.012, d * 0.6 + 0.014, ACRO, 0, -d * 0.25, 0.1); B(m.body, w * 1.1 + 0.006, 0.012, d * 0.6 + 0.006, 0xb8b2ba, 0, -d * 0.25, 0);
+    for (const lx of [0.0, 0.5]) B(m.body, 0.008, 0.08, 0.008, BOIS, w * lx, d * 0.52, 0); B(m.body, w * 0.56, 0.008, 0.008, BOIS, w * 0.25, d * 0.52, 0.08); // pergola
+    B(m.body, w * 1.0, 0.006, d * 0.5, 0x8fb63c, 0, -d * 0.25, 0.112); Wn(w * 0.2, 0.004, d * 0.2, 0xcfeaf2, w * 0.25, -d * 0.25, 0.118);    // toit végétalisé, verrière
     B(m.body, w * 0.45, 0.115, d * 0.75, BOIS, -w * 0.33, d * 0.2, 0); B(m.body, w * 0.45 + 0.014, 0.012, d * 0.75 + 0.014, accent, -w * 0.33, d * 0.2, 0.115); // aile en bois
-    B(m.win, w * 0.56, 0.065, 0.008, VITRE, w * 0.2, d * 0.05 + 0.002, 0.02); B(m.win, 0.008, 0.06, d * 0.45, VITRE, -w * 0.105 + 0.002, d * 0.28, 0.025);
-    B(m.win, w * 0.5, 0.04, 0.008, VITRE, 0, -d * 0.55 - 0.002, 0.04);
+    Wn(w * 0.56, 0.065, 0.008, VITRE, w * 0.2, d * 0.05 + 0.002, 0.02); Wn(0.008, 0.06, d * 0.45, VITRE, -w * 0.105 + 0.002, d * 0.28, 0.025);
+    Wn(w * 0.5, 0.04, 0.008, VITRE, 0, -d * 0.55 - 0.002, 0.04);
     B(m.body, w * 0.62, 0.006, d * 0.5, 0xc9a070, w * 0.22, d * 0.31, 0); B(m.body, w * 0.3, 0.004, d * 0.22, 0x5fc8e8, w * 0.3, d * 0.36, 0.006);  // terrasse en bois, bassin
   }
 }
 function house(m, x, z, ry, rng, y0 = 0) {
-  if (STYLE.houses !== 'classique') return houseModerne(m, x, z, ry, rng, y0, STYLE.houses === 'mixte' ? rng.pick(['cube', 'pente', 'patio']) : STYLE.houses);
+  if (STYLE.houses !== 'classique') return houseModerne(m, x, z, ry, rng, y0, STYLE.houses === 'moderne' || STYLE.houses === 'mixte' ? rng.pick(VARIANTES_MAISON) : STYLE.houses);
   const w = 0.2 + rng() * 0.08, d = 0.18 + rng() * 0.06, h = 0.14 + rng() * 0.1;
   const roofC = rng.pick([PAL.roofR, PAL.roofR, PAL.roofP, PAL.roofV, PAL.roofB]);
   const wall = rng.pick([PAL.white, PAL.white, PAL.offw, 0xf3e3d0, 0xe8eef6]);
@@ -214,6 +231,60 @@ function house(m, x, z, ry, rng, y0 = 0) {
   if (rng() < 0.7) { const ch = P(w * 0.28, -d * 0.12); m.body.box(0.032, 0.11, 0.032, 0xa0583e, { x: ch.x, y: y0 + h + 0.03, z: ch.z, ry }); m.body.box(0.04, 0.012, 0.04, 0x6a3a2a, { x: ch.x, y: y0 + h + 0.14, z: ch.z, ry }); }
 }
 
+/** Un immeuble, parmi cinq variantes : 0 barre blanche à bandeaux et balcons · 1 gradins à terrasses plantées · 2 tour vitrée à dalles blanches ·
+ *  3 terre cuite à loggias et pergola · 4 plots jumeaux sur socle, reliés par une passerelle. Chaque toit est noté dans m.roofs. */
+function immeuble(m, x, z, ry, rng, y, kind) {
+  const w = 0.28, d = 0.26, h = 0.45 + rng() * 0.45, floors = Math.round(h * 9), ACRO = 0xd4d0da, VERRE = 0xbfe0ea;
+  const accent = rng.pick([PAL.orange, PAL.teal, PAL.roofP, PAL.yellow, PAL.blue]), blanc = rng.pick([PAL.white, 0xeef0f4, 0xf2e8de]);
+  const B = (g, bw, bh, bd, c, lx, lz, yy) => { const r = rot(lx, lz, ry); g.box(bw, bh, bd, c, { x: x + r.x, y: y + yy, z: z + r.z, ry }); };
+  const toit = (lx, lz, yy, tw, td, small) => { const r = rot(lx, lz, ry); m.roofs.push({ x: x + r.x, y: y + yy, z: z + r.z, w: tw, d: td, ry, small }); };
+  const fen = (lx, lz, yy, fw, fh, fd, cols, rows) => { const r = rot(lx, lz, ry); windows(m, fw, fh, fd, y + yy, cols, rows, { x: x + r.x, z: z + r.z, ry }); };
+  if (kind === 1) {                                                                           // gradins
+    const hh = h / 3;
+    for (let i = 0; i < 3; i++) {
+      const di = d * (1 - i * 0.22), zo = -(d - di) / 2;
+      B(m.body, w, hh, di, blanc, 0, zo, i * hh); B(m.body, w + 0.012, 0.012, di + 0.012, i === 2 ? accent : ACRO, 0, zo, (i + 1) * hh - 0.012);
+      if (i) { const f = d * (0.5 - 0.22 * i); B(m.body, w * 0.9, 0.008, d * 0.16, 0x8fb63c, 0, f + d * 0.11, i * hh); B(m.body, w, 0.02, 0.004, VERRE, 0, f + d * 0.22 - 0.004, i * hh); } // terrasse plantée, garde-corps
+      fen(0, zo, i * hh, w, hh, di, 3, Math.max(1, Math.round(floors / 3)));
+    }
+    toit(0, -d * 0.22, h, w, d * 0.56);
+  } else if (kind === 2) {                                                                    // tour vitrée
+    B(m.body, w, h, d, 0xbcd8ea, 0, 0, 0);
+    for (let f = 1; f <= floors; f++) B(m.body, w + 0.016, 0.008, d + 0.016, PAL.white, 0, 0, f * h / floors - 0.008);
+    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B(m.body, 0.014, h, 0.014, PAL.white, cx * w / 2, cz * d / 2, 0);
+    for (let f = 0; f < floors; f++) B(m.win, w + 0.004, 0.028, d + 0.004, 0xfff0c8, 0, 0, (f + 0.35) * h / floors);
+    B(m.body, w * 0.8, 0.006, d * 0.8, 0x8fb63c, 0, 0, h); B(m.body, w * 0.5, 0.008, 0.07, accent, 0, d / 2 + 0.035, 0.075);                 // toit végétalisé, auvent
+    toit(0, 0, h + 0.006, w * 0.7, d * 0.7, true);
+  } else if (kind === 3) {                                                                    // terre cuite à loggias
+    const brique = rng.pick([0xd9a27a, 0xcf9470, 0xe0b088]);
+    B(m.body, w, h, d, brique, 0, 0, 0); B(m.body, w + 0.01, 0.07, d + 0.01, PAL.white, 0, 0, 0); B(m.body, w + 0.012, 0.02, d + 0.012, PAL.white, 0, 0, h);
+    for (let f = 1; f < floors; f++) for (const sz of [-1, 1]) {                              // loggias : creux sombre, dalle blanche, garde-corps
+      B(m.body, w * 0.34, h / floors * 0.8, 0.006, 0x3d3a44, -w * 0.22 * sz, sz * (d / 2 + 0.002), f * h / floors);
+      B(m.body, w * 0.38, 0.008, 0.03, PAL.white, -w * 0.22 * sz, sz * (d / 2 + 0.015), f * h / floors); B(m.body, w * 0.38, 0.02, 0.004, accent, -w * 0.22 * sz, sz * (d / 2 + 0.03), f * h / floors + 0.008);
+    }
+    for (const lx of [-0.4, 0.4]) for (const lz of [-0.35, 0.35]) B(m.body, 0.008, 0.06, 0.008, 0xb07a4a, w * lx, d * lz, h + 0.02);      // pergola du toit
+    for (let k = 0; k < 5; k++) B(m.body, 0.006, 0.006, d * 0.8, 0xb07a4a, w * (-0.4 + k * 0.2), 0, h + 0.08);
+    fen(w * 0.2, 0, 0, w * 0.5, h, d, 2, floors);
+    toit(0, 0, h + 0.02, w, d);
+  } else if (kind === 4) {                                                                    // plots jumeaux
+    B(m.body, w * 1.06, 0.09, d * 1.06, ACRO, 0, 0, 0); B(m.body, w * 1.06 + 0.008, 0.014, d * 1.06 + 0.008, accent, 0, 0, 0.076);
+    [[-0.29, h, blanc], [0.29, h * 0.72, 0xeef0f4]].forEach(([lx, th, c]) => {
+      const tw = w * 0.42, fl = Math.round(th * 9);
+      B(m.body, tw, th - 0.09, d * 0.9, c, w * lx, 0, 0.09); B(m.body, tw + 0.012, 0.02, d * 0.9 + 0.012, ACRO, w * lx, 0, th);
+      for (let f = 2; f < fl; f += 2) B(m.body, tw + 0.016, 0.01, d * 0.9 + 0.016, accent, w * lx, 0, f * th / fl);
+      fen(w * lx, 0, 0.09, tw, th - 0.09, d * 0.9, 2, Math.max(1, fl - 1)); toit(w * lx, 0, th + 0.02, tw, d * 0.9, true);
+    });
+    B(m.body, w * 0.2, 0.03, d * 0.4, VERRE, 0, 0, h * 0.45); B(m.win, w * 0.2 + 0.002, 0.014, d * 0.4 + 0.004, 0xfff0c8, 0, 0, h * 0.45 + 0.008); // passerelle vitrée
+  } else {                                                                                    // barre blanche à bandeaux
+    B(m.body, w, h, d, blanc, 0, 0, 0);
+    for (let k = 1; k < 4; k++) B(m.body, w + 0.02, 0.018, d + 0.02, accent, 0, 0, h * k / 4);
+    B(m.body, w + 0.012, 0.025, d + 0.012, ACRO, 0, 0, h);
+    for (let f = 1; f < floors; f += 2) for (const sz of [-1, 1]) { B(m.body, w * 0.78, 0.01, 0.036, 0xe6e2ea, 0, sz * (d / 2 + 0.018), f * h / floors); B(m.body, w * 0.78, 0.022, 0.004, accent, 0, sz * (d / 2 + 0.035), f * h / floors + 0.01); } // balcons
+    B(m.body, w * 0.4, 0.008, 0.06, accent, 0, d / 2 + 0.03, 0.07);                           // auvent
+    toit(0, 0, h + 0.025, w, d); fen(0, 0, 0, w, h, d, 3, floors);
+  }
+}
+
 export const MODELS = {
   maisons(rng) {
     const m = M(); const y = plot(m, 0.86);
@@ -224,24 +295,8 @@ export const MODELS = {
   },
   immeubles(rng) {
     const m = M(); const y = plot(m);
-    const blocks = [[-0.25, -0.12], [0.24, 0.1], [-0.02, 0.4]];
-    for (const [x, z] of blocks) {
-      const w = 0.28, d = 0.26, h = 0.45 + rng() * 0.45, ry = rng.int(0, 2) * Math.PI / 3;
-      const accent = rng.pick([PAL.orange, PAL.teal, PAL.roofP, PAL.yellow, PAL.blue]);
-      m.body.box(w, h, d, rng.pick([PAL.white, 0xeef0f4, 0xf2e8de]), { x, y, z, ry });
-      for (let k = 1; k < 4; k++) m.body.box(w + 0.02, 0.018, d + 0.02, accent, { x, y: y + h * k / 4, z, ry });
-      m.body.box(w + 0.012, 0.025, d + 0.012, 0xd4d0da, { x, y: y + h, z, ry });      // acrotère
-      const floors = Math.round(h * 9);
-      for (let f = 1; f < floors; f += 2) for (const sz of [-1, 1]) {                 // balcons
-        const b = rot(0, sz * (d / 2 + 0.018), ry);
-        m.body.box(w * 0.78, 0.01, 0.036, 0xe6e2ea, { x: x + b.x, y: y + f * h / floors, z: z + b.z, ry });
-        const g = rot(0, sz * (d / 2 + 0.035), ry);
-        m.body.box(w * 0.78, 0.022, 0.004, accent, { x: x + g.x, y: y + f * h / floors + 0.01, z: z + g.z, ry });
-      }
-      const en = rot(0, d / 2 + 0.03, ry); m.body.box(w * 0.4, 0.008, 0.06, accent, { x: x + en.x, y: y + 0.07, z: z + en.z, ry }); // auvent
-      m.roofs.push({ x, y: y + h + 0.025, z, w, d, ry });
-      windows(m, w, h, d, y, 3, floors, { x, z, ry });
-    }
+    const k0 = rng.int(0, 4); // trois variantes différentes par parcelle
+    [[-0.25, -0.12], [0.24, 0.1], [-0.02, 0.4]].forEach(([x, z], i) => immeuble(m, x, z, rng.int(0, 2) * Math.PI / 3, rng, y, (k0 + i * 2) % 5));
     m.height = 1.0; return m;
   },
   tours(rng) {

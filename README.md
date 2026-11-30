@@ -7,7 +7,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 ## Lancer
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
 - Reconstruire après modification : `npm install` puis `npm run build`.
-- Maisons : style « villa » par défaut (moderne) ; les autres par `index.html?maisons=classique` (ou `cube`, `pente`, `patio`, `mixte`), dans un jeu `e.buildings.setHouseStyle('classique')`.
+- Maisons : cinq variantes modernes mêlées par défaut (villa, cube, patio, duplex, monopente) ; une seule variante ou l'ancien style par `index.html?maisons=villa` (ou `cube`, `patio`, `duplex`, `pente`, `classique`), dans un jeu `e.buildings.setHouseStyle('classique')`. Immeubles : cinq variantes tirées bloc par bloc.
 - Carte de test peu montagneuse : forme « Plaine » du panneau « Carte », ou `index.html?forme=plaine` (`generateMap({ shape: 'plaine' })`).
 
 ## Structure
