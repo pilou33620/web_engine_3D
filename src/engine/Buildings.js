@@ -252,7 +252,7 @@ export class Buildings {
     const night = U.uNight.value;
     // Fenêtres : bleutées le jour, chaudes et lumineuses la nuit (au-delà de 1 → halo)
     this.winMat.color.setRGB(0.42 + night * 1.5, 0.5 + night * 1.2, 0.6 + night * 0.7);
-    this.neonMat.color.setScalar(1 + night * 1.1);
+    this.neonMat.color.setScalar(1 + night * 1.6);
     // Animation de construction
     for (const it of this.items.values()) if (t - it.born < 0.75) this.dirty.add(it.type);
     for (const type of this.dirty) this.rebuild(type);
@@ -354,7 +354,7 @@ export class Roads {
     const grid = this.e.grid; if (!grid) return;
     const body = new MeshBuilder(), neon = new MeshBuilder();
     const grassy = STYLE.plots === 'herbe', dirt = STYLE.roads === 'terre'; // terre : chemin nu, sans marquage ni lampadaire
-    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xb8b0c4 : 0xffb36b);
+    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xd8a070 : 0xffb36b);
     const UP = [0, 1, 0], W = grassy ? 0.135 : 0.17, MID = 0.866; // sur l'herbe : route (ligne jaune) ou chemin de terre, fins
     const stops = [];
     // Bande le long d'une polyligne, entre les décalages w0 et w1 (à gauche/droite de la tangente)
