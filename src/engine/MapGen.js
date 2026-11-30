@@ -7,7 +7,7 @@
 import { HexGrid, hexDistance } from './hex.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from './noise.js';
 
-export const SHAPES = { ile: 'Île', archipel: 'Archipel', continent: 'Continent' };
+export const SHAPES = { ile: 'Île', archipel: 'Archipel', continent: 'Continent', plaine: 'Plaine' }; // plaine : une île presque sans montagne ni volcan
 
 export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) {
   const rng = makeRng(seed + ':gen');
@@ -44,7 +44,7 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
       let h = 0.14 + Math.round(smoothstep(0.05, 0.9, t) * 2) * 0.14;
       const mountain = smoothstep(0.72, 1.0, t) * smoothstep(0.1, 0.45, nH(c.x * 0.05 + 9, c.z * 0.05) * 0.5 + 0.5);
       const mesa = smoothstep(0.72, 0.86, nH(c.x * 0.085, c.z * 0.085) * 0.5 + 0.5) * smoothstep(0.08, 0.3, t);
-      const hi = Math.max(mountain, mesa * 0.7);
+      const hi = Math.max(mountain, mesa * 0.7) * (shape === 'plaine' ? 0.3 : 1);
       if (hi > 0.1) {
         // Falaises en escalier : relief lissé (plus de piliers isolés), arrondi à de grands paliers → terrasses larges
         if (rng() < 0.3) rng(); // (tirages gardés : le reste de la carte ne change pas)
@@ -98,7 +98,7 @@ export function generateMap({ seed = 'hexa', radius = 30, shape = 'ile' } = {}) 
     if (s > bestScore) { bestScore = s; best = c; }
   }
   grid.volcano = null;
-  if (best) {
+  if (best && shape !== 'plaine') {
     const peak = Math.max(best.h, 3.1) + 0.8;
     for (const c of grid.within(best, 3)) {
       const dd = hexDistance(c, best);

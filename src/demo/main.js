@@ -67,7 +67,7 @@ e.buildings.setPlotStyle(store.get('plots', 'herbe'));
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
-const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: store.get('shape', 'ile'), populate: true };
+const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: new URLSearchParams(location.search).get('forme') || store.get('shape', 'ile'), populate: true }; // ?forme=plaine : carte de test peu montagneuse
 
 function newMap() {
   $('#splash').classList.add('on');
