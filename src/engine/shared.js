@@ -89,6 +89,10 @@ const SOIL_GLSL = `{
       diffuseColor.rgb *= 0.94 + 0.1 * vnoise(q * 30.0);
     } else if (vSoil > 5.5 && vSoil < 6.5) {   // boue : marbrures
       diffuseColor.rgb *= 0.82 + 0.3 * (vnoise(q * 4.0) * 0.6 + vnoise(q * 17.0) * 0.4);
+    } else if (vSoil > 7.5) {                  // fond de lagon : herbiers sombres et taches de corail sur le sable
+      float m = smoothstep(0.5, 0.68, vnoise(q * 0.9 + 3.0) * 0.65 + vnoise(q * 3.1) * 0.35);
+      diffuseColor.rgb = mix(diffuseColor.rgb * (0.92 + 0.14 * vnoise(q * 14.0)), vec3(0.16, 0.34, 0.42), m * 0.6 * upD);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.42, 0.4), smoothstep(0.74, 0.8, vnoise(q * 5.5 + 11.0)) * m * 0.7 * upD);
     } else if (vSoil > 6.5) {                  // roche volcanique : basalte + fissures incandescentes
       diffuseColor.rgb *= 0.75 + 0.35 * (vnoise(q * 5.0) * 0.6 + vnoise(q * 21.0) * 0.4);
       vec2 p = q * 2.6; vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -152,7 +156,8 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
         float spk = vnoise(vWP.xz * 16.0 + vWP.y * 11.0) * 0.6 + vnoise(vWP.xz * 41.0 - vWP.y * 23.0) * 0.4;
         diffuseColor.rgb *= 0.82 + 0.36 * spk;
         float sunF = dot(vWN, normalize(uSunDir)) * 0.5 + 0.5;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.25, 0.72) + vec3(0.035, 0.03, 0.0), smoothstep(0.55, 1.0, sunF) * 0.5 * spk);` : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.32, 1.26, 0.7) + vec3(0.04, 0.035, 0.0), smoothstep(0.5, 0.95, sunF) * (0.45 + 0.4 * spk));
+        diffuseColor.rgb *= mix(vec3(0.6, 0.76, 0.84), vec3(1.0), smoothstep(0.15, 0.6, sunF));` : ''}
         float green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 4.0, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.45, 0.45, 0.1))) * vec3(1.35, 1.12, 0.55), uDry * green * 0.85);
         ${snow ? `float snowM = upF * uSnow * (0.85 + 0.15 * vnoise(vWP.xz * 3.0));
@@ -176,7 +181,7 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
         ${snow ? 'roughnessFactor = mix(roughnessFactor, 0.35, frostM * 0.6);' : ''}`)
       .replace('#include <fog_fragment>', '#include <fog_fragment>\n' + atmosGLSL('vWP'));
   };
-  mat.customProgramCacheKey = () => `surf7-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}`;
+  mat.customProgramCacheKey = () => `surf8-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}`;
   return mat;
 }
 

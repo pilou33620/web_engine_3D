@@ -57,7 +57,7 @@ const TiltShader = {
       vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
       vec3 dir = normalize((uCamWorld * vec4(v.xyz / v.w, 0.0)).xyz);
       float t = dir.y < -1e-4 ? (uPlaneY - uCamPos.y) / dir.y : 1e6;
-      float r = uAmt * smoothstep(0.1, 1.0, abs(1.0 - uFocus / t)) * uRes.y * 0.013; // rayon du flou, en pixels
+      float r = uAmt * smoothstep(0.06, 0.8, abs(1.0 - uFocus / t)) * uRes.y * 0.017; // rayon du flou, en pixels
       vec4 base = texture2D(tDiffuse, vUv);
       if (r < 0.6) { gl_FragColor = base; return; }
       vec3 acc = base.rgb; vec2 px = r / uRes;
@@ -77,7 +77,7 @@ const FinishShader = {
     tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
     uSat: { value: 1.08 }, uContrast: { value: 1.04 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintAmt: { value: 0.08 },
     uVig: { value: 0.2 }, uGrain: { value: 0.025 }, uHeat: { value: 0 },
-    uVeil: { value: new THREE.Color(1, 1, 1) }, uVeilAmt: { value: 0 }, uSplit: { value: 0.6 },
+    uVeil: { value: new THREE.Color(1, 1, 1) }, uVeilAmt: { value: 0 }, uSplit: { value: 0.85 },
   },
   vertexShader: VERT,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uTintAmt, uVig, uGrain, uHeat, uVeilAmt, uSplit; uniform vec3 uTint, uVeil; uniform vec2 uRes; varying vec2 vUv;

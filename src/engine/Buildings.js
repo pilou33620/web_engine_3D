@@ -354,8 +354,8 @@ export class Roads {
     const grid = this.e.grid; if (!grid) return;
     const body = new MeshBuilder(), neon = new MeshBuilder();
     const grassy = STYLE.plots === 'herbe', dirt = STYLE.roads === 'terre'; // terre : chemin nu, sans marquage ni lampadaire
-    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(0xf4efe6), edge = new THREE.Color(grassy ? 0xb8b0c4 : 0xffb36b);
-    const UP = [0, 1, 0], W = 0.17, MID = 0.866;
+    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xb8b0c4 : 0xffb36b);
+    const UP = [0, 1, 0], W = grassy && !dirt ? 0.135 : 0.17, MID = 0.866; // sur l'herbe : route fine, ligne jaune
     const stops = [];
     // Bande le long d'une polyligne, entre les décalages w0 et w1 (à gauche/droite de la tangente)
     const strip = (pl, s0, s1, w0, w1, y, b, col, step = 0.05) => {
