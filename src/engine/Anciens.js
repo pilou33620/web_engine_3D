@@ -5,6 +5,7 @@
 //  (matériaux du moteur, voir src/anciens/toon.js) et jouent leurs animations à chaque image.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import { CATALOG } from './Buildings.js';
 import { scene, brancher, prendreCamera, image, indice, cellule, posCase, geo, MER } from '../anciens/scene.js';
 import { nouvelleCarte, dessus } from '../anciens/plateau.js';
 import { majClimat, climat, majVie } from '../anciens/vie.js';
@@ -62,7 +63,7 @@ export class Anciens {
     for (const it of this.e.buildings.items.values()) {
       const nom = it.type.replace(/^[a-z]+_/, ''), A = this.antique && ANTIQUE[nom], cle = this.antique ? (A ? A[0] : nom + '_antique') : nom, b = { id: ++id, cle, case: indice(it.cell), proprio: 0, ville: 1, reste: 0 };
       E.batiments.push(b);
-      if (!QUARTIER.has(cle)) continue;
+      if (!QUARTIER.has(cle) || CATALOG[it.type]?.refait) continue;
       const mesh = new THREE.Object3D(); mesh.position.set(it.cell.x, it.cell.h + MER, it.cell.z); mesh.rotation.y = it.rot; mesh.scale.setScalar(0.1);
       batis.set(b.id, { cle, mesh, rel: A ? relAntique(A[1], A[2]) : maillageBatiment({ cle, couleur: ROYAUMES[0], epoque: E.epoque.cle, saison: climat.saison, niveau: it.variant + 1 }).rel });
     }

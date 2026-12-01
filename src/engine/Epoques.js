@@ -17,6 +17,11 @@ import { CONT } from '../anciens/toon.js';
 import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
+import { EMPIRE } from './Empire.js';
+
+/** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
+const REFAITS = { empire: EMPIRE };
+const refait = (cle, ep) => REFAITS[ep]?.[cle];
 
 /** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (uniformes, armes). */
 export const EPOQUES = [
@@ -40,7 +45,7 @@ export function teinter(engine, type, couleur) {
   const a = ANCIEN[type];
   if (!a || !couleur || couleur === ROY) return type;
   const id = `${type}~${couleur}`;
-  if (!CATALOG[id]) { inscrire(id, { ...CATALOG[type], hidden: true }, (rng, v = 4) => ancien(a[0], a[1], v + 1, false, couleur)); engine.buildings.models[id] = new Array(CATALOG[id].variants || 1); }
+  if (!CATALOG[id]) { const R = refait(a[0], a[1]); inscrire(id, { ...CATALOG[type], hidden: true }, R ? (rng, v = 0) => R(rng, v, couleur) : (rng, v = 4) => ancien(a[0], a[1], v + 1, false, couleur)); engine.buildings.models[id] = new Array(CATALOG[id].variants || 1); }
   return id;
 }
 export function setSaison(engine, s) { SAISON = climat.saison = s; engine.buildings.resetModels(); }
@@ -210,7 +215,10 @@ for (const { id: ep, palier } of EPOQUES) {
   if (!palier) continue;
   for (const [cle, name, cat, pop] of ANCIENS) {
     // l'hôtel de ville a cinq niveaux : autant de variantes
-    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); ANCIEN[`${ep}_${cle}`] = [cle, ep]; // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
+    const R = refait(cle, ep);
+    // refait : quatre variantes (cinq niveaux pour l'hôtel de ville), le côté de l'eau en +z ; la vie des quartiers de web_engine, calée sur ses propres volumes, ne s'y accroche pas
+    if (R) inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, refait: true, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: 0 }), variants: cle === 'hotel' ? 5 : 4 }, (rng, v = 0) => R(rng, v, ROY));
+    else inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); ANCIEN[`${ep}_${cle}`] = [cle, ep]; // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
     inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
