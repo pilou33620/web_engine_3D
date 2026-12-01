@@ -39,7 +39,7 @@ src/engine/                   le moteur (réutilisable)
   Volcano.js     lave animée, coulées, lueur, panache, braises, éruptions
   shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
-  Empire.js      1789 : les bâtiments de l'époque redessinés pour ce moteur (variantes, détails, animations) ; ils remplacent ceux de web_engine
+  Empire.js      les bâtiments des six époques passées redessinés pour ce moteur (variantes, détails, animations) : 71 de 1700 à 1816, dans le style de chaque époque, 12 gaulois, 13 romains ; ils remplacent ceux de web_engine
   Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : modèles de web_engine convertis au rendu du moteur
   Anciens.js     monde vivant des époques passées : remparts, fort assiégé, flottes, agents, tours de défense, événements
 src/anciens/                  modules de web_engine/lib/rendu copiés tels quels, et leurs remplaçants (voir « Époques »)

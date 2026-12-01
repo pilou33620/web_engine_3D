@@ -17,10 +17,11 @@ import { CONT } from '../anciens/toon.js';
 import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
-import { batimentsDe } from './Empire.js';
+import { batimentsDe, antiquesDe } from './Empire.js';
 
 /** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
 const REFAITS = Object.fromEntries(['ancien', 'lumieres', 'empire', 'industrie'].map(ep => [ep, batimentsDe(ep)]));
+REFAITS.gaulois = antiquesDe('gaulois'); REFAITS.romain = antiquesDe('romain');
 const refait = (cle, ep) => REFAITS[ep]?.[cle];
 
 /** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (uniformes, armes). */
@@ -229,7 +230,8 @@ for (const { id: ep, palier } of EPOQUES) {
 }
 for (const { cle, nom, groupe } of ANTIQUES) {
   const ep = groupe.includes('aul') ? 'gaulois' : 'romain';
-  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }) }, () => antique(cle));
+  const R = refait(cle, ep); // (chef et forum : cinq niveaux, comme l'hôtel de ville)
+  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: R ? 0 : Math.PI / 2 }), ...(R && { refait: true, variants: /^(chef|forum)$/.test(cle) ? 5 : 4 }) }, R ? (rng, v = 0) => R(rng, v, ROY) : () => antique(cle));
 }
 defense('gaulois', 'antiquite'); defense('romain', 'antiquite');
 
