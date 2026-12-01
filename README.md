@@ -83,8 +83,9 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Marine (panneau « Carte ») :** bataille navale (deux lignes, bordées, un navire coulé), abordage d'un marchand par le corsaire, départ d'une flotte
   vers l'horizon, interception en chaloupes (`e.anciens.marine(genre)`).
 - **Missions d'agent :** douze scènes, réussies ou manquées (`e.anciens.mission(type, reussite)`, `Anciens.MISSIONS`).
-- **Ce qui n'est pas repris de web_engine :** la vie des quartiers (jour de marché, allumeur de réverbères, linge…) et les étiquettes de marine ;
-  les bâtiments redessinés portent leurs propres animations.
+- **Vie des quartiers (`e.anciens.quartier(bâtiments)`) :** promeneurs d'une porte à l'autre, linge tendu entre maisons voisines, jour de marché un
+  jour sur deux (étals, chalands, charrette), réverbères (torches dans l'Antiquité) et allumeur qui fait sa tournée à la tombée de la nuit.
+- **Étiquettes :** flottes (nom, nombre de navires), fort assiégé, titre des scènes de marine.
 - **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
   « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
@@ -128,12 +129,17 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   les gisements, les pics des montagnes, les liserés et les surbrillances), `meteo.js` (les temps du jeu → les douze météos du
   moteur, le cycle du jour → l'heure de `Ambiance`), `brouillard.js` (le brouillard de guerre du moteur, avec les terres connues
   à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
-- **Relais vers les modèles du moteur (`Empire.js`), sans changer les appels des jeux :** `modeles.js` (`maillageBatiment` de la Gaule à 1816,
-  `maillageArmee`, `maillageGarde`, `maillageTroupe`), `agents.js` (`maillageAgent`), `antiques.js` (`ANT` : bâtiments gaulois et romains, phalange,
-  char, légion, tortue, onagre), par `batiments.js` et `refaits.js`. Chacun réexporte le module d'origine (`modeles0.js`, `agents0.js`,
-  `antiques0.js`) pour tout le reste.
-- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie) :** le reste (bâtiments modernes, vie, quartiers, routes, marine,
-  sièges, forts, remparts, scènes de mission, crises, boue, nuit, faune, eau, étiquettes…) et `toon0.js`.
+- **Relais vers les modèles du moteur (`Empire.js`), sans changer les appels des jeux :**
+  - `modeles.js` : `maillageBatiment` de la Gaule à 1816, `maillageArmee`, `maillageGarde`, `maillageTroupe` (composée selon ses armes, elle marque
+    le pas quand `userData.avance` est vrai), `fantassin` et `canon` (les soldats et les pièces que sièges, marine et bivouacs dessinent un à un) ;
+  - `agents.js` : `maillageAgent` (galons de niveau, marche, agent caché translucide), `sceneMission` (les douze scènes du monde vivant) ;
+  - `antiques.js` : `ANT`, tous les bâtiments, armées et camps gaulois et romains ;
+  - `quartiers.js` : `majQuartiers` ajoute la vie des quartiers du moteur autour des bâtiments redessinés ;
+  - `marine.js` et `forts.js` (copies de web_engine, branchées par `outils/patch-rendu.mjs`) : coques, gréements et chaloupes du moteur, redoute,
+    fort et citadelle du moteur ; leur logique (flottes, blocus, batailles, travaux, prise) reste celle de web_engine.
+  Chaque relais réexporte le module d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`) pour tout le reste.
+- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie, puis les branche) :** bâtiments modernes, vie, routes, remparts (tracé
+  de l'enceinte sur le contour de la ville), ouvrages de siège (tranchées, tentes), crises, boue, nuit, faune, eau, étiquettes… et `toon0.js`.
 - **Ce que le moteur a gagné pour eux :**
   - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;
   - `rectGrid(l, h)` (hex.js) : la grille rectangulaire des cartes de jeu (la cellule i est la case i), non centrée sur l'origine

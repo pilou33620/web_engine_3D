@@ -16,6 +16,7 @@ import { bouffee } from './vie.js';
 import { ARDOISE, BRONZE, HERBE, EAU_F, GLACIS, putR, aire, decale, dalle, contourGroupe, echafaudages, ryDe, lisse } from './remparts.js';
 import { soldat, feu, animFeu, drapeau, oter, partage, capVers } from './sieges.js';
 import { couleurDe, palierRoyaume, posArmee } from './monde.js';
+import { fortRefait } from './refaits.js';
 
 const PIERRE = 0xbcb6a8, VITRE = 0x3a4652, BOIS = 0x5b3a1e, SQ3 = Math.sqrt(3), ECH_GENS = 0.045;
 const STYLE_FORT = {
@@ -191,8 +192,8 @@ function modeleFort(n, roy, EPOQUE) {
   // le mât et le drapeau du royaume (matériau propre : il change de couleur quand le fort est pris)
   const hm = n === 1 ? 0.34 : 0.4; putR(L, boite(0.012, hm, 0.012), 0x4a3420, mat[0], hm / 2, mat[1], 0, 0.004);
   const drap = drapeau(murs, roy, mat[0] + 0.006, hm - 0.05, mat[1], 0.17, 0.11, true);
-  fige(L, murs); fige(Ls, sol);
-  return { g, murs, sol, T, H, ronde, anime, drap, hm };
+  const RF = fortRefait(murs, n, roy, EPOQUE, drap); // (le fort du moteur, avec son glacis ; les lots L et Ls ne sont pas figés)
+  return { g, murs, sol, T, H: RF.H, ronde: RF.ronde, anime, drap, hm };
 }
 
 // ---------------------------------------------------------------- l'anneau léger de la vision : le contour exact des cases vues depuis le fort

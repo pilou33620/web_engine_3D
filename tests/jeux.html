@@ -10,7 +10,11 @@ import * as P from '../lib/rendu/plateau.js';
 import { appliquerMeteo } from '../lib/rendu/meteo.js';
 import { majBrouillard } from '../lib/rendu/brouillard.js';
 import { maillageBatiment, maillageArmee, maillageGarde, maillageTroupe } from '../lib/rendu/modeles.js';
-import { maillageAgent } from '../lib/rendu/agents.js';
+import { maillageAgent, sceneMission, finirMissions, TYPES_MISSION } from '../lib/rendu/agents.js';
+import { majForts } from '../lib/rendu/forts.js';
+import { majMarine, sceneNavale } from '../lib/rendu/marine.js';
+import { majQuartiers } from '../lib/rendu/quartiers.js';
+import { maillageCache, fantassin, canon, PALIERS } from '../lib/rendu/modeles.js';
 import { ANT } from '../lib/rendu/antiques.js';
 import { modele, animer } from '../lib/rendu/modernes.js';
 const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
@@ -47,11 +51,21 @@ const refaits = { maison: bat({ id: 1, cle: 'maison' }), hotel: bat({ id: 2, cle
 // armées, troupes, agents et antiques du moteur, par les mêmes appels que web_engine
 const mob = g => { let n = 0; g.traverse(x => { if (x.isMesh && !x.matrixAutoUpdate) n++; }); return n; }, boite = g => { const b = g.children[0].geometry; b.computeBoundingBox(); return +(b.boundingBox.max.x - b.boundingBox.min.x).toFixed(1); };
 const A = maillageArmee('#2f5fa8', 3), G = maillageGarde('#2f5fa8', 0), T = maillageTroupe({ couleur: '#8a2a2a', palier: 5, armes: { cav: 3, inf: 1 } }), Ag = maillageAgent({ type: 'pretre', epoque: 'romain' });
-const hutte = animer(modele(ANT.hutte, 1)), legion = modele(ANT.legion, 2), marche = modele(ANT.marcheG, 1); for (const g of [A, G, T, Ag, hutte.groupe, legion.groupe]) S.scene.add(g);
-const troupes = { armee: [mob(A), boite(A), A.scale.x], garde: [mob(G), boite(G)], troupe: [mob(T), T.userData.troupe], agent: [mob(Ag), Ag.userData.agent, Ag.userData.type], hutte: [mob(hutte.groupe), hutte.groupe.scale.x, hutte.fumees.length], legion: [mob(legion.groupe)], origine: [mob(marche.groupe), marche.groupe.children.length] };
+const hutte = animer(modele(ANT.hutte, 1)), legion = modele(ANT.legion, 2), marche = modele(ANT.marcheG, 1), bivouac = modele(ANT.bivouacR, 1), cavalerie = modele(ANT.cavalerieG, 1); for (const g of [A, G, T, Ag, hutte.groupe, legion.groupe]) S.scene.add(g);
+const troupes = { armee: [mob(A), boite(A), A.scale.x], garde: [mob(G), boite(G)], troupe: [mob(T), T.userData.troupe], agent: [mob(Ag), Ag.userData.agent, Ag.userData.type], hutte: [mob(hutte.groupe), hutte.groupe.scale.x, hutte.fumees.length], legion: [mob(legion.groupe)], marche: [mob(marche.groupe)], camps: [mob(bivouac.groupe), mob(cavalerie.groupe)], mixte: [mob(maillageTroupe({ armes: { inf: 2, cav: 1, art: 1 } })), mob(maillageTroupe({ armes: { inf: 1 } }))] };
+// forts, marine, missions, quartiers et soldats des modules de web_engine, branchés sur les modèles du moteur
+const compte = o => { let n = 0; o.traverse(x => { if (x.isMesh) n++; }); return n; }, avant = compte(S.moteur.scene), monde = {};
+try {
+  const E = { ...etat(2, 0), epoque: { cle: 'empire' }, villes: [], armees: [], flottes: [], blocus: [], mois: 5 }; E.royaumes = [{ id: 0, couleur: '#2f5fa8', techs_liste: [] }, { id: 1, couleur: '#8a2a2a', techs_liste: [] }];
+  majForts({ ...E, forts: [1, 2, 3].map(n => ({ id: n, case: ix(4 + n * 2, 8), niveau: n, proprio: 0, travaux: 0 })) }, null); monde.forts = compte(S.moteur.scene) - avant;
+  majMarine(E); sceneNavale({ case: ix(1, 6), epoque: 'empire', camps: [{ proprio: 0, navires: { vaisseau: 1, fregate: 1 } }, { proprio: 1, navires: { corvette: 1 } }] }); monde.marine = compte(S.moteur.scene) - avant - monde.forts;
+  monde.missions = TYPES_MISSION.map(type => sceneMission({ type, case: ix(12, 8), epoque: 'ancien' })); monde.inconnue = sceneMission({ type: 'rien', case: ix(12, 8) }); finirMissions();
+  majQuartiers({ ...E, batiments: [[10, 4, 'maison'], [11, 4, 'maison'], [10, 5, 'marche'], [11, 5, 'taverne']].map(([c, r, cle], id) => ({ id: id + 1, case: ix(c, r), cle, proprio: 0, reste: 0 })) }); monde.quartier = S.moteur.scene.getObjectByName('anciens').children.length;
+  const soldats = maillageCache('essai', L => { for (let p = 0; p < 6; p++) fantassin(L, PALIERS[p], p, 0, '#2f5fa8'); canon(L, PALIERS[2], 0, 2); }); S.scene.add(soldats); monde.soldats = soldats.children[0].geometry.attributes.position.count;
+} catch (err) { erreurs.push(String(err.stack || err).slice(0, 400)); }
 setTimeout(() => {
   window.__resultat = {
-    refaits, troupes,
+    refaits, troupes, monde,
     erreurs, cases: M.grid.cells.length, centre: [M.grid.cx, M.grid.cz],
     rivieres: P.pointsRiviere().size, cascades: P.piedsCascades().length, riviereCases: M.grid.cells.filter(c => c.river).length,
     montagne: P.hauteur(ix(4, 3)), lacs: M.grid.cells.filter(c => c.lake).length, glace: M.terrain.waterUniforms.uIce.value,

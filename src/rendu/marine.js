@@ -51,6 +51,7 @@
 import { THREE, scene, camera, cam, posCase, chaqueImage, hache, voisins, geo, SQ3 } from './scene.js';
 import { MAT, CONT, lot, put, fusion, boite, cyl, sphere } from './toon.js';
 import { fantassin, tete, PALIERS, palierDe } from './modeles.js';
+import { navireRefait, chaloupeRefaite } from './refaits.js';
 import { solEn } from './plateau.js';
 import { bouffee } from './vie.js';
 import { etiquette, deplacer, balayer, echapper, effet } from './etiquettes.js';
@@ -172,6 +173,7 @@ function modeleNavire(type, epoque, roy, ferle, troupes, palier) {
   }
   r = { type, g: fusion(L.g), o: fusion(L.o), ports, fum, roues, T, drapeaux: [[-Lg / 2 + 0.06, yP + 1.12, 0, 1.25, 0.8, Math.PI], [grand[0], H + grand[1] + 0.02, 0, 1.7, 0.28, Math.PI]] };
   for (const g of [...L.g, ...L.o]) g.dispose();
+  navireRefait(r, type, epoque, roy);
   cacheNav.set(cle, r);
   return r;
 }
@@ -226,6 +228,7 @@ function chaloupe(roy, palier) {
     for (const x of [-0.45, 0.35]) for (const s of [1, -1]) { const b = boite(0.08, 0.06, 1.2); b.rotateX(s * 0.35); put(L, b, 0xb08a5a, x, 0.33, s * 0.8, 0, 0); }
     for (const x of [-0.78, -0.26, 0.26, 0.78]) { put(Lp, boite(0.4, 0.5, 0.42), roy, x, 0.62, 0, 0, 0.05); put(Lp, sphere(0.2, 1), PEAU, x, 1.05, 0, 0, 0.04); tete(Lp, P, x, 1.2, 0, roy); }
     r = { g: fusion(L.g), o: fusion(L.o), pg: fusion(Lp.g), po: fusion(Lp.o) };
+    chaloupeRefaite(r, roy, E?.epoque?.cle);
     cacheCh.set(cle, r);
   }
   const g = new THREE.Group(), pass = new THREE.Group();

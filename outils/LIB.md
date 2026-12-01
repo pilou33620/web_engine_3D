@@ -19,8 +19,11 @@ pointer sur `graphismes/three/three.module.js`, le même fichier).
 ## Modèles du moteur servis aux jeux
 Les appels de web_engine ne changent pas ; ils rendent les modèles redessinés pour le moteur (`engine/Empire.js`) :
 - `rendu/modeles.js` : `maillageBatiment` → `{ mesh, anim, boites, rel }` de la Gaule à 1816 (quatre variantes par type, fixées par l'identifiant du
-  bâtiment, l'hôtel de ville selon son niveau, pièces animées, fenêtres allumées la nuit, ruine noircie ; `rel` vaut `null` : la vie des quartiers
-  ne s'y accroche pas) ; `maillageArmee`, `maillageGarde`, `maillageTroupe` (l'époque dessinée suit le palier militaire) ;
-- `rendu/agents.js` : `maillageAgent` (les scènes de mission restent celles de web_engine) ;
-- `rendu/antiques.js` : `ANT` (bâtiments gaulois et romains, phalange, char, légion, tortue, onagre), toujours par `modele(ANT.cle, graine)`.
-Ce qui n'est pas redessiné passe par les modules d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`), inchangés.
+  bâtiment, l'hôtel de ville selon son niveau, pièces animées, fenêtres allumées la nuit, ruine noircie ; `rel` vaut `null`) ; `maillageArmee`,
+  `maillageGarde`, `maillageTroupe` (composée selon `armes`, au pas quand `userData.avance` est vrai ; l'époque dessinée suit le palier militaire) ;
+  `fantassin`, `canon` (soldats et pièces des sièges, de la marine, des bivouacs) ;
+- `rendu/agents.js` : `maillageAgent` (niveau, `userData.marche`, `userData.cache`), `sceneMission`, `finirMissions`, `TYPES_MISSION` ;
+- `rendu/antiques.js` : `ANT` (bâtiments, armées et camps gaulois et romains), toujours par `modele(ANT.cle, graine)` ;
+- `rendu/quartiers.js` : `majQuartiers` (promeneurs, linge, jour de marché, réverbères et allumeur autour des bâtiments redessinés) ;
+- `rendu/marine.js`, `rendu/forts.js` : navires, chaloupes et forts du moteur, sur la logique de web_engine.
+Les modules d'origine restent à côté (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`).

@@ -9,6 +9,7 @@ import { Geo, nouveauModele as M, geoDe } from './models.js';
 import { REFAITS, troupesDe, KIT } from './Empire.js';
 import { monter, animer, majLueurs, MAT, FEN } from './Maquette.js';
 import { makeRng } from './noise.js';
+import { U } from './shared.js';
 
 const ROY = '#2f5fa8', ENNEMI = '#8a2a2a', FORTIF = { gaulois: 1, romain: 1, ancien: 2, lumieres: 3, empire: 3, industrie: 4 };
 const ROLES = ['rapide', 'zone', 'lent', 'loin'], GENRES = ['fantassin', 'rapide', 'lourd', 'chef'];
@@ -36,6 +37,14 @@ export class Anciens {
     return (t, dt, o) => { let s = ((t + ph) * v) % (boucle ? L : 2 * L), retour = false; if (!boucle && s > L) { s = 2 * L - s; retour = true; } let i = 1; while (i < P.length - 1 && cum[i] < s) i++;
       const a = P[i - 1], b = P[i], k = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); o.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.abs(Math.sin(t * 6)) * 0.004, a[2] + (b[2] - a[2]) * k); o.rotation.y = Math.atan2(b[0] - a[0], b[2] - a[2]) + (retour ? Math.PI : 0); };
   }
+  /** Une étiquette qui flotte au-dessus d'un point (effectifs d'une flotte, nom d'une scène), toujours face au regard ; opaque et dans la
+   *  profondeur, pour que la mise au point de la maquette la garde nette. */
+  etiquette(texte, x, y, z, couleur = ROY, parent = this.racine) {
+    const k = document.createElement('canvas'), c = k.getContext('2d'); k.width = 512; k.height = 96; c.font = '600 44px system-ui, sans-serif'; const w = Math.min(500, c.measureText(texte).width + 56);
+    c.fillStyle = '#1c212b'; c.beginPath(); c.roundRect((512 - w) / 2, 10, w, 76, 38); c.fill(); c.fillStyle = couleur; c.beginPath(); c.arc((512 - w) / 2 + 30, 48, 11, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texte, 256 + 12, 50, 420);
+    const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.5 })); o.scale.set(0.96, 0.18, 1); o.position.set(x, y, z); o.renderOrder = 5; parent.add(o); return o;
+  }
   fumee(x, y, z, genre = 'smoke') { this.e.particles?.emit(genre, x, y, z); }
   vider(nom) { const S = this.scenes[nom]; if (!S) return; this.racine.remove(S.g); this.vivants = this.vivants.filter(v => !S.dans(v.o)); this.montes = this.montes.filter(g => !S.dans(g)); delete this.scenes[nom]; }
   /** Une scène nommée (marine, mission, événement) : son groupe, sa durée, ce qu'elle joue à chaque image. */
@@ -56,7 +65,7 @@ export class Anciens {
     // le fort assiégé : une citadelle (un oppidum, un castrum), trois batteries ennemies autour, tentes et tranchées, les boulets qui volent
     const F = o.fort;
     if (F) {
-      const cle = ep === 'gaulois' ? 'oppidum' : ep === 'romain' ? 'castrum' : 'citadelle'; this.pose(REFAITS[ep][cle](rng, 1, ROY), F.x, F.h, F.z); E.forts.push({ case: F, niveau: 3 }); E.sieges.push({ case: F, fort: true }); prises.push(F);
+      const cle = ep === 'gaulois' ? 'oppidum' : ep === 'romain' ? 'castrum' : 'citadelle'; this.pose(REFAITS[ep][cle](rng, 1, ROY), F.x, F.h, F.z); E.forts.push({ case: F, niveau: 3 }); this.etiquette('Fort assiégé · 3 batteries', F.x, F.h + 0.62, F.z, ENNEMI); E.sieges.push({ case: F, fort: true }); prises.push(F);
       const camp = e.grid.within(F, 2).filter(c => plat(c) && hexDistance(c, F) === 2 && !c.road && !c.building), bat = camp.filter((c, k) => k % Math.max(1, Math.floor(camp.length / 3)) === 0).slice(0, 3);
       for (const c of camp) { prises.push(c); const a = Math.atan2(F.x - c.x, F.z - c.z);
         if (bat.includes(c)) { this.pose(Tr.tour_zone(rng, 1, ENNEMI), c.x, c.h, c.z, a); const ph = rng() * 3; this.acteur(geoDe(g => g.ball(0.018, 0x2a2630, {}, 0)), (t, dt, ob) => { const u = ((t + ph) % 3) / 1.1; ob.visible = u < 1; if (!ob.visible) return; ob.position.set(c.x + (F.x - c.x) * u, c.h + 0.1 + (F.h - c.h + 0.1) * u + Math.sin(u * Math.PI) * 0.5, c.z + (F.z - c.z) * u); if (u > 0.96) this.fumee(F.x + (rng() - 0.5) * 0.5, F.h + 0.2, F.z + (rng() - 0.5) * 0.5); }); }
@@ -64,10 +73,10 @@ export class Anciens {
           this.acteur(K.peloton(4), this.marche([[c.x - 0.3, c.h, c.z - 0.2], [c.x + 0.3, c.h, c.z + 0.2]], 0.06, false, rng() * 9)); } }
     }
     // les flottes : l'escadre de la ville, les marchands, un corsaire ; chaque navire croise autour de son mouillage
-    const [a, b, c] = o.mer || [], flotte = (cell, navires, couleur) => { const f = { case: cell, navires: [] }; navires.forEach((genre, k) => f.navires.push(this.navire(genre, couleur, cell, k, navires.length))); E.flottes.push(f); };
-    if (a) flotte(a, K.ANTIQUE() ? ['galere', 'galere'] : ep === 'industrie' ? ['vaisseau', 'fregate', 'vapeur'] : ['vaisseau', 'fregate', 'fregate'], ROY);
-    if (b) flotte(b, K.ANTIQUE() ? ['galere', 'chaloupe'] : ['flute', 'flute'], ROY);
-    if (c) flotte(c, [K.ANTIQUE() ? 'galere' : 'corvette'], ENNEMI);
+    const [a, b, c] = o.mer || [], flotte = (cell, navires, couleur, nom) => { const f = { case: cell, navires: [] }; f.etiquette = this.etiquette(`${nom} · ${navires.length} navire${navires.length > 1 ? 's' : ''}`, cell.x, 0.5, cell.z, couleur); navires.forEach((genre, k) => f.navires.push(this.navire(genre, couleur, cell, k, navires.length))); E.flottes.push(f); };
+    if (a) flotte(a, K.ANTIQUE() ? ['galere', 'galere'] : ep === 'industrie' ? ['vaisseau', 'fregate', 'vapeur'] : ['vaisseau', 'fregate', 'fregate'], ROY, 'Escadre');
+    if (b) flotte(b, K.ANTIQUE() ? ['galere', 'chaloupe'] : ['flute', 'flute'], ROY, 'Marchands');
+    if (c) flotte(c, [K.ANTIQUE() ? 'galere' : 'corvette'], ENNEMI, 'Corsaire');
     if (o.large && a) E.sorties.push({ case: o.large });
     // les quatre agents, côte à côte sur une case
     if (o.agents) { const A = o.agents; ['espion', 'gentilhomme', 'pretre', 'diplomate'].forEach((type, k) => this.agents.push(this.pose(Tr['agent_' + type](rng, 0, ROY), A.x + (k - 1.5) * 0.36, A.h, A.z + 0.1))); prises.push(A); this.place = A; }
@@ -81,6 +90,7 @@ export class Anciens {
       this.projectiles = [];
     }
     for (const k of prises) { k.reserve = true; e.vegetation?.clearCell(k); }
+    this.quartier([...(e.buildings?.items.values() || [])].filter(i => hexDistance(i.cell, T) <= 3).map(i => ({ x: i.cell.x, h: i.cell.h, z: i.cell.z, cle: i.type })));
     return prises;
   }
 
@@ -156,20 +166,43 @@ export class Anciens {
     const E = this.etat, F = E?.flottes || [], L = this.large, K = KIT; this.vider('marine'); for (const f of F) for (const n of f.navires) { n.userData.fige = false; n.visible = true; n.scale.setScalar(1); n.rotation.x = 0; }
     if (!E || genre === 'calme') return null; K.style(this.ep);
     const g1 = K.ANTIQUE() ? ['galere', 'galere', 'galere'] : ['vaisseau', 'fregate', 'fregate'], g2 = K.ANTIQUE() ? ['galere', 'galere'] : ['vaisseau', 'fregate', 'corvette'], bordee = (o, cote) => { for (let k = 0; k < 3; k++) this.fumee(o.position.x + Math.cos(o.rotation.y) * 0.1 * cote, 0.08, o.position.z - Math.sin(o.rotation.y) * 0.1 * cote + (k - 1) * 0.08); };
-    if (genre === 'bataille' && L) { const S = this.scene('marine', 34), A = g1.map(n => this.acteur(K.navire(n, ROY), null, S.g)), B = g2.map(n => this.acteur(K.navire(n, ENNEMI), null, S.g));
+    const titre = (S, texte, c) => this.etiquette(texte, c.x, 0.8, c.z, '#f2c94c', S.g);
+    if (genre === 'bataille' && L) { const S = this.scene('marine', 34); titre(S, 'Bataille navale', L); const A = g1.map(n => this.acteur(K.navire(n, ROY), null, S.g)), B = g2.map(n => this.acteur(K.navire(n, ENNEMI), null, S.g));
       S.joue = (t, dt) => { const u = S.t; A.forEach((o, k) => { o.position.set(L.x - 1.6 + Math.min(u, 16) * 0.14 + k * 0.5, Math.sin(t + k) * 0.008, L.z + 0.3); o.rotation.y = Math.PI / 2; if (u > 7 && u < 25 && Math.random() < dt * 0.7 && !K.ANTIQUE()) bordee(o, -1); });
         B.forEach((o, k) => { const coule = k === 2 && u > 16; o.position.set(L.x + 1.6 - Math.min(u, 16) * 0.14 - k * 0.5, coule ? -Math.min(0.2, (u - 16) * 0.02) : Math.sin(t + k + 2) * 0.008, L.z - 0.3 + (u > 16 && k < 2 ? -(u - 16) * 0.05 : 0)); o.rotation.y = -Math.PI / 2; o.rotation.x = coule ? Math.min(0.9, (u - 16) * 0.1) : 0; if (u > 7 && u < 16 && Math.random() < dt * 0.7 && !K.ANTIQUE()) bordee(o, 1); if (coule && Math.random() < dt * 2) this.fumee(o.position.x, 0.1, o.position.z, 'dark'); }); };
       return L; }
-    if (genre === 'abordage' && F[2] && F[1]) { const S = this.scene('marine', 26), c = F[2].navires[0], m = F[1].navires[0]; c.userData.fige = m.userData.fige = true; const d = c.position.clone(), a = m.position.clone();
+    if (genre === 'abordage' && F[2] && F[1]) { const S = this.scene('marine', 26); titre(S, 'Abordage du marchand', F[1].case); const c = F[2].navires[0], m = F[1].navires[0]; c.userData.fige = m.userData.fige = true; const d = c.position.clone(), a = m.position.clone();
       S.joue = (t) => { const u = S.t, k = Math.min(1, u / 9); c.position.set(d.x + (a.x + 0.12 - d.x) * k, Math.sin(t) * 0.006, d.z + (a.z - d.z) * k); c.rotation.y = k < 1 ? Math.atan2(a.x - d.x, a.z - d.z) : m.rotation.y; m.rotation.z = u > 9 ? Math.sin(t * 5) * 0.05 : 0; if (u > 9 && u < 16 && Math.random() < 0.05) this.fumee(a.x + 0.06, 0.12, a.z); if (u > 18) { c.position.x += (u - 18) * 0.06; m.position.x = c.position.x - 0.14; } if (u > 25) c.userData.fige = m.userData.fige = false; };
       return F[1].case; }
-    if (genre === 'depart' && F[0]) { const S = this.scene('marine', 30), N = F[0].navires, d = N.map(n => n.position.clone()), vers = L || { x: F[0].case.x + 6, z: F[0].case.z + 6 }; for (const n of N) n.userData.fige = true;
+    if (genre === 'depart' && F[0]) { const S = this.scene('marine', 30); titre(S, 'Départ de l’escadre', F[0].case); const N = F[0].navires, d = N.map(n => n.position.clone()), vers = L || { x: F[0].case.x + 6, z: F[0].case.z + 6 }; for (const n of N) n.userData.fige = true;
       S.joue = (t) => { const u = S.t; N.forEach((n, k) => { const q = Math.max(0, u - k * 1.5) / 24; n.position.set(d[k].x + (vers.x + (vers.x - d[k].x) * 0.5 - d[k].x) * q, Math.sin(t + k) * 0.008, d[k].z + (vers.z + (vers.z - d[k].z) * 0.5 - d[k].z) * q); n.rotation.y = Math.atan2(vers.x - d[k].x, vers.z - d[k].z); n.scale.setScalar(Math.max(0.01, 1 - Math.max(0, q - 0.7) * 3)); }); if (u > 29) for (const n of N) { n.userData.fige = false; n.scale.setScalar(1); } };
       return L || F[0].case; }
-    if (genre === 'interception' && L) { const S = this.scene('marine', 28), fr = this.acteur(K.navire(K.ANTIQUE() ? 'galere' : 'fregate', ENNEMI), null, S.g), ch = [0, 1, 2, 3].map(() => this.acteur(K.navire('chaloupe', ROY), null, S.g));
+    if (genre === 'interception' && L) { const S = this.scene('marine', 28); titre(S, 'Interception en chaloupes', L); const fr = this.acteur(K.navire(K.ANTIQUE() ? 'galere' : 'fregate', ENNEMI), null, S.g), ch = [0, 1, 2, 3].map(() => this.acteur(K.navire('chaloupe', ROY), null, S.g));
       S.joue = (t, dt) => { const u = S.t; fr.position.set(L.x + 0.9, Math.sin(t) * 0.008, L.z - 0.6 + u * 0.03); fr.rotation.y = 0; if (u > 4 && Math.random() < dt * 1.2 && !K.ANTIQUE()) bordee(fr, -1); ch.forEach((o, k) => { const coule = k === 3 && u > 14; o.position.set(L.x - 1.2 + u * 0.07, coule ? -Math.min(0.08, (u - 14) * 0.02) : Math.sin(t * 2 + k) * 0.006, L.z - 0.4 + k * 0.26); o.rotation.y = Math.PI / 2; if (u > 5 && Math.random() < dt * 0.4) this.fumee(o.position.x + (Math.random() - 0.5) * 0.3, 0.02, o.position.z + (Math.random() - 0.5) * 0.3, 'steam'); }); };
       return L; }
     return null;
+  }
+
+  /** La vie d'un quartier autour de bâtiments [{ x, h, z, cle }] : promeneurs d'une porte à l'autre, linge tendu entre maisons voisines,
+   *  jour de marché un jour sur deux (étals, chalands), réverbères et allumeur qui fait sa tournée à la tombée de la nuit. */
+  quartier(bats) {
+    const K = KIT, C = K.couleurs(), S = this.scene('quartier'); K.style(this.ep); if (!bats.length) return S;
+    const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pt = (b, a = 0, k = 0.5) => [b.x + Math.sin(a) * k, b.h + 0.012, b.z + Math.cos(a) * k], antique = K.ANTIQUE();
+    const maisons = bats.filter(b => /maison|hutte|longue|domus|insula|immeuble|villa|taverne|auberge/.test(b.cle)), habits = [0x3a4a6a, 0x6a5a4a, 0x8a3a3a, 0x4a6a4a];
+    bats.forEach((b, i) => { const v = bats.find(o => o !== b && d(o, b) > 0.6 && d(o, b) < 2.3 && Math.abs(o.h - b.h) < 0.3); if (!v || i % 2) return; // promeneurs
+      const geo = i % 6 === 0 ? K.dame([0xd8a8c8, 0xa8c0d8, 0xe8dca0][i % 3]) : i % 6 === 2 ? K.enfant(habits[i % 4]) : K.perso(habits[i % 4], antique ? 0x4a3a2a : C.NOIR, antique ? C.PEAU : C.BLANC); this.acteur(geo, this.marche([pt(b, i), pt(v, i + 2)], 0.045 + (i % 3) * 0.012, false, i * 3.1), S.g); });
+    maisons.forEach((b, i) => { const v = maisons.find(o => o !== b && d(o, b) > 0.5 && d(o, b) < 1.9 && Math.abs(o.h - b.h) < 0.1); if (!v || i % 3) return; // le linge, d'une maison à sa voisine
+      const L = d(v, b); this.acteur(K.linge(), (t, dt, o) => { o.position.set((b.x + v.x) / 2, b.h + 0.2, (b.z + v.z) / 2); o.rotation.set(Math.sin(t * 1.7 + i) * 0.12, -Math.atan2(v.z - b.z, v.x - b.x), 0); o.scale.set(L / 0.14 * 0.5, 2.2, 2.2); }, S.g); });
+    const jour = new THREE.Group(); S.g.add(jour); // le jour de marché
+    for (const b of bats.filter(b => /marche|macellum|forum|halle/i.test(b.cle))) { const m = M(); for (let k = 0; k < 4; k++) K.etal(m, Math.cos(k * 1.57 + 0.4) * 0.66, Math.sin(k * 1.57 + 0.4) * 0.66, -(k * 1.57 + 0.4) + 1.57, [0xb8553a, 0x3a5a8a, 0x6a8a4a, 0xc9a24a][k]); K.tonneaux(m, 0.5, 0.5, 3); this.pose(m, b.x, b.h + 0.012, b.z, 0, jour);
+      this.acteur(geoDe(g => { for (let k = 0; k < 9; k++) { const a = k * 0.7, r = 0.52 + (k % 3) * 0.1, x = Math.cos(a) * r, z = Math.sin(a) * r; k % 3 ? g.box(0.012, 0.03, 0.009, habits[k % 4], { x, z }) : g.cone(0.012, 0.028, 6, [0xd8a8c8, 0xe8dca0][k % 2], { x, z }); g.ball(0.007, C.PEAU, { x, y: 0.037, z }, 0); } }), (t, dt, o) => { o.position.set(b.x, b.h + 0.012 + Math.abs(Math.sin(t * 5)) * 0.002, b.z); o.rotation.y = t * 0.1; }, jour);
+      this.acteur(K.charrette(0xc9a85a), this.marche([pt(b, 0, 0.9), pt(b, 2, 0.9), pt(b, 4, 0.9)], 0.04), jour); }
+    const tournee = maisons.filter((b, i) => i % 2 === 0).slice(0, 8).map((b, i) => pt(b, i * 1.3, 0.62)); // les réverbères (des torches dans l'Antiquité) et l'allumeur
+    for (const [x, y, z] of tournee) { const m = M(); antique ? K.torche(m, 0, 0, 0.12) : K.lanterne(m, 0, 0); this.pose(m, x, y - 0.012, z, 0, S.g); }
+    const allumeur = tournee.length > 1 && this.acteur(geoDe(g => { K.figurine(g, 0, 0, { habit: 0x4a4654, bas: 0x4a4654, coiffe: antique ? 'capuche' : 'tricorne', buffle: false }, 2.2); g.box(0.003, 0.12, 0.003, C.BRUN, { x: 0.02, y: 0.02 }); }), this.marche(tournee, 0.07), S.g);
+    const flamme = allumeur && this.acteur(geoDe(g => g.ball(0.012, 0xffb060, {}, 0)), (t, dt, o) => { o.visible = allumeur.visible; o.position.copy(allumeur.position); o.position.y += 0.15; o.position.x += 0.02; }, S.g, true);
+    S.joue = (t) => { jour.visible = Math.floor(t / 45) % 2 === 0 && U.uNight.value < 0.4; if (allumeur) allumeur.visible = U.uNight.value > 0.12 && U.uNight.value < 0.9; };
+    return S;
   }
 
   /** Ce qui vit dans le monde : pièces montées et acteurs. */
