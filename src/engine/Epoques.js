@@ -174,6 +174,20 @@ function antique(cle) {
   return m;
 }
 
+/** La version incendiée d'un bâtiment redessiné : le même modèle, noirci, le haut effondré, sans lumières ni animations, qui fume encore. */
+function ruine(m) {
+  const H = m.height * 0.55, P = m.body.pos, C = m.body.col, N = m.body.nor, g = new Geo();
+  for (let i = 0; i < P.length; i += 9) {
+    const y = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, h = Math.sin(P[i] * 37 + P[i + 2] * 53) * 0.5 + 0.5; // (bord d'effondrement irrégulier)
+    if (y > H * (0.6 + 0.6 * h) && y > 0.04) continue;
+    const k = 0.28 + 0.3 * Math.max(0, 1 - y / H) + 0.1 * h;
+    for (let j = 0; j < 9; j++) { g.pos.push(P[i + j]); g.nor.push(N[i + j]); g.col.push(C[i + j] * k * (j % 3 === 2 ? 0.9 : 1)); }
+  }
+  m.body = g; m.win = new Geo(); m.neon = new Geo(); m.parts = []; m.roofs = []; m.height = H;
+  m.emitters = [{ x: 0, y: 0.12, z: 0, type: 'smoke', rate: 0.8 }, { x: 0.2, y: 0.08, z: -0.2, type: 'dark', rate: 0.4 }];
+  return m;
+}
+
 // ── Le catalogue
 // [clé, nom, catégorie, habitants] : les 56 bâtiments des règles de web_royaumes, puis ceux que modeles.js dessine en plus
 const ANCIENS = [
@@ -220,7 +234,7 @@ for (const { id: ep, palier } of EPOQUES) {
     // refait : quatre variantes (cinq niveaux pour l'hôtel de ville), le côté de l'eau en +z ; la vie des quartiers de web_engine, calée sur ses propres volumes, ne s'y accroche pas
     if (R) inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, refait: true, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: 0 }), variants: cle === 'hotel' ? 5 : 4 }, (rng, v = 0) => R(rng, v, ROY));
     else inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); ANCIEN[`${ep}_${cle}`] = [cle, ep]; // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
-    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, () => ancien(cle, ep, 5, true));
+    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, R ? (rng) => ruine(R(rng, 0, ROY)) : () => ancien(cle, ep, 5, true));
   }
   inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
   for (const [cle, name, armes, genres] of REGIMENTS) inscrire(`${ep}_armee_${cle}`, { name, cat: 'militaire', epoque: ep }, () => verseGroupe(M(), maillageTroupe({ couleur: ROY, palier, armes, genres })));
