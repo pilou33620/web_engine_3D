@@ -40,9 +40,9 @@ src/engine/                   le moteur (réutilisable)
   shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
   Empire.js      les bâtiments des six époques passées redessinés pour ce moteur (variantes, détails, animations) : 71 de 1700 à 1816, dans le style de chaque époque, 12 gaulois, 13 romains ; ils remplacent ceux de web_engine
-  Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : modèles de web_engine convertis au rendu du moteur
-  Anciens.js     monde vivant des époques passées : remparts, fort assiégé, flottes, agents, tours de défense, événements
-src/anciens/                  modules de web_engine/lib/rendu copiés tels quels, et leurs remplaçants (voir « Époques »)
+  Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : le catalogue des bâtiments, armées, agents et défenses d'Empire.js, et la capitale de la démo
+  Anciens.js     monde vivant des époques passées, dessiné et animé par ce moteur : remparts, fort assiégé, flottes, agents, tours de défense, événements
+  Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
@@ -76,37 +76,20 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Bâtiments (`Epoques.js`) :** les 71 bâtiments de 1700 à 1816 dans le style de chaque époque, leur version incendiée, leur armée, les quatre agents,
   et les 40 modèles de l'Antiquité ; les tours, pièges et ennemis du tower defense de chaque ère. Ils sont instanciés comme les bâtiments du moteur.
 - **Vie :** artisans, passants, charrettes et bêtes de chaque bâtiment, ailes du moulin, drapeaux, fumées, barrière de la douane qui s'ouvre, phare qui éclaire la nuit.
-- **Monde vivant (`Anciens.js`) :** remparts de la capitale (porte sur chaque route), fort assiégé et son camp, flottes en mer, espion, agents,
-  tours qui tirent sur une colonne d'ennemis. Ce sont les modules de web_engine eux-mêmes qui tournent sur la grille du moteur (mêmes hexagones), avec ses matériaux.
-- **Vie des quartiers (`quartiers.js` de web_engine, entier) :** près du regard (caméra à moins de 30), maisons, tavernes, boulangeries, écoles, marché et mairie
-  s'animent : jour de marché, promeneurs, linge, jardinières, fenêtres et lanternes le soir, allumeur de réverbères. Elle suit les bâtiments posés ou démolis.
-- **Marine (panneau « Carte ») :** bataille navale phase par phase, abordage d'un marchand par le corsaire, départ d'une flotte vers l'horizon ; les étiquettes
-  de web_engine (effectifs, effets) sont affichées.
-- **web_engine 2.35 (branche `claude/jolly-franklin-sm7v6k`, pas encore sur son `main`) :** douze régiments en tenue propre au catalogue
-  (Garde à pied et à cheval, Highlanders, janissaires, cipayes, guerriers des Bois, uhlans, hussards ailés, cosaques, sipahis, cavaliers
-  des Plaines, fuséens) ; plantations à trois niveaux (la variante du bâtiment) ; les douze scènes de mission d'agent, réussies ou
-  manquées (`e.anciens.mission(type, reussite)`, panneau « Carte ») ; l'interception d'un cabotage en chaloupes (`e.anciens.marine('interception')`).
-  Le plateau de campagne de web_engine (rubans d'eau, mares, arbres ajourés) n'est pas repris : ce moteur a son propre terrain.
-- **Antiquité :** web_engine n'a ni remparts, ni fort, ni flotte, ni agent pour cette période. On y montre ceux de 1700 au plus bas niveau
-  (palissade, redoute de terre, corvettes), pour voir ; à remplacer quand web_engine en aura d'antiques.
-  La vie des quartiers y est aussi celle de 1700 (promeneurs, jour de marché, veilleur, torches le soir), posée sur les maisons, tavernes,
-  marchés et places antiques (`ANTIQUE` dans `Anciens.js`) ; sans fenêtres ni linge, ces modèles n'ayant pas de relevés.
+- **Monde vivant (`Anciens.js`) :** remparts de la capitale selon l'époque (palissade, muraille crénelée, remparts bastionnés ; une porte sur chaque
+  route, des sentinelles), fort assiégé (oppidum, castrum ou citadelle) avec ses batteries qui tirent, ses tentes et ses tranchées, trois flottes
+  (galères, vaisseaux, frégates, flûtes, corvette corsaire, vapeur en 1816), quatre agents, quatre tours qui tirent sur une colonne d'ennemis.
+  Tout est dessiné par ce moteur avec le kit d'`Empire.js` (`KIT`) ; plus aucun module de web_engine n'y tourne.
+- **Marine (panneau « Carte ») :** bataille navale (deux lignes, bordées, un navire coulé), abordage d'un marchand par le corsaire, départ d'une flotte
+  vers l'horizon, interception en chaloupes (`e.anciens.marine(genre)`).
+- **Missions d'agent :** douze scènes, réussies ou manquées (`e.anciens.mission(type, reussite)`, `Anciens.MISSIONS`).
+- **Ce qui n'est pas repris de web_engine :** la vie des quartiers (jour de marché, allumeur de réverbères, linge…) et les étiquettes de marine ;
+  les bâtiments redessinés portent leurs propres animations.
 - **Saisons et événements (panneau « Carte ») :** la saison change champs, vignes et arbres des bâtiments ; incendie, sacre, fête, révolte, épidémie se jouent sur la capitale.
   « Incendier » dans la fiche d'un bâtiment le remplace par sa ruine.
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
 - **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')`, ou aux couleurs d'un royaume `e.buildings.add(cell, teinter(e, 'empire_cathedrale', '#c0392b'))` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale
   et, si `e.anciens = e.add(new Anciens(e))` existe, son monde vivant ; `e.anciens.evenement('incendie', cell)` ; `setSaison(e, 0)`.
-
-### Les fichiers de `src/anciens/`
-- **Copiés tels quels de `web_engine/lib/rendu` (`npm run anciens` les recopie) :** `modeles`, `antiques`, `remparts`, `forts`, `sieges`, `guerre_commun`, `marine`,
-  `agents`, `defense`, `animations`, `chantiers`, `espions`, `chroniques`, `quartiers`, `etiquettes`, `faune` (oiseaux migrateurs, bancs de poissons), `eau` (vagues des côtes, sillages),
-  `toon0` (le `toon.js` d'origine) et `vie0` (le `vie.js` d'origine : passants, voyageurs et charrettes des routes, troupeaux et bergers, barques des rivières,
-  faune des lisières, travaux des champs, foule des villes, fenêtres la nuit).
-- **Écrits ici, pour remplacer ceux de web_engine :** `scene` (la grille du moteur vue comme les cases de web_engine), `plateau` (son terrain ; la carte d'un jeu au format de web_engine si on la donne,
-  `nouvelleCarte(carte)`, le parcellaire des champs cultivés, `majChamps`,
-  les rivières en courbes, `majRivieres`, les routes avec leurs ponts et leurs arbres d'alignement, `majRoutes`), `toon` (ses matériaux),
-  `vie` (`vie0` avec ses particules, sa météo, son heure), `modernes` (l'assembleur, sans les bâtiments modernes), `monde` (les bâtiments posés), `brouillard`, `nuit`, `traces` (presque vides).
-- Après une mise à jour : `npm run anciens`, `npm run build`, `npm test`.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.
@@ -145,8 +128,12 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   les gisements, les pics des montagnes, les liserés et les surbrillances), `meteo.js` (les temps du jeu → les douze météos du
   moteur, le cycle du jour → l'heure de `Ambiance`), `brouillard.js` (le brouillard de guerre du moteur, avec les terres connues
   à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
-- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie) :** tout le reste (bâtiments anciens et modernes, armées,
-  vie, quartiers, routes, marine, sièges, forts, espions, agents, crises, boue, nuit, faune, eau, étiquettes…) et `toon0.js`.
+- **Relais vers les modèles du moteur (`Empire.js`), sans changer les appels des jeux :** `modeles.js` (`maillageBatiment` de la Gaule à 1816,
+  `maillageArmee`, `maillageGarde`, `maillageTroupe`), `agents.js` (`maillageAgent`), `antiques.js` (`ANT` : bâtiments gaulois et romains, phalange,
+  char, légion, tortue, onagre), par `batiments.js` et `refaits.js`. Chacun réexporte le module d'origine (`modeles0.js`, `agents0.js`,
+  `antiques0.js`) pour tout le reste.
+- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie) :** le reste (bâtiments modernes, vie, quartiers, routes, marine,
+  sièges, forts, remparts, scènes de mission, crises, boue, nuit, faune, eau, étiquettes…) et `toon0.js`.
 - **Ce que le moteur a gagné pour eux :**
   - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;
   - `rectGrid(l, h)` (hex.js) : la grille rectangulaire des cartes de jeu (la cellule i est la case i), non centrée sur l'origine

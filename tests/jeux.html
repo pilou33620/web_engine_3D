@@ -9,7 +9,10 @@ import * as S from '../lib/rendu/scene.js';
 import * as P from '../lib/rendu/plateau.js';
 import { appliquerMeteo } from '../lib/rendu/meteo.js';
 import { majBrouillard } from '../lib/rendu/brouillard.js';
-import { maillageBatiment } from '../lib/rendu/batiments.js';
+import { maillageBatiment, maillageArmee, maillageGarde, maillageTroupe } from '../lib/rendu/modeles.js';
+import { maillageAgent } from '../lib/rendu/agents.js';
+import { ANT } from '../lib/rendu/antiques.js';
+import { modele, animer } from '../lib/rendu/modernes.js';
 const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
 for (let i = 0; i < N; i++) {
   const c = i % l, r = (i / l) | 0, bord = Math.min(c, r, l - 1 - c, h - 1 - r);
@@ -41,9 +44,14 @@ S.viser(...Object.values(S.posCase(ix(10, 6))).slice(0, 2), 18);
 // les bâtiments de 1700 à 1816 redessinés pour le moteur, servis aux jeux : une maison de 1789, l'hôtel de ville au niveau 3, une ruine, une clé inconnue
 const bat = (o) => { const r = maillageBatiment({ couleur: '#2f5fa8', epoque: 'empire', saison: 2, neige: 0, niveau: 0, ...o }); S.scene.add(r.mesh); let n = 0, mobiles = 0; r.mesh.traverse(x => { if (x.isMesh) { n++; if (!x.matrixAutoUpdate) mobiles++; } }); return { n, mobiles, fumees: r.anim.length, echelle: r.mesh.scale.x, rel: r.rel }; };
 const refaits = { maison: bat({ id: 1, cle: 'maison' }), hotel: bat({ id: 2, cle: 'hotel', niveau: 3 }), ruine: bat({ id: 3, cle: 'eglise', ruine: true }), autre: bat({ id: 4, cle: 'maison', epoque: 'moderne' }) };
+// armées, troupes, agents et antiques du moteur, par les mêmes appels que web_engine
+const mob = g => { let n = 0; g.traverse(x => { if (x.isMesh && !x.matrixAutoUpdate) n++; }); return n; }, boite = g => { const b = g.children[0].geometry; b.computeBoundingBox(); return +(b.boundingBox.max.x - b.boundingBox.min.x).toFixed(1); };
+const A = maillageArmee('#2f5fa8', 3), G = maillageGarde('#2f5fa8', 0), T = maillageTroupe({ couleur: '#8a2a2a', palier: 5, armes: { cav: 3, inf: 1 } }), Ag = maillageAgent({ type: 'pretre', epoque: 'romain' });
+const hutte = animer(modele(ANT.hutte, 1)), legion = modele(ANT.legion, 2), marche = modele(ANT.marcheG, 1); for (const g of [A, G, T, Ag, hutte.groupe, legion.groupe]) S.scene.add(g);
+const troupes = { armee: [mob(A), boite(A), A.scale.x], garde: [mob(G), boite(G)], troupe: [mob(T), T.userData.troupe], agent: [mob(Ag), Ag.userData.agent, Ag.userData.type], hutte: [mob(hutte.groupe), hutte.groupe.scale.x, hutte.fumees.length], legion: [mob(legion.groupe)], origine: [mob(marche.groupe), marche.groupe.children.length] };
 setTimeout(() => {
   window.__resultat = {
-    refaits,
+    refaits, troupes,
     erreurs, cases: M.grid.cells.length, centre: [M.grid.cx, M.grid.cz],
     rivieres: P.pointsRiviere().size, cascades: P.piedsCascades().length, riviereCases: M.grid.cells.filter(c => c.river).length,
     montagne: P.hauteur(ix(4, 3)), lacs: M.grid.cells.filter(c => c.lake).length, glace: M.terrain.waterUniforms.uIce.value,

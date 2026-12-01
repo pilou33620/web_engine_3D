@@ -35,6 +35,7 @@ const tests = [
   ["l'hiver : feuillus et prairies changent", R.saison === 0 && R.arbresChangent && R.solChange],
   ['marais au bord du lac, constructible', R.marais],
   ['neige du moteur et brouillard de guerre', R.meteo === 'neige' && R.brouillard],
+  ['armées, troupes, agents et antiques du moteur servis aux jeux (animés, emprise mesurable, échelle 0,1 ; le non-redessiné reste d\'origine)', R.troupes.armee[0] > 2 && R.troupes.armee[1] > 3 && R.troupes.armee[2] === 0.1 && R.troupes.garde[1] > 1 && R.troupes.troupe[0] > 0 && R.troupes.troupe[1] === true && R.troupes.agent[0] > 0 && R.troupes.agent[2] === 'pretre' && R.troupes.hutte[1] === 0.1 && R.troupes.legion[0] > 0 && R.troupes.origine[0] === 0, JSON.stringify(R.troupes)],
   ['bâtiments redessinés servis aux jeux (animés, à l\'échelle 0,1 ; ruine figée ; autre époque inchangée)', R.refaits.maison.mobiles > 3 && R.refaits.maison.echelle === 0.1 && R.refaits.maison.rel === null && R.refaits.hotel.mobiles > 3 && R.refaits.ruine.mobiles === 0 && R.refaits.ruine.fumees > 0 && R.refaits.autre.rel !== null, JSON.stringify(R.refaits)],
 ];
 let ko = 0;

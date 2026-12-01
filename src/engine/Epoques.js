@@ -1,28 +1,13 @@
 // ─────────────────────────────────────────────────────────────
-//  Époques passées : les bâtiments et les armées de web_engine (Gaule, Rome, 1700, 1750, 1789, 1816)
-//  convertis au rendu de ce moteur. Les modèles sont ceux de src/anciens/ (copies de web_engine/lib/rendu) :
-//  ici on verse leurs pièces dans le format de models.js (facettes plates, fenêtres qui s'allument la nuit,
-//  pièces animées, fumées) et on les inscrit au catalogue. Les époques modernes de web_engine ne sont pas reprises.
+//  Époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : leurs bâtiments, armées, agents et défenses, tous dessinés pour ce moteur
+//  (Empire.js), inscrits au catalogue ; et le peuplement d'une capitale d'époque.
 // ─────────────────────────────────────────────────────────────
-import * as THREE from 'three';
-import { MODELS, Geo } from './models.js';
+import { MODELS } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { hexDistance } from './hex.js';
-import { U } from './shared.js';
-import { maillageBatiment, maillageArmee, maillageTroupe, brasBarriere, PIECES_EMPIRE, QUARTIER } from '../anciens/modeles.js';
-import { animationsAncien } from '../anciens/animations.js';
-import { maillageAgent, TYPES_AGENT } from '../anciens/agents.js';
-import { tour, piege, ennemi, ERES, STYLES, ROLES, PIEGES, GENRES } from '../anciens/defense.js';
-import { CONT } from '../anciens/toon.js';
-import { climat } from '../anciens/vie.js';
-import { ANT, ANTIQUES } from '../anciens/antiques.js';
-import { lot } from '../anciens/toon.js';
 import { REFAITS, ruine, troupesDe } from './Empire.js';
 
-/** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
-const refait = (cle, ep) => REFAITS[ep]?.[cle];
-
-/** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (uniformes, armes). */
+/** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (absent : Antiquité). */
 export const EPOQUES = [
   { id: 'gaulois', an: '−52', nom: 'Gaule' },
   { id: 'romain', an: '50', nom: 'Rome' },
@@ -35,145 +20,23 @@ export const EPOQUES = [
 /** Les types du catalogue d'une époque. */
 export const typesDe = (epoque) => Object.keys(CATALOG).filter(id => (CATALOG[id].epoque || 'moderne') === epoque && !CATALOG[id].hidden);
 
-/** La saison des bâtiments de 1700 à 1816 (champs, vignes, arbres, jardins) : 0 hiver, 1 printemps, 2 été, 3 automne. */
-let SAISON = 2;
-const ANCIEN = {}; // type du catalogue → [clé de web_engine, époque] : les bâtiments de 1700 à 1816, qu'on peut teinter
-/** Le type d'un bâtiment de 1700 à 1816 aux couleurs d'un royaume (toits, drapeaux, gens) : inscrit au catalogue à la première
- *  demande (caché), puis le même. Les autres types sont rendus tels quels. */
+const ROY = '#2f5fa8';
+const ANCIEN = {}; // type du catalogue → [clé, époque] : les bâtiments de 1700 à 1816, qu'on peut teinter
+/** Le type d'un bâtiment de 1700 à 1816 aux couleurs d'un royaume (drapeaux) : inscrit au catalogue à la première demande (caché), puis le même. */
 export function teinter(engine, type, couleur) {
   const a = ANCIEN[type];
   if (!a || !couleur || couleur === ROY) return type;
   const id = `${type}~${couleur}`;
-  if (!CATALOG[id]) { const R = refait(a[0], a[1]); inscrire(id, { ...CATALOG[type], hidden: true }, R ? (rng, v = 0) => R(rng, v, couleur) : (rng, v = 4) => ancien(a[0], a[1], v + 1, false, couleur)); engine.buildings.models[id] = new Array(CATALOG[id].variants || 1); }
+  if (!CATALOG[id]) { const R = REFAITS[a[1]][a[0]]; inscrire(id, { ...CATALOG[type], hidden: true }, (rng, v = 0) => R(rng, v, couleur)); engine.buildings.models[id] = new Array(CATALOG[id].variants || 1); }
   return id;
 }
-export function setSaison(engine, s) { SAISON = climat.saison = s; engine.buildings.resetModels(); }
+/** La saison (0 hiver … 3 automne) : le terrain et la végétation la suivent (Terrain, Vegetation) ; les modèles sont réassemblés. */
+export function setSaison(engine, s) { engine.terrain?.setSeason?.(s); engine.vegetation?.setSeason?.(s); engine.buildings.resetModels(); }
 
 Object.assign(CATEGORIES, { habitat: 'Habitat', ressources: 'Ressources', artisanat: 'Artisanat', commerce: 'Commerce', services: 'Services', militaire: 'Militaire', admin: 'Expansion', batiments: 'Bâtiments', armee: 'Armée', agents: 'Agents', defense: 'Défense' });
 
-const S = 0.1; // une case de web_engine vaut 10 ; ici un hexagone a un rayon de 1
-const ROY = '#2f5fa8', VITRE = new THREE.Color(0x3a4652), LAMPE = new THREE.Color(0xffe2a8);
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _r = new THREE.Matrix4();
-const M = () => ({ body: new Geo(), win: new Geo(), neon: new Geo(), parts: [], emitters: [], height: 0.3, roofs: [] });
-
-/** Verse une géométrie de web_engine (non indexée, couleurs par sommet) dans le modèle, à l'échelle : facettes plates ; les vitres vont dans win. */
-function verse(m, g, mat = null, vitres = true, s = S, teinte = null) {
-  const P = g.attributes.position.array, C = g.attributes.color?.array || (teinte = teinte || new THREE.Color(0x888888), null);
-  for (let i = 0; i < P.length; i += 9) {
-    _a.fromArray(P, i); _b.fromArray(P, i + 3); _c.fromArray(P, i + 6);
-    if (mat) { _a.applyMatrix4(mat); _b.applyMatrix4(mat); _c.applyMatrix4(mat); }
-    _a.multiplyScalar(s); _b.multiplyScalar(s); _c.multiplyScalar(s);
-    _n.subVectors(_b, _a).cross(_c.clone().sub(_a)).normalize();
-    const vitre = vitres && C && Math.abs(C[i] - VITRE.r) + Math.abs(C[i + 1] - VITRE.g) + Math.abs(C[i + 2] - VITRE.b) < 1e-3;
-    const G = vitre ? m.win : m.body;
-    G.pos.push(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, _c.x, _c.y, _c.z);
-    for (let k = 0; k < 3; k++) { G.nor.push(_n.x, _n.y, _n.z); if (vitre) G.col.push(LAMPE.r, LAMPE.g, LAMPE.b); else if (C) G.col.push(C[i + k * 3], C[i + k * 3 + 1], C[i + k * 3 + 2]); else G.col.push(teinte.r, teinte.g, teinte.b); }
-    m.height = Math.max(m.height, _a.y, _b.y, _c.y);
-  }
-}
-
-/** Verse tout un groupe de web_engine (tour, ennemi, agent… déjà à l'échelle du plateau), figé dans sa pose de repos. */
-function verseGroupe(m, groupe) {
-  groupe.updateMatrixWorld(true);
-  groupe.traverse(o => { if (o.isMesh && o.material.visible && !o.material.transparent && !o.isInstancedMesh) verse(m, o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, o.matrixWorld, false, 1, o.material.vertexColors ? null : o.material.map ? new THREE.Color(ROY) : o.material.color); }); // (un drapeau à texture prend la couleur du royaume)
-  return m;
-}
-
-// ── Pièces animées
-let ailes = null;
-/** Les ailes du moulin (celles de monde.js) : quatre bras de bois et leurs toiles. */
-function geoAiles() {
-  if (ailes) return ailes;
-  const g = new Geo();
-  for (let j = 0; j < 4; j++) { g.box(0.05, 0.44, 0.014, 0x8b5a2b, { rz: j * Math.PI / 2 }); g.box(0.16, 0.012, 0.006, 0xe9dcc0, { x: -Math.sin(j * Math.PI / 2) * 0.3, y: Math.cos(j * Math.PI / 2) * 0.3, z: 0.01, rz: j * Math.PI / 2 }); }
-  return ailes = g.build();
-}
-let faisceau = null;
-/** Les deux faisceaux du phare : des cônes pâles, visibles la nuit. */
-const FAISCEAU = () => faisceau ||= new Geo().cone(0.05, 1.2, 6, 0xfff2b0, { rz: Math.PI / 2, x: 1.2 }).cone(0.05, 1.2, 6, 0xfff2b0, { rz: -Math.PI / 2, x: -1.2 }).build();
-/** Un drapeau qui bat au vent autour de sa hampe (k : taille). */
-function drapeau(m, x, y, z, couleur = ROY, k = 1) {
-  const geo = new Geo().box(0.22 * k, 0.13 * k, 0.006, couleur, { x: 0.11 * k, y: -0.065 * k }).build();
-  m.parts.push({ id: 'drapeau', geo, pivot: [x, y, z], move: (t, o) => o.makeRotationY(Math.sin(t * 2.2) * 0.4).setPosition(x, y, z) });
-}
-const rot = (axe, a) => axe === 'x' ? _r.makeRotationX(a) : axe === 'z' ? _r.makeRotationZ(a) : _r.makeRotationY(a);
-/** Le mouvement d'une pièce de web_engine (piece() de modernes.js, joué là-bas par animer()) : (t, matrice) → matrice locale. */
-function mouvement(p) {
-  const [x, y, z] = p.pos.map(v => v * S), ax = 'xyz'.indexOf(p.axe), f = t => Math.sin(t * p.v + p.ph);
-  const en = (o, d, dy = 0) => { const q = [x, y + dy, z]; q[ax] += d * S; return o.makeTranslation(q[0], q[1], q[2]); };
-  switch (p.a) {
-    case 'oscille': return (t, o) => o.makeTranslation(x, y, z).multiply(rot(p.axe, f(t) * p.amp));
-    case 'glisse': return (t, o) => en(o, f(t) * p.amp);
-    case 'marche': return (t, o) => en(o, f(t) * p.amp, Math.abs(Math.sin(t * 6)) * 0.3 * S);
-    case 'coule': return (t, o) => en(o, (((t * p.v + p.ph) % 1) - 0.5) * 2 * p.amp);
-    case 'pulse': return (t, o) => { const k = 1 + f(t) * p.amp; return o.makeScale(k, k, k).setPosition(x, y, z); };
-    case 'chemin': {
-      const c = p.axe, ry = []; let dernier = 0;
-      for (let k = 0; k < 2; k++) c.forEach((A, i) => { const B = c[(i + 1) % c.length]; if (B[0] !== A[0] || B[2] !== A[2]) dernier = Math.atan2(A[2] - B[2], B[0] - A[0]); ry[i] = dernier; });
-      return (t, o) => {
-        const u = ((t * p.v + p.ph) % 1) * c.length, i = Math.min(c.length - 1, u | 0), k = u - i, A = c[i], B = c[(i + 1) % c.length];
-        if (A[3] === 0) return o.makeScale(0, 0, 0);
-        return o.makeRotationY(ry[i]).setPosition((A[0] + (B[0] - A[0]) * k) * S, (A[1] + (B[1] - A[1]) * k) * S, (A[2] + (B[2] - A[2]) * k) * S);
-      };
-    }
-    case 'rare': { const j = p.pos[0] * 1.7 + p.pos[2] * 2.3; return (t, o) => (t * p.v + p.ph) % 1 < p.amp ? o.makeRotationY(Math.sin(t * 9 + j) * 0.6).setPosition(x, y + Math.abs(Math.sin(t * 12 + j)) * 0.3 * S, z) : o.makeScale(0, 0, 0); }
-    default: return (t, o) => f(t) > 0 ? o.makeTranslation(x, y, z) : o.makeScale(0, 0, 0); // clignote
-  }
-}
-
-/** Ajoute au modèle les pièces mobiles déclarées par piece() (web_engine) : chacune garde son mouvement. */
-function pieces(m, liste) {
-  for (const p of liste) {
-    const P = lot(), pm = M(); p.dessin(P);
-    for (const g of P.g) verse(pm, g, null, false);
-    if (pm.body.empty) continue;
-    const pivot = p.pos.map(v => v * S); m.height = Math.max(m.height, pivot[1] + pm.height);
-    m.parts.push(p.a === 'tourne' ? { id: p.a, geo: pm.body.build(), pivot, axis: p.axe, speed: p.v } : { id: p.a, geo: pm.body.build(), pivot, move: mouvement(p) });
-  }
-}
-
-// ── Les modèles
-/** Un bâtiment de 1700 à 1816 (modeles.js), dans le style de son époque. */
-function ancien(cle, epoque, niveau, ruine = false, couleur = ROY) {
-  const r = maillageBatiment({ cle, epoque, couleur, niveau, saison: SAISON, ruine }), m = M();
-  verse(m, r.mesh.children[0].geometry);
-  for (const a of r.anim) {
-    const [x, y, z] = a.pos.map(v => v * S);
-    if (a.type === 'fumee') m.emitters.push({ x, y, z, type: a.noire ? 'dark' : 'smoke', rate: 1.5 });
-    else if (a.type === 'cheminee') m.emitters.push({ x, y, z, type: 'exhaust', rate: 1.2 });
-    else if (a.type === 'ailes') m.parts.push({ id: 'ailes', geo: geoAiles(), pivot: [x, y, z], axis: 'z', speed: 'windfast' });
-    else if (a.type === 'drapeau') drapeau(m, x, y, z, a.couleur);
-    else if (a.type === 'barriere') { // le bras de la douane s'ouvre au passage de la charrette (même cycle que animations.js)
-      const b = M(), B = PIECES_EMPIRE.barriere; verse(b, brasBarriere(a.couleur).children[0].geometry, null, false);
-      m.parts.push({ id: 'barriere', geo: b.body.build(), pivot: [x, y, z], move: (t, o) => o.makeRotationY(-Math.PI / 2 * (1 - B.ouverte((t % B.T) / B.T))).setPosition(x, y, z) });
-    } else if (a.type === 'phare') { // la lanterne s'allume la nuit ; après 1700, deux faisceaux tournent
-      m.win.ball(0.045, 0xfff2b0, { x, y, z }, 1);
-      if (a.faisceau !== false) m.parts.push({ id: 'faisceau', geo: FAISCEAU(), glow: true, pivot: [x, y, z], move: (t, o) => U.uNight.value > 0.35 ? o.makeRotationY(t * 0.8).setPosition(x, y, z) : o.makeScale(0, 0, 0) });
-    }
-  }
-  if (ruine) m.emitters.push({ x: 0, y: 0.15, z: 0, type: 'smoke', rate: 0.8 }); // les ruines fument encore
-  else if (!QUARTIER.has(cle)) { const P = { pieces: [], fum: [] }; animationsAncien(cle, epoque, r.boites, couleur)(lot(), P); pieces(m, P.pieces); } // la vie du bâtiment (celle des maisons, tavernes, marchés… vient de quartiers.js, près du regard)
-  return m;
-}
-/** L'armée d'un royaume, à l'allure de son époque. */
-function armee(palier) {
-  const m = M();
-  verse(m, maillageArmee(ROY, palier).children[0].geometry);
-  drapeau(m, -0.04, 0.395 + 0.04, 0.01, ROY, 0.73);
-  return m;
-}
-/** Un modèle de l'Antiquité (antiques.js) : ses pièces mobiles gardent leur mouvement. */
-function antique(cle) {
-  const L = lot(), ex = { fum: [], rotors: [], courant: [], pieces: [], reflets: [], feux: [] }, m = M();
-  ANT[cle](L, ex);
-  for (const g of L.g) verse(m, g);
-  for (const [x, y, z, vapeur] of ex.fum) m.emitters.push({ x: x * S, y: y * S, z: z * S, type: 'exhaust', rate: vapeur ? 2 : 1.2 });
-  pieces(m, ex.pieces);
-  return m;
-}
-
 // ── Le catalogue
-// [clé, nom, catégorie, habitants] : les 56 bâtiments des règles de web_royaumes, puis ceux que modeles.js dessine en plus
+// [clé, nom, catégorie, habitants] : les bâtiments de 1700 à 1816
 const ANCIENS = [
   ['cabane', 'Chaumière', 'habitat', 80], ['maison', 'Maison à colombages', 'habitat', 160], ['maison_pierre', 'Maison de pierre', 'habitat', 280], ['hotel_particulier', 'Hôtel particulier', 'habitat', 450], ['immeuble', 'Immeuble ouvrier', 'habitat', 800],
   ['bucheron', 'Bûcheron', 'ressources'], ['forestier', 'Garde forestier', 'ressources'], ['carriere', 'Carrière', 'ressources'], ['ferme', 'Ferme céréalière', 'ressources'], ['champ_patates', 'Champ de pommes de terre', 'ressources'],
@@ -189,52 +52,42 @@ const ANCIENS = [
   ['caserne', 'Caserne', 'militaire'], ['haras', 'Haras', 'militaire'], ['arsenal', 'Arsenal', 'militaire'], ['tour', 'Tour de guet', 'militaire'], ['ecole_militaire', 'École militaire', 'militaire'], ['remparts', 'Bastions Vauban', 'militaire'], ['citadelle', 'Citadelle étoilée', 'militaire'],
   ['colonie', 'Colonie', 'admin'], ['hotel', 'Hôtel de ville', 'admin'],
 ];
-// Les régiments en tenue propre de web_engine 2.35 : [clé, nom, arme, tenue] (figés dans leur pose de repos, comme l'armée)
-const REGIMENTS = [
-  ['garde_pied', 'Garde à pied', { inf: 1 }, { inf: 'garde' }], ['garde_cheval', 'Garde à cheval', { cav: 1 }, { cav: 'garde' }],
-  ['highlanders', 'Highlanders', { inf: 1 }, { inf: 'highlander' }], ['janissaires', 'Janissaires', { inf: 1 }, { inf: 'janissaire' }],
-  ['cipayes', 'Cipayes', { inf: 1 }, { inf: 'turban' }], ['guerriers', 'Guerriers des Bois', { inf: 1 }, { inf: 'guerrier' }],
-  ['uhlans', 'Uhlans', { cav: 1 }, { cav: 'uhlan' }], ['hussards_ailes', 'Hussards ailés', { cav: 1 }, { cav: 'aile' }], ['cosaques', 'Cosaques', { cav: 1 }, { cav: 'cosaque' }],
-  ['sipahis', 'Sipahis', { cav: 1 }, { cav: 'turban' }], ['cavaliers_plaines', 'Cavaliers des Plaines', { cav: 1 }, { cav: 'guerrier' }], ['fuseens', 'Fuséens de Mysore', { art: 1 }, { art: 'fusees' }],
-];
+// [clé, nom] : l'Antiquité
+const GAULOIS = [['hutte', 'Maison gauloise'], ['longue', 'Maison longue'], ['chef', 'Maison du chef'], ['grenier', 'Greniers sur pilotis'], ['ferme', 'Ferme gauloise'], ['forge', 'Forge'], ['potier', 'Atelier du potier'], ['sanctuaire', 'Sanctuaire'], ['oppidum', 'Porte d’oppidum'], ['tour', 'Tour de guet'], ['taverne', 'Cervoiserie'], ['pecheurs', 'Port de pêche']];
+const ROMAINS = [['domus', 'Domus'], ['insula', 'Insula'], ['temple', 'Temple'], ['forum', 'Forum'], ['thermes', 'Thermes'], ['amphi', 'Amphithéâtre'], ['aqueduc', 'Aqueduc'], ['villa', 'Villa rustica'], ['moulin', 'Moulin à eau'], ['castrum', 'Camp romain'], ['macellum', 'Marché romain'], ['pistrinum', 'Boulangerie'], ['theatre', 'Théâtre']];
+const ARMEES_ANTIQUES = { gaulois: [['phalange', 'Phalange gauloise'], ['char', 'Char de guerre']], romain: [['legion', 'Légion'], ['tortue', 'Tortue'], ['onagre', 'Onagre et scorpion']] };
+const REGIMENTS = [['garde_pied', 'Garde à pied'], ['garde_cheval', 'Garde à cheval'], ['highlanders', 'Highlanders'], ['janissaires', 'Janissaires'], ['cipayes', 'Cipayes'], ['guerriers', 'Guerriers des Bois'], ['uhlans', 'Uhlans'], ['hussards_ailes', 'Hussards ailés'], ['cosaques', 'Cosaques'], ['sipahis', 'Sipahis'], ['cavaliers_plaines', 'Cavaliers des Plaines'], ['fuseens', 'Fuséens de Mysore']];
+const AGENTS = { espion: 'Espion', gentilhomme: 'Gentilhomme', pretre: 'Prêtre', diplomate: 'Diplomate' };
+// Les défenses : tours [rôle → nom], pièges, ennemis — à la corde dans l'Antiquité, à la poudre ensuite
+export const ROLES = ['rapide', 'zone', 'lent', 'loin'], PIEGES = ['pointes', 'boue', 'mine', 'barrage'], GENRES = ['fantassin', 'rapide', 'lourd', 'chef'];
+const DEFENSES = {
+  antique: { tours: ['Tour d’archers', 'Onagre', 'Chaudron de poix', 'Scorpion'], pieges: ['Chausse-trappes', 'Fossé boueux', 'Trou de loup', 'Abattis'], ennemis: ['Guerriers', 'Cavaliers', 'Vétérans', 'Chef de guerre'] },
+  poudre: { tours: ['Redoute des fusiliers', 'Canon', 'Pompe à bras', 'Couleuvrine'], pieges: ['Chevaux de frise', 'Marais inondé', 'Fougasse', 'Gabions'], ennemis: ['Fusiliers', 'Dragons', 'Grenadiers', 'Chef de bande'] },
+};
 const COTE = new Set(['port', 'pecheur', 'phare', 'chantier_naval', 'cale_seche', 'pecheurs']);
 const AGRICOLE = /^(ferme|champ_patates|bergerie|vignoble|plantation_.*|villa)$/, SEUL = /^(bucheron|forestier|carriere|chasseur|mine_.*|pecheur|pecheurs)$/;
 /** Famille de raccord (Liaisons.js) : les exploitations agricoles ensemble, les exploitations isolées à part, le reste d'après la catégorie. */
 const lien = cle => (AGRICOLE.test(cle) ? { lien: 'champ' } : SEUL.test(cle) ? { lien: null } : {});
 const inscrire = (id, def, modele) => { CATALOG[id] = { energy: 0, ...def }; MODELS[id] = modele; };
 
-/** Le tower defense de web_engine (defense.js) : tours (trois niveaux), pièges et ennemis de l'ère, figés dans leur pose de repos. */
-function defense(ep, ere) {
-  const E = ERES.find(e => e.cle === ere), N = STYLES[E.style];
-  for (const role of ROLES) inscrire(`${ep}_tour_${role}`, { name: N.tours[role][0], cat: 'defense', epoque: ep, variants: 3 }, (rng, v = 0) => verseGroupe(M(), tour(role, ere, v + 1).groupe));
-  PIEGES.forEach((role, k) => inscrire(`${ep}_piege_${role}`, { name: N.pieges[k], cat: 'defense', epoque: ep }, () => verseGroupe(M(), piege(role, ere).groupe)));
-  for (const genre of GENRES) inscrire(`${ep}_ennemi_${genre}`, { name: N.ennemis[genre], cat: 'defense', epoque: ep }, () => verseGroupe(M(), ennemi(genre, ere).groupe));
-}
 for (const { id: ep, palier } of EPOQUES) {
-  if (!palier) continue;
-  for (const [cle, name, cat, pop] of ANCIENS) {
-    // l'hôtel de ville a cinq niveaux : autant de variantes
-    const R = refait(cle, ep);
-    // refait : quatre variantes (cinq niveaux pour l'hôtel de ville), le côté de l'eau en +z ; la vie des quartiers de web_engine, calée sur ses propres volumes, ne s'y accroche pas
-    if (R) inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, refait: true, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: 0 }), variants: cle === 'hotel' ? 5 : 4 }, (rng, v = 0) => R(rng, v, ROY));
-    else inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: Math.PI / 2 }), ...(cle === 'hotel' && { variants: 5 }), ...(/^plantation_/.test(cle) && { variants: 3 }) }, (rng, v = 4) => ancien(cle, ep, v + 1)); ANCIEN[`${ep}_${cle}`] = [cle, ep]; // (variante = niveau : mairie de 1 à 5, plantation de 1 à 3)
-    inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, R ? (rng) => ruine(R(rng, 0, ROY)) : () => ancien(cle, ep, 5, true));
+  if (ep === 'moderne') continue;
+  const B = REFAITS[ep], T = troupesDe(ep), troupe = (suffixe, def) => inscrire(`${ep}_${suffixe}`, { epoque: ep, ...def }, (rng, v = 0) => T[suffixe](rng, v, ROY));
+  // les bâtiments : quatre variantes (cinq niveaux pour l'hôtel de ville, la maison du chef, le forum), le côté de l'eau en +z
+  for (const [cle, name, cat, pop] of palier ? ANCIENS : (ep === 'gaulois' ? GAULOIS : ROMAINS).map(([c, n]) => [c, n, 'batiments'])) {
+    inscrire(`${ep}_${cle}`, { name, cat, pop, epoque: ep, refait: true, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: 0 }), variants: /^(hotel|chef|forum)$/.test(cle) ? 5 : 4 }, (rng, v = 0) => B[cle](rng, v, ROY));
+    if (palier) { ANCIEN[`${ep}_${cle}`] = [cle, ep]; inscrire(`${ep}_${cle}_ruine`, { name: `${name} (incendié)`, cat, epoque: ep, hidden: true, ...lien(cle) }, (rng) => ruine(B[cle](rng, 0, ROY))); }
   }
-  inscrire(`${ep}_armee`, { name: 'Armée', cat: 'militaire', epoque: ep }, () => armee(palier));
-  for (const [cle, name, armes, genres] of REGIMENTS) inscrire(`${ep}_armee_${cle}`, { name, cat: 'militaire', epoque: ep }, () => verseGroupe(M(), maillageTroupe({ couleur: ROY, palier, armes, genres })));
-  const NOMS = { espion: 'Espion', gentilhomme: 'Gentilhomme', pretre: 'Prêtre', diplomate: 'Diplomate' };
-  for (const type of TYPES_AGENT) inscrire(`${ep}_agent_${type}`, { name: NOMS[type], cat: 'agents', epoque: ep }, () => verseGroupe(M(), maillageAgent({ type, couleur: ROY, epoque: ep })));
-  defense(ep, ep);
+  // armées, régiments, agents
+  if (palier) { troupe('armee', { name: 'Armée', cat: 'militaire' }); for (const [cle, name] of REGIMENTS) troupe('armee_' + cle, { name, cat: 'militaire' }); }
+  else for (const [cle, name] of ARMEES_ANTIQUES[ep]) troupe(cle, { name, cat: 'armee' });
+  for (const [type, name] of Object.entries(AGENTS)) troupe('agent_' + type, { name, cat: 'agents' });
+  // défenses
+  const D = DEFENSES[palier ? 'poudre' : 'antique'];
+  ROLES.forEach((role, k) => troupe('tour_' + role, { name: D.tours[k], cat: 'defense', variants: 3 }));
+  PIEGES.forEach((role, k) => troupe('piege_' + role, { name: D.pieges[k], cat: 'defense' }));
+  GENRES.forEach((genre, k) => troupe('ennemi_' + genre, { name: D.ennemis[k], cat: 'defense' }));
 }
-for (const { cle, nom, groupe } of ANTIQUES) {
-  const ep = groupe.includes('aul') ? 'gaulois' : 'romain';
-  const R = refait(cle, ep); // (chef et forum : cinq niveaux, comme l'hôtel de ville)
-  inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: R ? 0 : Math.PI / 2 }), ...(R && { refait: true, variants: /^(chef|forum)$/.test(cle) ? 5 : 4 }) }, R ? (rng, v = 0) => R(rng, v, ROY) : () => antique(cle));
-}
-defense('gaulois', 'antiquite'); defense('romain', 'antiquite');
-// Armées, régiments, agents, tours, pièges et ennemis : les figurines dessinées pour ce moteur remplacent celles de web_engine (mêmes types, mêmes noms)
-for (const { id: ep } of EPOQUES) { if (ep === 'moderne') continue; const T = troupesDe(ep); for (const [suffixe, modele] of Object.entries(T)) if (CATALOG[`${ep}_${suffixe}`]) MODELS[`${ep}_${suffixe}`] = (rng, v = 0) => modele(rng, v, ROY); }
-
 
 /** Peuple la carte pour une époque passée : une capitale où chaque bâtiment de l'époque est posé une fois, ses chemins, ses armées,
  *  puis le monde vivant (engine.anciens) : remparts, fort assiégé, flottes, espion, agents, tours de défense. */

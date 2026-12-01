@@ -16,8 +16,11 @@ La page du jeu : `<canvas id="carte">`, `<div id="etiquettes">`, `<div id="eclai
 Les modules importent three.js par des chemins relatifs : pas besoin d'importmap (un jeu qui en a un pour ses propres scripts le fait
 pointer sur `graphismes/three/three.module.js`, le même fichier).
 
-## Bâtiments de 1700 à 1816
-`rendu/batiments.js` sert aux jeux les bâtiments redessinés pour le moteur (`engine/Empire.js`) à la place de ceux de `modeles.js`, avec le même contrat
-(`maillageBatiment` → `{ mesh, anim, boites, rel }`) : quatre variantes par type (fixées par l'identifiant du bâtiment), l'hôtel de ville selon son niveau,
-pièces animées, fenêtres allumées la nuit, ruine noircie. `rel` vaut `null` : la vie des quartiers, calée sur les anciens volumes, ne s'y accroche pas.
-Les clés ou époques sans modèle redessiné passent par `modeles.js`, inchangé.
+## Modèles du moteur servis aux jeux
+Les appels de web_engine ne changent pas ; ils rendent les modèles redessinés pour le moteur (`engine/Empire.js`) :
+- `rendu/modeles.js` : `maillageBatiment` → `{ mesh, anim, boites, rel }` de la Gaule à 1816 (quatre variantes par type, fixées par l'identifiant du
+  bâtiment, l'hôtel de ville selon son niveau, pièces animées, fenêtres allumées la nuit, ruine noircie ; `rel` vaut `null` : la vie des quartiers
+  ne s'y accroche pas) ; `maillageArmee`, `maillageGarde`, `maillageTroupe` (l'époque dessinée suit le palier militaire) ;
+- `rendu/agents.js` : `maillageAgent` (les scènes de mission restent celles de web_engine) ;
+- `rendu/antiques.js` : `ANT` (bâtiments gaulois et romains, phalange, char, légion, tortue, onagre), toujours par `modele(ANT.cle, graine)`.
+Ce qui n'est pas redessiné passe par les modules d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`), inchangés.

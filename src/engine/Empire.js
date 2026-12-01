@@ -1486,3 +1486,21 @@ Object.assign(TROUPES, {
 });
 /** Les troupes, agents et défenses d'une époque : suffixe du type → (rng, variante, couleur) → modèle. */
 export const troupesDe = (ep) => Object.fromEntries(Object.keys(TROUPES).map(cle => [cle, (rng, v, couleur) => { style(ep); return TROUPES[cle](rng, v, couleur); }]));
+
+// ─────────────────────────────────────────────────────────────
+//  Navires, et le kit prêté au monde vivant (Anciens.js) : personnages, attelages, ouvrages.
+// ─────────────────────────────────────────────────────────────
+/** Un navire posé sur sa ligne de flottaison, la proue vers +z : 'vaisseau', 'fregate', 'corvette', 'flute' (marchand), 'vapeur', 'galere', 'chaloupe'. */
+const navire = (genre = 'fregate', couleur = '#2f5fa8') => geoDe(g => {
+  const N = { vaisseau: [0.36, 0.1, 3, 2], fregate: [0.3, 0.085, 3, 1], corvette: [0.22, 0.07, 2, 1], flute: [0.26, 0.1, 2, 0], vapeur: [0.3, 0.08, 1, 1], galere: [0.3, 0.06, 1, 0], chaloupe: [0.09, 0.03, 0, 0] }[genre] || [0.3, 0.085, 3, 1], [L, l, mats, ponts] = N, pav = new THREE.Color(couleur).getHex();
+  const coque = genre === 'flute' ? 0x8a5a3a : genre === 'galere' ? 0x9a6a42 : 0x4a3a2a; g.box(l, 0.05, L * 0.8, coque, { y: -0.012 }); g.box(l * 0.7, 0.05, L * 0.16, coque, { y: -0.008, z: L * 0.46 }); g.box(l * 0.9, 0.04, L * 0.14, coque, { y: 0.03, z: -L * 0.36 }); g.box(l * 0.86, 0.004, L * 0.78, 0xb89a6a, { y: 0.038 });
+  if (genre === 'chaloupe') { for (let k = 0; k < 4; k++) { g.box(0.008, 0.02, 0.008, 0x3a5a8a, { x: (k % 2 ? 1 : -1) * 0.008, y: 0.03, z: -0.02 + (k >> 1) * 0.03 }); g.box(0.05, 0.002, 0.004, BOIS, { x: (k % 2 ? 1 : -1) * 0.03, y: 0.03, z: -0.02 + (k >> 1) * 0.03 }); } return; }
+  for (let p = 0; p < ponts; p++) { g.box(l + 0.004, 0.012, L * 0.74, p % 2 ? 0xe2c25a : 0xd8b84a, { y: 0.0 + p * 0.018 }); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) g.box(0.004, 0.008, 0.012, NOIR, { x: s * (l / 2 + 0.003), y: 0.002 + p * 0.018, z: -L * 0.3 + k * L * 0.12 }); }                     // lisses et sabords
+  if (genre === 'galere') { for (let k = 0; k < 7; k++) for (const s of [-1, 1]) g.box(0.07, 0.003, 0.004, BOIS, { x: s * (l / 2 + 0.03), y: 0.01, z: -L * 0.3 + k * L * 0.1, rz: -s * 0.3 }); g.cone(0.014, 0.05, 5, 0xb8bcc6, { y: -0.005, z: L * 0.56, rx: Math.PI / 2 }); }                           // rames, éperon
+  if (genre === 'vapeur') { g.cyl(0.016, 0.02, 0.12, 8, NOIR, { y: 0.04, z: -0.02 }); for (const s of [-1, 1]) g.cyl(0.04, 0.04, 0.016, 10, 0x8a2a2a, { x: s * (l / 2 + 0.008), y: 0.01, rz: Math.PI / 2 }); }                                                                                     // cheminée, roues à aubes
+  for (let k = 0; k < mats; k++) { const z = mats === 1 ? (genre === 'vapeur' ? 0.08 : 0) : -L * 0.26 + k * L * 0.52 / (mats - 1), h = L * (genre === 'galere' ? 0.5 : 0.78) * (k === 1 || mats < 3 ? 1 : 0.86); g.cyl(0.004, 0.006, h, 5, BOIS, { y: 0.04, z });
+    g.box(l * 1.5, h * 0.3, 0.004, 0xf0ead8, { y: 0.07, z: z + 0.006 }); if (genre !== 'galere' && genre !== 'vapeur') { g.box(l * 1.2, h * 0.24, 0.004, 0xf0ead8, { y: 0.08 + h * 0.34, z: z + 0.006 }); if (genre !== 'corvette') g.box(l * 0.9, h * 0.16, 0.004, 0xf0ead8, { y: 0.09 + h * 0.62, z: z + 0.006 }); } }
+  if (mats) { g.box(0.003, 0.003, L * 0.3, BOIS, { y: 0.07, z: L * 0.6, rx: -0.3 }); g.box(0.004, 0.05, 0.05, 0xf0ead8, { y: 0.08, z: L * 0.5, rx: -0.6 }); g.box(0.04, 0.026, 0.003, pav, { x: 0.02, y: 0.1, z: -L * 0.42 }); g.box(0.003, 0.08, 0.003, BOIS, { y: 0.05, z: -L * 0.42 }); }           // beaupré, foc, pavillon
+});
+/** Les aides du kit, pour qui dessine le monde vivant : appeler KIT.style(époque) avant de s'en servir. */
+export const KIT = { style, tenue, ANTIQUE, figurine, cavalierF, monture, piece, perso, dame, soldat, enfant, charrette, carrosse, peloton, cavalier, centurie, legionnaire, canon, oiseaux, navire, rempart, palissade, torche, feu, tonneaux, caisses, sacs, drapeau, couleurs: () => ({ BLEU, BLANC, ROUGE, OR, NOIR, BOIS, BRUN, PIERRE, FER, PEAU, CHAUME, MURS }) };
