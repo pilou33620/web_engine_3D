@@ -15,3 +15,9 @@ les graphismes se modifient dans web_engine_3D (`src/`), puis `npm run lib`, pui
 La page du jeu : `<canvas id="carte">`, `<div id="etiquettes">`, `<div id="eclair">` et la feuille `graphismes/rendu/rendu.css`.
 Les modules importent three.js par des chemins relatifs : pas besoin d'importmap (un jeu qui en a un pour ses propres scripts le fait
 pointer sur `graphismes/three/three.module.js`, le même fichier).
+
+## Bâtiments de 1700 à 1816
+`rendu/batiments.js` sert aux jeux les bâtiments redessinés pour le moteur (`engine/Empire.js`) à la place de ceux de `modeles.js`, avec le même contrat
+(`maillageBatiment` → `{ mesh, anim, boites, rel }`) : quatre variantes par type (fixées par l'identifiant du bâtiment), l'hôtel de ville selon son niveau,
+pièces animées, fenêtres allumées la nuit, ruine noircie. `rel` vaut `null` : la vie des quartiers, calée sur les anciens volumes, ne s'y accroche pas.
+Les clés ou époques sans modèle redessiné passent par `modeles.js`, inchangé.

@@ -9,6 +9,7 @@ import * as S from '../lib/rendu/scene.js';
 import * as P from '../lib/rendu/plateau.js';
 import { appliquerMeteo } from '../lib/rendu/meteo.js';
 import { majBrouillard } from '../lib/rendu/brouillard.js';
+import { maillageBatiment } from '../lib/rendu/batiments.js';
 const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
 for (let i = 0; i < N; i++) {
   const c = i % l, r = (i / l) | 0, bord = Math.min(c, r, l - 1 - c, h - 1 - r);
@@ -37,8 +38,12 @@ P.majEtat(etat(0, 0.8));
 appliquerMeteo({ genre: 'neige', pluie: 0.6, vent: 0.3, temperature: -6, direction: 0, neige_sol: 0.8 }, 0);
 majBrouillard({ explore: C.terrain.map((t, i) => i % l < 15), visible: C.terrain.map((t, i) => i % l < 10) });
 S.viser(...Object.values(S.posCase(ix(10, 6))).slice(0, 2), 18);
+// les bâtiments de 1700 à 1816 redessinés pour le moteur, servis aux jeux : une maison de 1789, l'hôtel de ville au niveau 3, une ruine, une clé inconnue
+const bat = (o) => { const r = maillageBatiment({ couleur: '#2f5fa8', epoque: 'empire', saison: 2, neige: 0, niveau: 0, ...o }); S.scene.add(r.mesh); let n = 0, mobiles = 0; r.mesh.traverse(x => { if (x.isMesh) { n++; if (!x.matrixAutoUpdate) mobiles++; } }); return { n, mobiles, fumees: r.anim.length, echelle: r.mesh.scale.x, rel: r.rel }; };
+const refaits = { maison: bat({ id: 1, cle: 'maison' }), hotel: bat({ id: 2, cle: 'hotel', niveau: 3 }), ruine: bat({ id: 3, cle: 'eglise', ruine: true }), autre: bat({ id: 4, cle: 'maison', epoque: 'moderne' }) };
 setTimeout(() => {
   window.__resultat = {
+    refaits,
     erreurs, cases: M.grid.cells.length, centre: [M.grid.cx, M.grid.cz],
     rivieres: P.pointsRiviere().size, cascades: P.piedsCascades().length, riviereCases: M.grid.cells.filter(c => c.river).length,
     montagne: P.hauteur(ix(4, 3)), lacs: M.grid.cells.filter(c => c.lake).length, glace: M.terrain.waterUniforms.uIce.value,

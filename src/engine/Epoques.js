@@ -17,11 +17,9 @@ import { CONT } from '../anciens/toon.js';
 import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
-import { batimentsDe, antiquesDe } from './Empire.js';
+import { REFAITS, ruine } from './Empire.js';
 
 /** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
-const REFAITS = Object.fromEntries(['ancien', 'lumieres', 'empire', 'industrie'].map(ep => [ep, batimentsDe(ep)]));
-REFAITS.gaulois = antiquesDe('gaulois'); REFAITS.romain = antiquesDe('romain');
 const refait = (cle, ep) => REFAITS[ep]?.[cle];
 
 /** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (uniformes, armes). */
@@ -171,20 +169,6 @@ function antique(cle) {
   for (const g of L.g) verse(m, g);
   for (const [x, y, z, vapeur] of ex.fum) m.emitters.push({ x: x * S, y: y * S, z: z * S, type: 'exhaust', rate: vapeur ? 2 : 1.2 });
   pieces(m, ex.pieces);
-  return m;
-}
-
-/** La version incendiée d'un bâtiment redessiné : le même modèle, noirci, le haut effondré, sans lumières ni animations, qui fume encore. */
-function ruine(m) {
-  const H = m.height * 0.55, P = m.body.pos, C = m.body.col, N = m.body.nor, g = new Geo();
-  for (let i = 0; i < P.length; i += 9) {
-    const y = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, h = Math.sin(P[i] * 37 + P[i + 2] * 53) * 0.5 + 0.5; // (bord d'effondrement irrégulier)
-    if (y > H * (0.6 + 0.6 * h) && y > 0.04) continue;
-    const k = 0.28 + 0.3 * Math.max(0, 1 - y / H) + 0.1 * h;
-    for (let j = 0; j < 9; j++) { g.pos.push(P[i + j]); g.nor.push(N[i + j]); g.col.push(C[i + j] * k * (j % 3 === 2 ? 0.9 : 1)); }
-  }
-  m.body = g; m.win = new Geo(); m.neon = new Geo(); m.parts = []; m.roofs = []; m.height = H;
-  m.emitters = [{ x: 0, y: 0.12, z: 0, type: 'smoke', rate: 0.8 }, { x: 0.2, y: 0.08, z: -0.2, type: 'dark', rate: 0.4 }];
   return m;
 }
 

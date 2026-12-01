@@ -35,6 +35,7 @@ const tests = [
   ["l'hiver : feuillus et prairies changent", R.saison === 0 && R.arbresChangent && R.solChange],
   ['marais au bord du lac, constructible', R.marais],
   ['neige du moteur et brouillard de guerre', R.meteo === 'neige' && R.brouillard],
+  ['bâtiments redessinés servis aux jeux (animés, à l\'échelle 0,1 ; ruine figée ; autre époque inchangée)', R.refaits.maison.mobiles > 3 && R.refaits.maison.echelle === 0.1 && R.refaits.maison.rel === null && R.refaits.hotel.mobiles > 3 && R.refaits.ruine.mobiles === 0 && R.refaits.ruine.fumees > 0 && R.refaits.autre.rel !== null, JSON.stringify(R.refaits)],
 ];
 let ko = 0;
 for (const [nom, ok, info] of tests) { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${nom}${ok || !info ? '' : ' : ' + info}`); if (!ok) ko++; }

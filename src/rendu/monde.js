@@ -2,7 +2,8 @@
 // et, par remparts.js, sieges.js et forts.js : remparts des villes, sièges, forts d'armée et retranchements.
 // Joue aussi le mois sous les yeux du joueur : marches des armées, batailles, assauts et redditions.
 import { THREE, scene, posCase, voisins, chaqueImage, lerp, hache } from './scene.js';
-import { maillageBatiment, maillageChantier, maillageArmee, maillageGarde, palierDe, brasBarriere, PIECES_EMPIRE } from './modeles.js';
+import { maillageBatiment } from './batiments.js'; // (les bâtiments redessinés pour le moteur ; les autres viennent de modeles.js)
+import { maillageChantier, maillageArmee, maillageGarde, palierDe, brasBarriere, PIECES_EMPIRE } from './modeles.js';
 import { dessus, solEn, hauteurEn, carte, degager } from './plateau.js';
 import { toon, lot, put, fige } from './toon.js';
 import { etiquette, balayer, banniere, effet, deplacer, masquer } from './etiquettes.js';
@@ -123,7 +124,7 @@ export function synchroniser(etat) {
     const ex = batis.get(b.id);
     if (ex && ex.cle === cle) continue;
     if (ex) { groupe.remove(ex.mesh); if (ex.chantier) { groupe.remove(ex.chantier); ex.chantier.clear(); } viderParts(b.id); }  // clear : les ouvriers du chantier cessent d'être animés
-    const { mesh, anim, boites, rel } = maillageBatiment({ cle: b.cle, couleur: couleurs[b.proprio], epoque: etat.epoque.cle, saison: etat.saison, neige: etat.meteo.neige_sol, niveau, ruine });
+    const { mesh, anim, boites, rel } = maillageBatiment({ id: b.id, cle: b.cle, couleur: couleurs[b.proprio], epoque: etat.epoque.cle, saison: etat.saison, neige: etat.meteo.neige_sol, niveau, ruine });
     const { x, z } = posCase(b.case), y = dessus(b.case);
     mesh.position.set(x, y, z);
     mesh.rotation.y = b.face || 0;
