@@ -17,7 +17,7 @@ import { CONT } from '../anciens/toon.js';
 import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
-import { REFAITS, ruine } from './Empire.js';
+import { REFAITS, ruine, troupesDe } from './Empire.js';
 
 /** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
 const refait = (cle, ep) => REFAITS[ep]?.[cle];
@@ -232,6 +232,9 @@ for (const { cle, nom, groupe } of ANTIQUES) {
   inscrire(`${ep}_${cle}`, { name: nom.replace(/ \(.*/, ''), cat: groupe.startsWith('Arm') ? 'armee' : 'batiments', epoque: ep, ...lien(cle), ...(COTE.has(cle) && { rule: 'coast', quai: R ? 0 : Math.PI / 2 }), ...(R && { refait: true, variants: /^(chef|forum)$/.test(cle) ? 5 : 4 }) }, R ? (rng, v = 0) => R(rng, v, ROY) : () => antique(cle));
 }
 defense('gaulois', 'antiquite'); defense('romain', 'antiquite');
+// Armées, régiments, agents, tours, pièges et ennemis : les figurines dessinées pour ce moteur remplacent celles de web_engine (mêmes types, mêmes noms)
+for (const { id: ep } of EPOQUES) { if (ep === 'moderne') continue; const T = troupesDe(ep); for (const [suffixe, modele] of Object.entries(T)) if (CATALOG[`${ep}_${suffixe}`]) MODELS[`${ep}_${suffixe}`] = (rng, v = 0) => modele(rng, v, ROY); }
+
 
 /** Peuple la carte pour une époque passée : une capitale où chaque bâtiment de l'époque est posé une fois, ses chemins, ses armées,
  *  puis le monde vivant (engine.anciens) : remparts, fort assiégé, flottes, espion, agents, tours de défense. */
