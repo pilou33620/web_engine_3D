@@ -20,7 +20,8 @@ for (const ep of eres) {
     let modeles = 0; for (const id of Object.keys(B.models)) if (id.startsWith(ep + '_')) for (let v = 0; v < B.models[id].length; v++) { B.model(id, v); modeles++; }
     let maillages = 0; hexa.scene.getObjectByName('anciens').traverse(o => { if (o.isMesh) maillages++; });
     const evts = E && E.villes.length ? ['incendie', 'couronnement', 'fete', 'revolte', 'epidemie', 'calme'].filter(g => A.evenement(g)).length : 0;
-    return { bat: B.items.size, types: new Set([...B.items.values()].map(i => i.type)).size, modeles, maillages, evts,
+    let pieces = 0; for (const t in B.meshes) for (const m of B.meshes[t]) if (m?.list?.length) pieces += m.parts.length; // pièces animées des bâtiments posés
+    return { pieces, bat: B.items.size, types: new Set([...B.items.values()].map(i => i.type)).size, modeles, maillages, evts,
       remparts: E?.villes[0]?.fortif || 0, forts: E?.forts.length || 0, sieges: E?.sieges.length || 0, flottes: E?.flottes.length || 0,
       liaisons: hexa.liaisons.n, pylones: hexa.power.pylons.filter(q => { const c = hexa.grid.at(q.x, q.z); return c.road || c.rail; }).length, /* pylônes sur une route ou une voie */ nPylones: hexa.power.pylons.length, agents: A.agents.length, tours: A.tours.length, ennemis: A.ennemis.length, ere: document.querySelector('#ere').textContent };
   }, ep);
@@ -45,7 +46,7 @@ for (const ep of eres) {
     await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/${ep}-${quoi}.png` });
   }
   const attendu = { gaulois: 20, romain: 20, ancien: 71, lumieres: 71, empire: 71, industrie: 71, moderne: 10 }[ep];
-  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 && n.quartiers > 0 && n.persos > 0 && n.missions === 12 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && n.quartiers > 0 && n.persos > 0 && n.marine === 4 && n.missions === 12));
+  const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 && n.quartiers > 0 && n.persos > 0 && n.missions === 12 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && (ep === 'empire' ? n.pieces > 150 : n.quartiers > 0 && n.persos > 0) /* 1789 : bâtiments redessinés ici (Empire.js), avec leurs propres animations au lieu de la vie des quartiers de web_engine */ && n.marine === 4 && n.missions === 12));
   const ok = !errs.length && n.types >= attendu - 6 && vivant && n.liaisons.joints > 5 && n.liaisons.places > 0 && n.liaisons.bordures > 0 && n.liaisons.acces > 0 && n.pylones === 0 && (ep !== 'moderne' || n.nPylones >= 2);
   if (!ok) echec = 1;
   console.log(ok ? 'OK ' : 'ÉCHEC', ep, JSON.stringify(n), errs.slice(0, 3).join(' | '));
