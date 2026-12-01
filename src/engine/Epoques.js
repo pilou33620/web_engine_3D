@@ -17,10 +17,10 @@ import { CONT } from '../anciens/toon.js';
 import { climat } from '../anciens/vie.js';
 import { ANT, ANTIQUES } from '../anciens/antiques.js';
 import { lot } from '../anciens/toon.js';
-import { EMPIRE } from './Empire.js';
+import { batimentsDe } from './Empire.js';
 
 /** Les bâtiments d'une époque redessinés pour ce moteur (Empire.js) : ils remplacent le modèle de web_engine, ruines exceptées. */
-const REFAITS = { empire: EMPIRE };
+const REFAITS = Object.fromEntries(['ancien', 'lumieres', 'empire', 'industrie'].map(ep => [ep, batimentsDe(ep)]));
 const refait = (cle, ep) => REFAITS[ep]?.[cle];
 
 /** Les époques, dans l'ordre du temps. palier : l'allure de l'armée (uniformes, armes). */

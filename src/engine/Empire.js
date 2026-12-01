@@ -7,9 +7,21 @@ import * as THREE from 'three';
 import { U } from './shared.js';
 import { Geo, nouveauModele as M, rot, geoDe, passant, trajet, tour6, monte, balance, helice, animer as A } from './models.js';
 
-const MURS = [0xe9e0ca, 0xddd3bc, 0xefe7d6, 0xe6d2b0, 0xf2e6cc], ARDOISE = [0x5d6f80, 0x58606c, 0x6a7a8c], TUILE = [0xc4493a, 0xb8553a, 0xcf6a45];
-const VOLETS = [0x6f8f6a, 0x7a95b0, 0x9a5a4a, 0xe8e2d8, 0x5a7a8a], CHAUME = [0xc9a85a, 0xb8964a, 0xd4b468];
-const BOIS = 0x8a5a3a, BRUN = 0x5b3a1e, PIERRE = 0xbcb6a8, PAVE = 0xb9ad94, NOIR = 0x3d3a44, OR = 0xe2b84a, VITRE = 0xffe2a8, VERT = 0x7fb23c, BUIS = 0x4f8a3a, EAU = 0x5fc0ee, FER = 0x4a4654, BLEU = 0x2f5fa8, BLANC = 0xf4f1ea, ROUGE = 0xc8402f;
+let MURS = [0xe9e0ca, 0xddd3bc, 0xefe7d6, 0xe6d2b0, 0xf2e6cc], ARDOISE = [0x5d6f80, 0x58606c, 0x6a7a8c], TUILE = [0xc4493a, 0xb8553a, 0xcf6a45];
+let VOLETS = [0x6f8f6a, 0x7a95b0, 0x9a5a4a, 0xe8e2d8, 0x5a7a8a], CHAUME = [0xc9a85a, 0xb8964a, 0xd4b468];
+const BOIS = 0x8a5a3a, BRUN = 0x5b3a1e, PIERRE = 0xbcb6a8, PAVE = 0xb9ad94, NOIR = 0x3d3a44, OR = 0xe2b84a, VITRE = 0xffe2a8, VERT = 0x7fb23c, BUIS = 0x4f8a3a, EAU = 0x5fc0ee, FER = 0x4a4654, BLANC = 0xf4f1ea, ROUGE = 0xc8402f;
+let BLEU = 0x2f5fa8;                                  // l'habit des soldats et des gardes
+let FORME = 'mansarde', COLOMB = 0, BRIQUE = [0xb7634a, 0xa8553c, 0xc07a5a], DRAPEAU = [0x2f5fa8, BLANC, ROUGE];
+
+/** Le style de chaque époque qui partage ces bâtiments : murs, toits (« ARDOISE » : le toit des beaux bâtiments), volets, forme de toit par défaut,
+ *  part de colombages, brique des ateliers, habit des soldats, drapeau. Les modèles lisent ces valeurs au moment où on les assemble. */
+const STYLES = {
+  ancien: { MURS: [0xf1e4c4, 0xead7b0, 0xf6eedb, 0xe6d2b0], ARDOISE: [0xa8553a, 0xb8903f, 0x8a5a3a], TUILE: [0xc9a14f, 0xb8903f, 0xa8553a], VOLETS: [0x5b3a1e, 0x7a5a3a, 0x6f8f6a, 0x8a3a2a], CHAUME: [0xc9a85a, 0xb8964a, 0xd4b468], FORME: 'pignon', COLOMB: 0.6, BRIQUE: [0xc9a880, 0xd9c9a8, 0xb89a70], BLEU: 0xd8d2c8, DRAPEAU: [BLANC, 0xe2b84a, BLANC] },
+  lumieres: { MURS: [0xf6eedb, 0xf1e2c2, 0xfaf6ee, 0xf2e0c8], ARDOISE: [0xd9573b, 0x6a7a8c, 0xc4493a], TUILE: [0xd9573b, 0xe07a3a, 0xc4493a], VOLETS: [0x7a95b0, 0x6f8f6a, 0xe8e2d8, 0x9aa8b8], CHAUME: [0xc9a85a, 0xb8964a, 0xd4b468], FORME: 'croupe', COLOMB: 0.2, BRIQUE: [0xd9c9a8, 0xc9a880, 0xe6d2b0], BLEU: 0xe8e2d8, DRAPEAU: [BLANC, 0xe2b84a, BLANC] },
+  empire: { MURS, ARDOISE, TUILE, VOLETS, CHAUME, FORME, COLOMB, BRIQUE, BLEU, DRAPEAU },
+  industrie: { MURS: [0xb7634a, 0xa8553c, 0xc07a5a, 0xc9a880, 0xd8cdb4], ARDOISE: [0x58606c, 0x5d6f80, 0x6b6470], TUILE: [0x8a4a3a, 0x9a5a45, 0x6b6470], VOLETS: [0x4a5a4a, 0x5a6a7a, 0x3d3a44, 0xe8e2d8], CHAUME: [0xb8964a, 0xa8864a, 0xc9a85a], FORME: 'pignon', COLOMB: 0, BRIQUE: [0xa8553c, 0x9a4a36, 0xb7634a], BLEU: 0x2a3f7a, DRAPEAU: [0x2f5fa8, BLANC, ROUGE] },
+};
+function style(ep) { const S = STYLES[ep]; ({ MURS, ARDOISE, TUILE, VOLETS, CHAUME, FORME, COLOMB, BRIQUE, BLEU, DRAPEAU } = S); }
 const ROY = '#2f5fa8';
 
 // ── Le kit
@@ -42,9 +54,9 @@ function fenetres(F, w, d, y, h, cols, rows, volet, lx = 0, lz = 0, cotes = [1, 
 }
 /** Un corps de logis : murs, soubassement, corniche, fenêtres à volets, porte, toit (pignon, mansarde, croupe, chaume), lucarnes, cheminées. */
 function logis(F, rng, w, d, h, o = {}) {
-  const mur = o.mur ?? rng.pick(MURS), toit = o.toit ?? rng.pick(ARDOISE), et = o.etages ?? Math.max(1, Math.round(h / 0.075)), forme = o.forme || 'mansarde', lx = o.lx || 0, lz = o.lz || 0, y = o.y || 0;
+  const mur = o.mur ?? rng.pick(MURS), toit = o.toit ?? rng.pick(ARDOISE), et = o.etages ?? Math.max(1, Math.round(h / 0.075)), forme = o.forme || FORME, lx = o.lx || 0, lz = o.lz || 0, y = o.y || 0;
   F.b(w, h, d, mur, lx, lz, y).b(w + 0.01, 0.014, d + 0.01, PIERRE, lx, lz, y).b(w + 0.014, 0.01, d + 0.014, BLANC, lx, lz, y + h - 0.01);
-  if (o.colombage) for (const s of [1, -1]) {
+  if (o.colombage ?? (COLOMB > 0 && forme === 'pignon' && !o.mur && rng() < COLOMB)) for (const s of [1, -1]) {
     const n = Math.round(w / 0.05);
     for (let k = 0; k <= n; k++) F.b(0.006, h, 0.004, BRUN, lx - w / 2 + k * w / n, lz + s * (d / 2 + 0.001), y);
     for (let e = 0; e <= et; e++) F.b(w, 0.006, 0.004, BRUN, lx, lz + s * (d / 2 + 0.001), y + Math.min(h - 0.006, e * h / et));
@@ -85,7 +97,7 @@ function clocher(F, w, h, c, toit, lx, lz, y = 0, fleche = 0.16) { F.b(w, h, w, 
 function drapeau(m, x, y, z, couleur = ROY, h = 0.16) {
   m.body.cyl(0.003, 0.004, h, 4, BLANC, { x, y, z });
   const tri = couleur === ROY;
-  A(m, 'drapeau' + m.parts.length, geoDe(g => { for (let k = 0; k < 3; k++) g.box(0.026, 0.05, 0.004, tri ? [BLEU, BLANC, ROUGE][k] : k === 1 ? BLANC : new THREE.Color(couleur).getHex(), { x: 0.013 + k * 0.026, y: -0.05 }); }), (t, o) => o.makeRotationY(Math.sin(t * 2.4) * 0.45).setPosition(x, y + h, z));
+  A(m, 'drapeau' + m.parts.length, geoDe(g => { for (let k = 0; k < 3; k++) g.box(0.026, 0.05, 0.004, tri ? DRAPEAU[k] : k === 1 ? BLANC : new THREE.Color(couleur).getHex(), { x: 0.013 + k * 0.026, y: -0.05 }); }), (t, o) => o.makeRotationY(Math.sin(t * 2.4) * 0.45).setPosition(x, y + h, z));
 }
 // ── Personnages et attelages (pièces animées)
 const perso = (habit, coiffe = NOIR, bas = BLANC) => geoDe(g => { g.box(0.011, 0.013, 0.008, bas); g.box(0.013, 0.018, 0.009, habit, { y: 0.013 }); g.ball(0.007, 0xf0c8a0, { y: 0.037 }); g.box(0.016, 0.004, 0.008, coiffe, { y: 0.042 }); });
@@ -589,7 +601,7 @@ function mine(rng, v, P) {
   A(m, 'mineur2', perso(0x5a4a3a, 0x4a4654, 0x4a4654), trajet([[-0.4, 0.2], [-0.1, 0.4], [0.2, 0.5]], 0.018, 0)); A(m, 'pic', outil(), frappe(-0.02, 0.03, 0.4, 4)); A(m, 'charrette', charrette(P.c), trajet([[0.0, 0.5], [0.4, 0.62], [0.85, 0.5]], 0.03, 0, { flip: false }));
   return m;
 }
-const usineE = (m, rng, x, z, ry, w, d, h, o = {}) => { const F = cadre(m, x, z, ry); logis(F, rng, w, d, h, { mur: o.mur || rng.pick([0xb7634a, 0xa8553c, 0xc07a5a]), forme: o.forme || 'pignon', toit: o.toit || rng.pick(ARDOISE), volet: null, etages: o.etages || 2, cols: Math.round(w / 0.06), cheminees: 0, porte: false, ...o }); F.b(0.07, 0.08, 0.008, BRUN, 0, d / 2 + 0.003); return F; };
+const usineE = (m, rng, x, z, ry, w, d, h, o = {}) => { const F = cadre(m, x, z, ry); logis(F, rng, w, d, h, { mur: o.mur || rng.pick(BRIQUE), forme: o.forme || 'pignon', toit: o.toit || rng.pick(ARDOISE), volet: null, etages: o.etages || 2, cols: Math.round(w / 0.06), cheminees: 0, porte: false, ...o }); F.b(0.07, 0.08, 0.008, BRUN, 0, d / 2 + 0.003); return F; };
 
 Object.assign(EMPIRE, {
   bucheron(rng, v) {
@@ -911,3 +923,6 @@ Object.assign(EMPIRE, {
     return m;
   },
 });
+
+/** Les 71 bâtiments dans le style d'une époque (1700, 1750, 1789, 1816) : les mêmes modèles, assemblés avec sa palette et ses formes. */
+export const batimentsDe = (ep) => Object.fromEntries(Object.keys(EMPIRE).map(cle => [cle, (rng, v, couleur) => { style(ep); return EMPIRE[cle](rng, v, couleur); }]));
