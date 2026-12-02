@@ -70,8 +70,8 @@ e.buildings.setHouseStyle(new URLSearchParams(location.search).get('maisons') ||
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
-// ?carte=archipel : la carte de test « France en archipel », en lecture seule (réglages et i/s, sans outils de construction)
-const ARCHIPEL = new URLSearchParams(location.search).get('carte') === 'archipel';
+// ?carte=archipel (ou le choix « Archipel » du panneau Carte) : la carte de test « France en archipel », en lecture seule (réglages et i/s, sans outils de construction)
+const carteVoulue = new URLSearchParams(location.search).get('carte') || store.get('carte', 'ile'), ARCHIPEL = carteVoulue === 'archipel'; // (?carte=… dans l'adresse, sinon le dernier choix du panneau « Carte »)
 if (ARCHIPEL) { document.body.classList.add('lecture'); e.rivers = e.add(new Rivers(e)); e.rig.maxDist = 520; nomsArchipel(e); }
 const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: new URLSearchParams(location.search).get('forme') || store.get('shape', 'ile'), populate: true }; // ?forme=plaine : carte de test peu montagneuse
 
@@ -277,6 +277,7 @@ seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
   setTimeout(() => buildTray(thumbnails()), 80);
 });
 $$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
+if ($('#carte-type')) seg($('#carte-type'), [['ile', 'Île générée'], ['archipel', 'France en archipel']], ARCHIPEL ? 'archipel' : 'ile', (v) => { store.set('carte', v); if (location.search.includes('carte=')) location.replace(location.pathname); else location.reload(); }); // (on recharge : l'archipel a ses propres systèmes ; l'adresse l'emporterait sur le choix)
 seg($('#saison'), [['0', 'Hiver'], ['1', 'Printemps'], ['2', 'Été'], ['3', 'Automne']], '2', (v) => { setSaison(e, +v); setTimeout(() => buildTray(thumbnails()), 30); });
 // Événements de web_royaumes, joués sur la capitale (de 1700 à 1816)
 function incendier(c) {

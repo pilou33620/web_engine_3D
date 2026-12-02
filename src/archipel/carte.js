@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { HexGrid, hexDistance } from '../engine/hex.js';
 import { Geo, STYLE } from '../engine/models.js';
 import { CATALOG } from '../engine/Buildings.js';
+import { REFAITS } from '../engine/Empire.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from '../engine/noise.js';
 
 const GRAINE = 'archipel-france';
@@ -178,12 +179,13 @@ export function villesArchipel(e, g, epoque = 'moderne') {
     const paris = v.nom === 'Paris', R = v.R, anneau = paris ? 3 : 0; let ponts = 0, usines = 0; // (petite ville : pas de boulevard, il mangerait la moitié des parcelles)
     // rues : trois avenues en étoile (elles franchissent un fleuve par un pont), et, à Paris, un boulevard en anneau qui les relie
     centre.road = true;
+    v.avenues = [];
     for (const d of [0, 2, 4]) {
-      let c = centre;
+      let c = centre; const av = [centre]; v.avenues.push(av);
       for (let k = 0; k < R + 2; k++) {
         const n = c.n[d]; if (!terre(n) || n.coast || Math.abs(n.h - c.h) > 0.3) break; // (l'avenue s'arrête avant la plage)
         if (n.river) { if (!sol(n.n[d]) || Math.abs(n.n[d].h - n.h) > 0.3) break; pont(e, n, d * Math.PI / 3); ponts++; }
-        n.road = true; c = n;
+        n.road = true; c = n; av.push(n);
       }
     }
     if (anneau) for (const c of g.within(centre, anneau)) if (hexDistance(c, centre) === anneau && sol(c)) c.road = true;
@@ -204,8 +206,39 @@ export function villesArchipel(e, g, epoque = 'moderne') {
     }
     bilan.push({ ville: v.nom, batiments: poses, usines, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
   }
+  if (!moderne) mondeAncien(e, g, epoque);
   e.roads.rebuild();
   return { bilan, towns: ILES.filter(v => v.cell).map(v => v.cell) };
+}
+
+// Le monde vivant des époques passées, posé sur l'archipel par le moteur (Anciens) : Paris est la capitale (remparts, fort assiégé
+// et son camp, trois flottes, agents, tours de défense) ; les autres villes ont leur enceinte, un fort pour les grandes, une escadre si elles sont sur la côte.
+const FORTIF = { gaulois: 1, romain: 1, ancien: 2, lumieres: 3, empire: 3, industrie: 4 }, ROY = '#2f5fa8';
+function mondeAncien(e, g, epoque) {
+  const A = e.anciens; if (!A) return;
+  const libre = (c) => c && c.h >= 0 && c.h <= 0.5 && !c.river && !c.road && !c.building && !c.mont;
+  const eauPres = (v, rayon) => g.within(v.cell, rayon).filter(c => c.h < -0.3 && c.n.every(n => n && n.h < 0)).sort((a, b) => hexDistance(a, v.cell) - hexDistance(b, v.cell));
+  const villes = ILES.filter(v => v.cell && !v.decor), P = villes.find(v => v.nom === 'Paris') || villes[0];
+  // un fort : une case libre hors la ville, dont les voisines sont libres (le camp de siège s'y installe)
+  const fortDe = (v, d0) => g.within(v.cell, v.R + 5).filter(c => hexDistance(c, v.cell) >= d0 && libre(c) && c.n.every(libre)).sort((a, b) => hexDistance(a, v.cell) - hexDistance(b, v.cell))[0];
+  const fort = fortDe(P, P.R + 2), agents = g.within(P.cell, P.R).filter(libre).sort((a, b) => hexDistance(a, P.cell) - hexDistance(b, P.cell))[0];
+  const eau = eauPres(P, 16), mer = [eau[0], eau.find(c => hexDistance(c, eau[0]) >= 3), eau.find(c => hexDistance(c, eau[0]) >= 6)].filter(Boolean);
+  const large = eau.find(c => g.within(c, 2).every(n => n.h < -0.3) && hexDistance(c, P.cell) >= 8);
+  const defense = P.avenues.slice().sort((a, b) => b.length - a.length)[0];
+  A.poser({ epoque, capitale: P.cell, routes: P.avenues, fort, mer, large, agents, defense });
+  if (fort) for (const c of g.within(fort, 2)) c.reserve = true; // (la végétation, semée ensuite, laisse le fort et son camp dégagés)
+  const pris = new Set([fort, ...(fort ? g.within(fort, 2) : [])]), rng = makeRng(GRAINE + ':forts:' + epoque), antique = epoque === 'gaulois' || epoque === 'romain';
+  const cle = epoque === 'gaulois' ? 'oppidum' : epoque === 'romain' ? 'castrum' : 'citadelle';
+  for (const v of villes) {
+    if (v === P) continue;
+    A.remparts(v.cell, FORTIF[epoque] ?? 2);
+    if (v.pop >= 0.29) { // les grandes villes : un fort à leur porte
+      const f = g.within(v.cell, v.R + 4).filter(c => hexDistance(c, v.cell) >= v.R + 1 && libre(c) && !pris.has(c) && c.n.every(n => libre(n) && !pris.has(n))).sort((a, b) => hexDistance(a, v.cell) - hexDistance(b, v.cell))[0];
+      if (f) { A.pose(REFAITS[epoque][cle](rng, 1, ROY), f.x, f.h, f.z); for (const c of g.within(f, 1)) c.reserve = true; A.etat.forts.push({ case: f, niveau: 2 }); }
+    }
+    const m = eauPres(v, 10)[0];
+    if (m) { const genres = antique ? ['galere', 'chaloupe'] : ['fregate', 'flute']; genres.forEach((gn, k) => A.navire(gn, ROY, m, k, genres.length)); A.etat.flottes.push({ case: m, navires: genres }); }
+  }
 }
 
 /** Les noms des îles, dans un calque à part, suivis à chaque image. */
