@@ -23,7 +23,7 @@ for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'min
 // le sol de chaque famille, par époque (moderne : d'après le style des parcelles)
 const PAVE = { gaulois: 0xb39a72, romain: 0xcdbf9e, ancien: 0xc9b488, lumieres: 0xcfbd92, empire: 0xc4b596, industrie: 0xb0a690 }; // rues en terre claire, pas en pavé blanc
 const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78
-  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? (fam === 'ville' ? 0xcfc4ac /* allées de stabilisé clair */ : 0x807b76) : PAL.asph) : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
+  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x807b76 /* le gris des chaussées : les ruelles sont de la même famille que les routes */ : PAL.asph) : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
 
 export class Liaisons {
   constructor(engine) {
@@ -57,7 +57,7 @@ export class Liaisons {
       if (f.taille < 2) continue;
       const moderne = f.ep === 'moderne', R = moderne ? 0.84 : 0.9, col = sol(f.fam, f.ep);
       const y = c.h + (moderne ? (STYLE.plots === 'herbe' ? 0 : 0.012) : 0.002), h = 0.02; // juste sous le dessus des dalles
-      const ville = f.fam === 'ville', large = ville ? 0.1 : 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6; // en ville : une allée fine le long de l'arête, pas une dalle
+      const ville = f.fam === 'ville', large = ville ? 0.13 : 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6; // en ville : une allée fine le long de l'arête, pas une dalle
       // en ville : une allée qui serpente d'un angle à l'autre (les bouts restent aux angles, où les allées se rejoignent)
       const allee = (mx, mz, ca, sa, sens) => {
         let px, pz;
@@ -80,7 +80,7 @@ export class Liaisons {
           // une route longe le groupe : la rue fait le tour de la case de ce côté, et un embranchement rejoint la chaussée
           n.acces++;
           ville ? allee(mx, mz, ca, sa, (c.i + i) % 2 ? 1 : -1) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
-          g.box(0.75, 0.011, ville ? 0.1 : 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
+          g.box(0.75, 0.011, ville ? 0.13 : 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
         } else if (f.taille >= 3 && !(v && (v.road || v.rail))) { // bordure du groupe, ouverte vers les routes
           n.bordures++;
           const d = R * 0.866 + 0.035, t = { x: c.x + ca * d, y: c.h, z: c.z + sa * d, ry };
