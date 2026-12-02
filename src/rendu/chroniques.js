@@ -9,14 +9,15 @@
 import { THREE, scene, chaqueImage, hache, posCase, voisins, qualite } from './scene.js';
 import { carte, hauteur, dessus, solEn, pointsRiviere, secher, TERRE } from './plateau.js';
 import { sillage } from './eau.js';
-import { put, boite, cyl, cone, sphere } from './toon.js';
-import { bouffee, climat } from './vie.js';
+import { put, boite, cyl, cone, sphere, MAT } from './toon.js';
+import { bouffee, climat, particule, teinteParticule, matModules } from './vie.js';
+import { LUEUR } from '../engine/Maquette.js';
 import { batiPose } from './monde.js';
 import { modele, animer } from './modernes.js';
 import { traceBataille, majTraces } from './traces.js';
 import { lueur } from './nuit.js';
 import { effet } from './etiquettes.js';
-import { flammeCite } from './refaits_cite.js';
+import { flammeCite, croixCite, ondeCite, matOnde } from './refaits_cite.js';
 import { campArmee } from './sieges.js';
 import { villageoisRefait, charretteRefaite, carrosseRefait, fuyardsRefaits, emeutiersRefaits, barqueRefaite } from './refaits_divers.js';
 
@@ -33,29 +34,27 @@ function villageois(P, habit, x = 0, z = 0) {
 }
 
 // ------------------------------------------------------------------ incendies : flammes, fumée noire, puis braises
-const M_FLAMME = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9, depthWrite: false });
-const FLAMMES = inst(flammeCite(2.4), M_FLAMME, 60), feux = [];
+// (les flammes portent leurs teintes et luisent comme les feux du moteur : matériau LUEUR, plus vif la nuit)
+const FLAMMES = inst(flammeCite(2.4), LUEUR, 60), feux = [];
 function allumer(c, duree, fort) { const q = posCase(c); feux.push({ x: q.x, z: q.z, y: dessus(c), t: 0, duree, fort }); }
 
 // ------------------------------------------------------------------ épidémie : croix sur les portes, fumigations
-const M_CROIX = new THREE.MeshBasicMaterial({ color: 0xc8202a });
-const CROIX_A = inst(new THREE.BoxGeometry(0.04, 0.09, 0.006).rotateZ(0.7), M_CROIX, 200), CROIX_B = inst(new THREE.BoxGeometry(0.04, 0.09, 0.006).rotateZ(-0.7), M_CROIX, 200);
+const CROIX = inst(croixCite(), MAT, 200); // (peinte : éclairée comme la porte qui la porte)
 let epidemie = [], fumig = 0;
 
 // ------------------------------------------------------------------ famine : files d'attente devant les greniers ; feux d'artifice ; bateaux
 let files = [], bateaux = [], fete = null, sigRiv = '', charrettes = [], sigAlli = '';
 // navettes de l'épidémie et du mariage (même pas que les charrettes), fuyards, émeutes, couronnements ; confettis et pétales
 let cortege = [], fuites = [], sigFuite = '', emeutes = [], sigEmeute = '', couronnements = [], alliesVus = null;
-const M_CONF = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-const CONF = inst(new THREE.PlaneGeometry(1, 0.6), M_CONF, 500), conf = [];
-function pleuvoir(x, y, z, r, couleurs, n) {
-  for (let k = 0; k < n && conf.length < 500; k++) conf.push({ x: x + (Math.random() - 0.5) * r, y: y + Math.random() * 0.2, z: z + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 0.06, vz: (Math.random() - 0.5) * 0.06, vie: 2.5 + Math.random(), ph: Math.random() * 6, col: couleurs[Math.random() * couleurs.length | 0] });
+// confettis et pétales : des particules du moteur, comme ses feuilles (elles tombent en dérivant au vent, éclairées selon l'heure)
+const papier = c => ({ sys: 0, life: [2.5, 3.5], size: [0.03, 0.025], rise: -0.12, spread: 0.06, alpha: 1.5, col: teinteParticule(c), gravity: 0.03, drift: 0.2 });
+function pleuvoir(x, y, z, r, types, n) {
+  for (let k = 0; k < n; k++) particule(types[Math.random() * types.length | 0], x + (Math.random() - 0.5) * r, y + Math.random() * 0.2, z + (Math.random() - 0.5) * r);
 }
-const CONFETTIS = [0xffd34d, 0xff5a5a, 0x6ad1ff, 0xffffff, 0x9dff6a, 0xff8af0], PETALES = [0xff9ec7, 0xffffff, 0xe84a5f, 0xffd0e0];
-const M_TORCHE = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95, depthWrite: false });
-const TORCHES = inst(flammeCite(2.2), M_TORCHE, 120);
-const M_ONDE = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
-const ONDES = inst(new THREE.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), M_ONDE, 40);
+const CONFETTIS = [0xffd34d, 0xff5a5a, 0x6ad1ff, 0xffffff, 0x9dff6a, 0xff8af0].map(papier), PETALES = [0xff9ec7, 0xffffff, 0xe84a5f, 0xffd0e0].map(papier);
+const TORCHES = inst(flammeCite(2.2), LUEUR, 120);
+// ondes des cloches : des anneaux couchés qui s'élargissent et s'éteignent (lueur additive du moteur)
+const ONDES = inst(ondeCite().rotateX(-Math.PI / 2), matOnde(0xffe08a), 40);
 // un chemin terrestre en points (x, y, z) et ses longueurs cumulées, pour les navettes
 function trace(ch) {
   const pts = ch.map(i => { const q = posCase(i); return [q.x, dessus(i) + 0.02, q.z]; }), long = [0];
@@ -71,12 +70,12 @@ function campagne(C, c, dist, loin) {
   }
   return best;
 }
-const M_ETINC = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-const ETINC = inst(new THREE.SphereGeometry(1, 4, 3), M_ETINC, 400), etinc = [];
-const ARTIFICE = [0xff5a5a, 0xffd34d, 0x6ad1ff, 0x9dff6a, 0xff8af0, 0xffffff];
+// feux d'artifice : les braises du moteur (système additif), aux couleurs des fusées, qui retombent en s'éteignant
+const ARTIFICE = [0xff5a5a, 0xffd34d, 0x6ad1ff, 0x9dff6a, 0xff8af0, 0xffffff].map(c => ({ sys: 1, life: [1.2, 1.7], size: [0.07, 0.02], alpha: 1, col: teinteParticule(c, false, 2.2), gravity: 0.35, drift: 0.1 }));
 function gerbe(x, y, z) {
-  const col = ARTIFICE[Math.random() * ARTIFICE.length | 0], n = Math.round(40 * Math.min(1, qualite.part + 0.3));
-  for (let k = 0; k < n && etinc.length < 400; k++) { const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), v = 0.5 + Math.random() * 0.3; etinc.push({ x, y, z, vx: Math.sin(b) * Math.cos(a) * v, vy: Math.cos(b) * v, vz: Math.sin(b) * Math.sin(a) * v, vie: 1.6, col }); }
+  const T = ARTIFICE[Math.random() * ARTIFICE.length | 0], n = Math.round(40 * Math.min(1, qualite.part + 0.3));
+  // (les braises du moteur ne sont pas freinées par l'air : on les lance moins fort, pour la même gerbe)
+  for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), v = 0.28 + Math.random() * 0.18; particule(T, x, y, z, Math.sin(b) * Math.cos(a) * v, Math.cos(b) * v, Math.sin(b) * Math.sin(a) * v); }
 }
 const vider = l => { for (const o of l) { o.parent?.remove(o); } l.length = 0; };
 
@@ -250,24 +249,16 @@ chaqueImage((dt, t) => {
       if (nc >= 200) break;
       const ry = p.ry || 0;  // la croix peinte sur la porte, juste devant la façade
       _l.compose(_p.set(p.x + Math.sin(ry) * 0.06, (p.h || 1) * 0.6, p.z + Math.cos(ry) * 0.06), _q.setFromAxisAngle(_s.set(0, 1, 0), ry), _s.set(10, 10, 10));
-      _m.multiplyMatrices(B.mesh.matrixWorld, _l); CROIX_A.setMatrixAt(nc, _m); CROIX_B.setMatrixAt(nc++, _m);
+      _m.multiplyMatrices(matModules(B.mesh, _m), _l); CROIX.setMatrixAt(nc++, _m);
     }
   }
-  CROIX_A.count = CROIX_B.count = nc; CROIX_A.instanceMatrix.needsUpdate = CROIX_B.instanceMatrix.needsUpdate = true;
+  CROIX.count = nc; CROIX.instanceMatrix.needsUpdate = true;
   if (epidemie.length && (fumig -= dt) <= 0) {
     fumig = 1.2; const B = batiPose(epidemie[Math.random() * epidemie.length | 0]);
     if (B?.mesh) bouffee(B.mesh.position.x, B.mesh.position.y + 0.2, B.mesh.position.z, 'blanche', 0.9);
   }
   // feux d'artifice sur la capitale, surtout la nuit
   if (fete) { fete.t += dt; if (Math.random() < dt * (climat.heure === 'nuit' ? 1.2 : 0.25)) gerbe(fete.x + (Math.random() - 0.5) * 0.8, fete.y + 1.6 + Math.random() * 0.8, fete.z + (Math.random() - 0.5) * 0.6); }
-  let ne = 0;
-  for (let i = etinc.length - 1; i >= 0; i--) {
-    const e = etinc[i]; e.vie -= dt; if (e.vie <= 0) { etinc.splice(i, 1); continue; }
-    e.vy -= dt * 0.35; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.vx *= 0.98; e.vz *= 0.98;
-    ETINC.setMatrixAt(ne, _m.compose(_p.set(e.x, e.y, e.z), _q.identity(), _s.setScalar(0.018 * Math.min(1, e.vie))));
-    ETINC.setColorAt(ne++, _c.setHex(e.col));
-  }
-  ETINC.count = ne; ETINC.instanceMatrix.needsUpdate = true; if (ETINC.instanceColor) ETINC.instanceColor.needsUpdate = true;
   // gabares : elles descendent puis remontent la rivière
   for (const b of bateaux) {
     const tot = b.long.at(-1); b.s = (b.s + dt * b.v / tot) % 2; const u = b.s < 1 ? b.s : 2 - b.s, d = u * tot;
@@ -289,7 +280,7 @@ chaqueImage((dt, t) => {
     g.position.set(x, solEn(x, z) + 0.01 + Math.abs(Math.sin(t * 7)) * 0.003, z); g.rotation.y = -e.a - Math.PI; g.updateMatrixWorld();
     for (const [px, pz] of POS_TORCHES) {
       if (nt >= 120) break;
-      _p.set(px + 0.35, 2.25, pz).applyMatrix4(g.matrixWorld); const s = 0.012 * (1 + 0.25 * Math.sin(t * 15 + px * 7));
+      _p.set(px + 0.35, 2.25, pz).applyMatrix4(matModules(g, _m)); const s = 0.012 * (1 + 0.25 * Math.sin(t * 15 + px * 7));
       TORCHES.setMatrixAt(nt++, _m.compose(_p, _q.identity(), _s.set(s, s * (1.1 + 0.3 * Math.sin(t * 19 + pz * 5)), s)));
     }
     if (climat.heure === 'nuit' || climat.nuit > 0.3) lueur(x, solEn(x, z) + 0.01, z, 0.18);
@@ -301,18 +292,9 @@ chaqueImage((dt, t) => {
   for (const c of couronnements) {
     c.t += dt; if (Math.random() < dt * (c.t < 30 ? 8 : 2)) pleuvoir(c.x, c.y + 1.0, c.z, 0.7, CONFETTIS, 6);
     if ((c.cloche -= dt) <= 0) { c.cloche = 2.4; effet(c.x + (Math.random() - 0.5) * 0.3, c.y + 0.9, c.z, '🔔', 1400); }
-    for (let k = 0; k < 3 && no < 40; k++) { const u = (t * 0.6 + k / 3) % 1; ONDES.setMatrixAt(no++, _m.compose(_p.set(c.x, c.y + 0.55 + u * 0.1, c.z), _q.identity(), _s.setScalar(0.1 + u * 0.6))); }
+    for (let k = 0; k < 3 && no < 40; k++) { const u = (t * 0.6 + k / 3) % 1; ONDES.setColorAt(no, _c.setScalar(0.5 * (1 - u))); ONDES.setMatrixAt(no++, _m.compose(_p.set(c.x, c.y + 0.55 + u * 0.1, c.z), _q.identity(), _s.setScalar(0.1 + u * 0.6))); }
   }
-  ONDES.count = no; ONDES.instanceMatrix.needsUpdate = true;
-  // confettis et pétales : ils tombent en tournoyant, poussés par le vent
-  let nk = 0; const wx = Math.cos(climat.dir || 0) * (climat.vent ?? 0.3) * 0.05, wz = Math.sin(climat.dir || 0) * (climat.vent ?? 0.3) * 0.05;
-  for (let i = conf.length - 1; i >= 0; i--) {
-    const c = conf[i]; c.vie -= dt; c.y -= dt * 0.12; c.x += (c.vx + wx + Math.sin(t * 3 + c.ph) * 0.02) * dt; c.z += (c.vz + wz) * dt;
-    if (c.vie <= 0 || c.y < solEn(c.x, c.z)) { conf.splice(i, 1); continue; }
-    CONF.setMatrixAt(nk, _m.compose(_p.set(c.x, c.y, c.z), _q.setFromAxisAngle(_s.set(Math.sin(c.ph), 0.6, Math.cos(c.ph)).normalize(), t * 4 + c.ph), _s.setScalar(0.018)));
-    CONF.setColorAt(nk++, _c.setHex(c.col));
-  }
-  CONF.count = nk; CONF.instanceMatrix.needsUpdate = true; if (CONF.instanceColor) CONF.instanceColor.needsUpdate = true;
+  ONDES.count = no; ONDES.instanceMatrix.needsUpdate = true; if (ONDES.instanceColor) ONDES.instanceColor.needsUpdate = true;
 });
 // avance une navette le long de son chemin (aller-retour, ou aller simple qui recommence)
 function suivre(c, dt, t, retour) {

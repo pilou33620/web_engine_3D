@@ -372,7 +372,7 @@ chaqueImage((dt, t) => {
     // le fort change de mains : l'ancien drapeau descend, le nouveau monte
     if (F.pris && r) {
       const w = t - F.pris.debut, bas = lisse(0, 1.4, w), haut = lisse(1.8, 3.4, w), notre = w > 1.6;
-      r.drap.material.color.set(notre ? F.roy : F.pris.de); r.drap.position.y = 0.09 + (notre ? haut : 1 - bas) * (r.hm - 0.14);
+      r.drap.material.color.set(notre ? F.roy : F.pris.de); r.drap.position.y = r.hm - 0.03 - (1 - (notre ? haut : 1 - bas)) * Math.min(0.1, r.hm * 0.6); // (r.hm : le haut de la hampe)
       r.drap.visible = w <= 3.4; if (r.pav) r.pav.visible = !r.drap.visible; // (le temps de la scène, drap remplace le pavillon du modèle)
       if (w > 3.4) F.pris = null;
     }

@@ -26,6 +26,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 // Fumées, poussières, étincelles, feuilles, confettis… : tout passe par les particules du moteur (Particles.js), qui les éclaire selon
 // l'heure, les pousse au vent et les fond dans la brume. Les autres modules (quartiers, chroniques) se servent ici.
 const PART = moteur.particles, TEINTES_P = new Map(), ECLAIREES = [], _lu = new THREE.Vector3();
+/** La matrice monde d'un objet, ramenée au repère des modules : leur groupe `scene` est remonté de −MER dans la scène du moteur, et ce
+ *  qu'on y pose d'après une matrice monde serait remonté deux fois. */
+export const matModules = (o, cible = new THREE.Matrix4()) => { cible.copy(o.matrixWorld); cible.elements[13] += MER; return cible; };
 /** Le rang d'une teinte de plus pour les particules du moteur ; eclairee : elle s'assombrit la nuit comme ses feuilles et son écume
  *  (faux : une teinte de braise, pour le système additif) ; force : un éclat de plus (braises). */
 export function teinteParticule(hex, eclairee = true, force = 1) {
@@ -660,7 +663,7 @@ function creerBivouac(coul) {
   return { coul, biv, flamme, tambour, cache: false, fumee: 0 };
 }
 const LIGNE = Array.from({ length: 6 }, (_, i) => [-3.4 + i * 1.15 + 0.42, 2.7, 2.9]), CANONS = [[5.4, 1.2, 3.3], [7.2, 1.2, 2.7]];
-const feux = [];
+const feux = [], _mw = new THREE.Matrix4();
 function majArmees(t, dt) {
   feux.length = 0;
   const liste = MONDE.listeArmees?.() || [], vus = new Set();
@@ -672,21 +675,21 @@ function majArmees(t, dt) {
     if (!s || s.coul !== coul) { if (s) { jeter(s.biv); jeter(s.tambour); } s = creerBivouac(coul); armees.set(a.id, s); }
     const dort = climat.heure === 'nuit' && !a.enMarche;
     if (dort && g.visible) { g.visible = false; s.cache = true; } else if (!dort && s.cache) { g.visible = true; s.cache = false; }
-    g.updateWorldMatrix(true, false);
+    g.updateWorldMatrix(true, false); const G = matModules(g, _mw);
     s.biv.visible = dort;
     if (dort) {
-      s.biv.matrix.copy(g.matrixWorld); s.biv.matrixWorldNeedsUpdate = true;
+      s.biv.matrix.copy(G); s.biv.matrixWorldNeedsUpdate = true;
       s.flamme.scale.set(1 + Math.sin(t * 13 + a.id) * 0.15, 1 + Math.sin(t * 17 + a.id) * 0.25, 1 + Math.cos(t * 11) * 0.15);
-      _v.set(1.6, 1, 1.6).applyMatrix4(g.matrixWorld); feux.push(_v.x, _v.y - 0.05, _v.z);
+      _v.set(1.6, 1, 1.6).applyMatrix4(G); feux.push(_v.x, _v.y - 0.05, _v.z);
       if ((s.fumee -= dt) <= 0) { s.fumee = 1.1; bouffee(_v.x, _v.y, _v.z, 'blanche', 0.45); }
     }
     s.tambour.visible = a.enMarche && JOUR() && g.visible;
-    if (s.tambour.visible) { _v.set(-0.2, 0, 4.4).applyMatrix4(g.matrixWorld); s.tambour.position.set(_v.x, _v.y + Math.abs(Math.sin(t * 8)) * 0.006, _v.z); _v.set(0, 0, 1).transformDirection(g.matrixWorld); s.tambour.rotation.y = Math.atan2(_v.x, _v.z) - Math.PI / 2; }
+    if (s.tambour.visible) { _v.set(-0.2, 0, 4.4).applyMatrix4(G); s.tambour.position.set(_v.x, _v.y + Math.abs(Math.sin(t * 8)) * 0.006, _v.z); _v.set(0, 0, 1).transformDirection(G); s.tambour.rotation.y = Math.atan2(_v.x, _v.z) - Math.PI / 2; }
     else if (!a.enMarche && JOUR() && g.visible) {
       // exercice de temps en temps : salve de la ligne, puis des canons
       const per = 40, cy = (t + hache(a.id, 7) * per) % per, av = cy - dt;
       // poudre mouillée (climat.poudre < 1) : des coups ratent, à peine une fumerolle
-      const salve = (pts, k) => { for (const [lx, ly, lz] of pts) { _v.set(lx, ly, lz).applyMatrix4(g.matrixWorld); const rate = climat.poudre < 1 && Math.random() < 0.45; bouffee(_v.x, _v.y, _v.z, 'blanche', rate ? k * 0.25 : k); } };
+      const salve = (pts, k) => { for (const [lx, ly, lz] of pts) { _v.set(lx, ly, lz).applyMatrix4(G); const rate = climat.poudre < 1 && Math.random() < 0.45; bouffee(_v.x, _v.y, _v.z, 'blanche', rate ? k * 0.25 : k); } };
       if (av < 1 && cy >= 1) salve(LIGNE, 1.6);
       if (av < 2.5 && cy >= 2.5) salve(CANONS, 3);
     }
