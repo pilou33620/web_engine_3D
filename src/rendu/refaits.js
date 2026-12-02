@@ -59,11 +59,23 @@ function redoute(roy) {
   KIT.anime(m, 'canon', KIT.canon(), (t, o) => o.makeRotationY(Math.PI).setPosition(0, 0.09, -0.4 + Math.max(0, Math.sin(t * 0.5)) ** 10 * 0.02)); KIT.anime(m, 'garde', KIT.peloton(3), (t, o) => o.makeTranslation(Math.sin(t * 0.3) * 0.16, 0.02, 0.24));
   KIT.drapeau(m, 0.2, 0.02, -0.2, roy, 0.2); return m;
 }
+// le fort du niveau 2 : carré bastionné, porte au sud, caserne et poudrière, quatre pièces aux saillants
+function fortCarre(roy) {
+  const m = KIT.modele(), c = 0xcfc4ac, R = 0.46, P = [0, 1, 2, 3].map(k => { const a = k * 1.5708 + 0.7854; return [Math.cos(a) * R, Math.sin(a) * R, a]; });
+  m.body.cyl(0.8, 0.86, 0.012, 4, 0x9fb44a, { ry: 0.7854 }); m.body.cyl(0.7, 0.7, 0.014, 4, 0x7a9a8a, { ry: 0.7854 }); // glacis, fossé
+  P.forEach((p, k) => { const q = P[(k + 1) % 4]; if (k === 0) { const mx = (p[0] + q[0]) / 2; KIT.rempart(m, p[0], p[1], mx + 0.07, p[1], 0.12, c); KIT.rempart(m, mx - 0.07, q[1], q[0], q[1], 0.12, c); m.body.box(0.16, 0.05, 0.08, c, { x: mx, y: 0.12, z: p[1] }); m.body.roof(0.18, 0.1, 0.04, 0x5d6f80, { x: mx, y: 0.17, z: p[1] }); m.body.box(0.08, 0.012, 0.2, 0x7a5a3a, { x: mx, y: 0.012, z: p[1] + 0.12 }); } else KIT.rempart(m, p[0], p[1], q[0], q[1], 0.12, c);
+    const bx = Math.cos(p[2]) * (R + 0.14), bz = Math.sin(p[2]) * (R + 0.14); for (const s of [-0.9, 0.9]) KIT.rempart(m, bx, bz, p[0] + Math.cos(p[2] + s * 1.6) * 0.13, p[1] + Math.sin(p[2] + s * 1.6) * 0.13, 0.13, c); // le saillant du bastion
+    m.body.cyl(0.026, 0.026, 0.05, 6, c, { x: bx, y: 0.13, z: bz }); m.body.cone(0.035, 0.04, 6, 0x5d6f80, { x: bx, y: 0.18, z: bz });
+    KIT.anime(m, 'canon' + k, KIT.canon(), (t, o) => o.makeRotationY(-p[2] + Math.PI / 2).setPosition(Math.cos(p[2]) * (R + 0.04 - Math.max(0, Math.sin(t * 0.4 + k * 1.3)) ** 10 * 0.02), 0.13, Math.sin(p[2]) * (R + 0.04))); });
+  m.body.box(0.34, 0.1, 0.12, 0xddd3bc, { z: -0.14 }); m.body.roof(0.36, 0.14, 0.06, 0x5d6f80, { y: 0.1, z: -0.14 }); for (let k = 0; k < 5; k++) m.win.box(0.03, 0.035, 0.004, 0xffe2a8, { x: -0.13 + k * 0.065, y: 0.04, z: -0.078 }); // la caserne
+  m.body.cyl(0.05, 0.055, 0.07, 8, 0xddd3bc, { x: 0.2, z: 0.1 }); m.body.cone(0.065, 0.06, 8, 0x5d6f80, { x: 0.2, y: 0.07, z: 0.1 }); KIT.tonneaux(m, -0.24, 0.1, 3); m.emitters.push({ x: -0.1, y: 0.2, z: -0.14, type: 'smoke', rate: 0.3 });
+  KIT.anime(m, 'garnison', KIT.peloton(6), (t, o) => o.makeTranslation(Math.sin(t * 0.25) * 0.14, 0.02, 0.14)); KIT.drapeau(m, 0, 0.16, -0.14, roy, 0.2); m.height = 0.4; return m;
+}
 /** Pose le fort de niveau n dans murs (les pièces de web_engine y sont masquées, sauf son drapeau) ; rend la hauteur et le chemin de ronde. */
 export function fortRefait(murs, n, roy, epoque, drap) {
   const ep = REFAITS[epoque] ? epoque : 'ancien', s = [0.6, 0.6, 0.62, 0.74][n] || 0.6, cz = -0.16;
   for (const c of murs.children) if (c !== drap) c.visible = false;
-  const g = refait(`fort|${ep}|${n}|${roy}`, () => { KIT.style(ep); return n === 1 ? redoute(roy) : REFAITS[ep].citadelle(makeRng('fort' + n), n, roy); });
+  const g = refait(`fort|${ep}|${n}|${roy}`, () => { KIT.style(ep); return n === 1 ? redoute(roy) : n === 2 ? fortCarre(roy) : REFAITS[ep].citadelle(makeRng('fort' + n), n, roy); });
   g.scale.setScalar(0.1 * s); g.position.z = cz; murs.add(g); if (drap) drap.visible = false; // (le modèle porte ses drapeaux aux couleurs du royaume)
   const R = 0.5 * s * 0.94, ronde = [0, 1, 2, 3, 4].map(k => [Math.cos(-k * 1.2566 + 1.571) * R, cz + Math.sin(-k * 1.2566 + 1.571) * R]);
   return { H: (n === 1 ? 0.08 : 0.14) * s, ronde };

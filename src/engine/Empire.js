@@ -1380,6 +1380,7 @@ function figurine(g, x, z, o = {}, k = 2.4, ry = 0) {
     case 'plumes': B(0.016, 0.003, 0.012, 0x4a3a2a, 0, 0.042, 0); for (const s of [-1, 0, 1]) B(0.003, 0.014, 0.002, [ROUGE, BLANC, 0x3a6a8a][s + 1], s * 0.005, 0.044, -0.004); break;
     case 'capuche': g.cone(0.01 * k, 0.016 * k, 6, habit, P(0, 0.036, 0)); break;
     case 'nu': B(0.014, 0.006, 0.012, o.coiffeC ?? 0xc8a050, 0, 0.041, -0.002); break;
+    case 'kepi': g.cyl(0.0062 * k, 0.007 * k, 0.008 * k, 8, o.coiffeC ?? ROUGE, P(0, 0.042, 0)); B(0.012, 0.0015, 0.007, NOIR, 0, 0.042, 0.006); break;
     default: B(0.014, 0.004, 0.012, c, 0, 0.042, 0);
   }
   if (o.arme === 'fusil') { B(0.002, 0.04, 0.002, BRUN, 0.009, 0.012, 0.002); B(0.001, 0.012, 0.001, 0xb8bcc6, 0.009, 0.052, 0.002); }
@@ -1399,7 +1400,8 @@ function piece(g, x, z, k = 2.4, ry = 0, c = 0x4a5a4a) { const r = (lx, lz) => {
 const socle = (m, couleur, r = 0.5) => { m.body.cyl(r, r + 0.03, 0.02, 20, 0x8a9a5a); m.body.cyl(r + 0.035, r + 0.04, 0.008, 20, new THREE.Color(couleur).getHex()); };
 const pas = (id, m, geo, w = 5, a = 0.006) => A(m, id, geo, (t, o) => o.makeTranslation(0, 0.02 + Math.abs(Math.sin(t * w)) * a, 0));
 /** L'uniforme de la ligne à chaque époque. */
-const tenue = () => ERE === 'gaulois' ? { habit: 0x6a8a4a, bas: 0x8a6a4a, coiffe: 'nu', arme: 'lance', bouclier: ROUGE, rond: true } : ERE === 'romain' ? { habit: ROUGE, bas: PEAU, coiffe: 'casque', arme: 'pilum', bouclier: 0xa8302a } : { habit: BLEU, bas: BLANC, coiffe: ERE === 'empire' ? 'bicorne' : ERE === 'industrie' ? 'shako' : 'tricorne', arme: 'fusil', revers: ERE === 'ancien' ? 0x8a3a2a : ERE === 'lumieres' ? 0x3a5a8a : BLANC };
+let SUR_TENUE = null; // (ce qu'un jeu change à la tenue de l'époque : coiffe, pantalon, arme de son palier militaire)
+const tenue = () => ({ ...( ERE === 'gaulois' ? { habit: 0x6a8a4a, bas: 0x8a6a4a, coiffe: 'nu', arme: 'lance', bouclier: ROUGE, rond: true } : ERE === 'romain' ? { habit: ROUGE, bas: PEAU, coiffe: 'casque', arme: 'pilum', bouclier: 0xa8302a } : { habit: BLEU, bas: BLANC, coiffe: ERE === 'empire' ? 'bicorne' : ERE === 'industrie' ? 'shako' : 'tricorne', arme: 'fusil', revers: ERE === 'ancien' ? 0x8a3a2a : ERE === 'lumieres' ? 0x3a5a8a : BLANC }), ...SUR_TENUE });
 function etendard(m, x, z, couleur, h = 0.3) { drapeau(m, x, 0.02, z, couleur, h); }
 /** Une formation : rangs × files de figurines (o), qui marquent le pas. */
 function carre(m, id, o, rangs, files, x0 = 0, z0 = 0, k = 2.4, ecart = 0.075) { pas(id, m, geoDe(g => { for (let r = 0; r < rangs; r++) for (let f = 0; f < files; f++) figurine(g, x0 + (f - (files - 1) / 2) * ecart, z0 - r * ecart, typeof o === 'function' ? o(r, f) : o, k); })); }
@@ -1533,4 +1535,4 @@ const navire = (genre = 'fregate', couleur = '#2f5fa8') => geoDe(g => {
   if (mats) { g.box(0.003, 0.003, L * 0.3, BOIS, { y: 0.07, z: L * 0.6, rx: -0.3 }); g.box(0.004, 0.05, 0.05, 0xf0ead8, { y: 0.08, z: L * 0.5, rx: -0.6 }); g.box(0.04, 0.026, 0.003, pav, { x: 0.02, y: 0.1, z: -L * 0.42 }); g.box(0.003, 0.08, 0.003, BOIS, { y: 0.05, z: -L * 0.42 }); }           // beaupré, foc, pavillon
 });
 /** Les aides du kit, pour qui dessine le monde vivant : appeler KIT.style(époque) avant de s'en servir. */
-export const KIT = { hutte, modele: M, anime: A, socle, pas, carre, escadron, batterie, etendard, linge, etal, lanterne, style, tenue, ANTIQUE, figurine, cavalierF, monture, piece, perso, dame, soldat, enfant, charrette, carrosse, peloton, cavalier, centurie, legionnaire, canon, oiseaux, navire, rempart, palissade, torche, feu, tonneaux, caisses, sacs, drapeau, couleurs: () => ({ BLEU, BLANC, ROUGE, OR, NOIR, BOIS, BRUN, PIERRE, FER, PEAU, CHAUME, MURS }) };
+export const KIT = { surTenue: (o) => { SUR_TENUE = o || null; }, hutte, modele: M, anime: A, socle, pas, carre, escadron, batterie, etendard, linge, etal, lanterne, style, tenue, ANTIQUE, figurine, cavalierF, monture, piece, perso, dame, soldat, enfant, charrette, carrosse, peloton, cavalier, centurie, legionnaire, canon, oiseaux, navire, rempart, palissade, torche, feu, tonneaux, caisses, sacs, drapeau, couleurs: () => ({ BLEU, BLANC, ROUGE, OR, NOIR, BOIS, BRUN, PIERRE, FER, PEAU, CHAUME, MURS }) };
