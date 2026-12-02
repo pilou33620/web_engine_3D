@@ -362,6 +362,8 @@ export class Roads {
     const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x807b76 /* gris chaud : le violet tranchait sur l'herbe */ : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xd8a070 : 0xffb36b);
     const UP = [0, 1, 0], W = grassy ? 0.135 : 0.17, MID = 0.866; // sur l'herbe : route (ligne jaune) ou chemin de terre, fins
     const stops = [];
+    // STOP au sol : dans la voie de droite, entre l'axe (±1,2 cm) et le liseré (à W − 3,5 cm), avec 0,6 cm de marge de chaque côté
+    const LARG = W - 0.035 - 0.012 - 0.012, VOIE = 0.012 + 0.006 + LARG / 2;
     // Bande le long d'une polyligne, entre les décalages w0 et w1 (à gauche/droite de la tangente)
     const strip = (pl, s0, s1, w0, w1, y, b, col, step = 0.05) => {
       const n = Math.max(1, Math.ceil((s1 - s0) / step));
@@ -427,8 +429,8 @@ export class Roads {
           else if (junction && !dirt) {
             // Ligne d'arrêt + passage piéton
             strip(pl, 0.3, 0.33, 0.0, W - 0.02, y + 0.003, body, paint, 0.03);
-            for (let K = Math.floor((W - 0.03) / 0.045), k = -K; k <= K; k++) { const o = k * 0.045; strip(pl, 0.35, 0.41, o - 0.014, o + 0.014, y + 0.003, body, paint, 0.06); } // (les bandes restent sur le goudron : |o| + 1,4 cm < W)
-            const p = pl.at(0.52); stops.push({ x: p.x + p.tz * 0.066, y: y + 0.004, z: p.z - p.tx * 0.066, ry: Math.atan2(p.tx, p.tz) }); // voie de droite, lisible en arrivant
+            for (let K = Math.floor((W - 0.045) / 0.032), k = -K; k <= K; k++) { const o = k * 0.032; strip(pl, 0.35, 0.41, o - 0.01, o + 0.01, y + 0.003, body, paint, 0.06); } // (les bandes restent entre les liserés : |o| + 1 cm < W − 3,5 cm)
+            const p = pl.at(0.47); stops.push({ x: p.x + p.tz * VOIE, y: y + 0.004, z: p.z - p.tx * VOIE, ry: Math.atan2(p.tx, p.tz) }); // voie de droite, lisible en arrivant, avant le premier tiret de l'axe
           }
           if (!junction || (c.i + i) % 2 === 0) { const p = pl.at(0.6); lamp(p.x - p.tz * (W + 0.08), p.z + p.tx * (W + 0.08), y, Math.atan2(p.tz, -p.tx)); }
         }
@@ -447,7 +449,7 @@ export class Roads {
     // Marquages STOP
     if (stops.length) {
       const im = new THREE.InstancedMesh(this.stopGeo, this.stopMat, stops.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
-      stops.forEach((st, i) => { q.setFromAxisAngle(UPV, st.ry); m4.compose(_p.set(st.x, st.y, st.z), q, _s.set(1, 1, 1)); im.setMatrixAt(i, m4); });
+      stops.forEach((st, i) => { q.setFromAxisAngle(UPV, st.ry); m4.compose(_p.set(st.x, st.y, st.z), q, _s.set(LARG / 0.1, 1, LARG / 0.1)); im.setMatrixAt(i, m4); });
       im.frustumCulled = false; im.renderOrder = 3;
       this.group.add(im);
     }
