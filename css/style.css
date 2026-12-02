@@ -245,7 +245,7 @@ body.photo #etiquettes { display: none; }
 #missions button, #marine button { flex: 1 0 30%; }
 
 /* Carte en lecture seule (?carte=archipel) : réglages et i/s, pas d'outils de construction */
-body.lecture #tray, body.lecture #modebar, body.lecture [data-panel="carte"], body.lecture #info [data-a="del"], body.lecture #info [data-a="burn"] { display: none; }
+body.lecture #tray, body.lecture #modebar, body.lecture #panel-carte > :not(header):not(:has(#epoque, #saison)), body.lecture #info [data-a="del"], body.lecture #info [data-a="burn"] { display: none; }
 #iles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #iles div { position: absolute; left: 0; top: 0; text-align: center; color: #fff; line-height: 1.05; white-space: nowrap; transform-origin: 50% 0; text-shadow: 0 1px 4px rgba(10, 42, 74, .7); font-family: Rubik, sans-serif; }
 #iles i, #iles s { display: block; font-size: 10px; text-decoration: none; opacity: .85; }

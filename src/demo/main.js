@@ -88,7 +88,7 @@ function newMap() {
     e.terrain.build(grid);
     e.liaisons.dirty = true;
     let info = { towns: [] };
-    if (ARCHIPEL) { e.rivers.build(grid.chains); info = villesArchipel(e, grid); }
+    if (ARCHIPEL) { e.rivers.build(grid.chains); info = villesArchipel(e, grid, epoque); }
     else if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
     else e.roads.rebuild();
     e.vegetation.populate(grid, opts.seed);

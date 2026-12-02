@@ -646,6 +646,51 @@ export const MODELS = {
     m.emitters.push({ x: 0.25, y: y + 0.97, z: -0.25, type: 'steam', rate: 3 }, { x: 0.4, y: y + 0.72, z: 0.0, type: 'smoke', rate: 2 });
     m.height = 1.0; return m;
   },
+  composants(rng) { // usine de composants (semi-conducteurs) : salle blanche à bandeau vitré, cour des gaz, épurateur, aéroréfrigérant
+    const m = M(); const y = plot(m);
+    const accent = rng.pick([PAL.teal, 0x4fb0e0, PAL.lilac]), BLANC = 0xf7f8fa;
+    m.body.box(0.6, 0.26, 0.4, BLANC, { x: -0.1, y, z: -0.12 });                                  // la salle blanche : un grand volume lisse
+    m.body.box(0.612, 0.014, 0.412, 0xd9dde4, { x: -0.1, y: y + 0.26, z: -0.12 });                 // acrotère
+    m.body.box(0.606, 0.012, 0.406, accent, { x: -0.1, y: y + 0.078, z: -0.12 });                  // filet de couleur sous le bandeau
+    m.win.box(0.604, 0.04, 0.404, 0xd8f4ff, { x: -0.1, y: y + 0.095, z: -0.12 });                  // bandeau vitré continu
+    m.body.box(0.3, 0.14, 0.16, 0xe6ebf0, { x: -0.22, y, z: 0.16 }); m.body.box(0.31, 0.012, 0.17, accent, { x: -0.22, y: y + 0.14, z: 0.16 }); // bureaux et sas d'habillage
+    m.roofs.push({ x: -0.22, y: y + 0.152, z: 0.16, w: 0.3, d: 0.16, ry: 0, small: true });
+    windows(m, 0.3, 0.14, 0.16, y, 4, 2, { x: -0.22, z: 0.16 }, false);
+    for (const [x, z, h, c] of [[-0.55, -0.27, 0.4, 0x3a6fd8], [-0.55, -0.13, 0.33, 0x3fa86b]]) {      // cuves cryogéniques : azote, argon
+      m.body.cyl(0.04, 0.046, 0.03, 8, 0x8e929c, { x, y, z }); m.body.cyl(0.05, 0.05, h, 12, BLANC, { x, y: y + 0.03, z });
+      m.body.ball(0.05, 0xe8ecf2, { x, y: y + 0.03 + h, z, sy: 0.5 }); m.body.cyl(0.052, 0.052, 0.03, 12, c, { x, y: y + 0.03 + h * 0.6, z });
+    }
+    m.body.cyl(0.055, 0.06, 0.42, 10, (xx, yy) => (Math.floor(yy * 12) % 4 === 0 ? 0xa9c4b4 : 0xdce8e0), { x: 0.36, y, z: -0.38 }); // épurateur de gaz (laveur)
+    m.body.cone(0.058, 0.05, 10, 0xc4d4ca, { x: 0.36, y: y + 0.42, z: -0.38 }); m.body.cyl(0.02, 0.024, 0.14, 8, 0xdce8e0, { x: 0.36, y: y + 0.45, z: -0.38 });
+    m.body.box(0.2, 0.13, 0.24, 0xcfd4dc, { x: 0.42, y, z: -0.1 });                                 // aéroréfrigérant à deux cellules
+    for (const z of [-0.16, -0.04]) m.body.cyl(0.05, 0.056, 0.03, 10, 0xe6e9ee, { x: 0.42, y: y + 0.13, z });
+    m.neon.box(0.025, 0.025, 0.025, 0xff3b3b, { x: -0.55, y: y + 0.46, z: -0.27 });
+    m.emitters.push({ x: 0.36, y: y + 0.6, z: -0.38, type: 'steam', rate: 3 }, { x: 0.42, y: y + 0.18, z: -0.1, type: 'steam', rate: 2 });
+    m.height = 0.7; return m;
+  },
+  cartes(rng) { // usine de cartes électroniques : halle à sheds vitrés, ligne d'assemblage sous auvent, bureaux, quai d'expédition
+    const m = M(); const y = plot(m);
+    const mur = rng.pick([0xf2e8de, 0xe6ebee, 0xeadfc8]), VERT = 0x2e9a5c, ZINC = 0x6e7684;
+    m.body.box(0.64, 0.16, 0.4, mur, { x: -0.06, y, z: -0.16 }); m.body.box(0.646, 0.03, 0.406, VERT, { x: -0.06, y: y + 0.125, z: -0.16 }); // halle, bandeau vert
+    for (let k = 0; k < 4; k++) {                                                                 // sheds : versant de zinc vers +x, verrière verticale vers −x
+      const x = -0.38 + k * 0.16, w = 0.16, h = 0.085, d = 0.2, A0 = [0, 0, -d], A1 = [0, 0, d], B0 = [0, h, -d], B1 = [0, h, d], C0 = [w, 0, -d], C1 = [w, 0, d];
+      m.body.add(fromTris([B0, B1, C1, B0, C1, C0, A0, A1, B1, A0, B1, B0, A1, C1, B1, A0, B0, C0]), (a, b, c, i) => (i < 2 ? ZINC : mur), { x, y: y + 0.16, z: -0.16 });
+      m.win.box(0.006, h * 0.7, 0.37, 0xd8f4ff, { x, y: y + 0.16 + h * 0.15, z: -0.16 });
+      for (let i = 0; i <= 4; i++) m.body.box(0.009, h, 0.006, 0xf4f4f4, { x: x - 0.001, y: y + 0.16, z: -0.345 + i * 0.0925 });
+    }
+    windows(m, 0.64, 0.125, 0.4, y, 7, 1, { x: -0.06, z: -0.16 });
+    m.body.box(0.16, 0.22, 0.24, 0xeef2f6, { x: -0.46, y, z: -0.2 }); m.body.box(0.17, 0.014, 0.25, VERT, { x: -0.46, y: y + 0.22, z: -0.2 });      // bureaux
+    m.roofs.push({ x: -0.46, y: y + 0.234, z: -0.2, w: 0.16, d: 0.24, ry: 0, small: true });
+    windows(m, 0.16, 0.22, 0.24, y, 2, 2, { x: -0.46, z: -0.2 }); windows(m, 0.24, 0.22, 0.16, y, 3, 2, { x: -0.46, z: -0.2, ry: -Math.PI / 2 }, false);
+    // Ligne d'assemblage devant la halle : sérigraphie, portique de placement, four de refusion (les cartes défilent : ANIM)
+    m.body.box(0.5, 0.008, 0.04, 0x3d3a44, { x: -0.09, y: y + 0.05, z: 0.13 }); for (let k = 0; k < 6; k++) m.body.box(0.008, 0.05, 0.036, 0x8e929c, { x: -0.33 + k * 0.096, y, z: 0.13 });
+    for (const s of [-1, 1]) m.body.box(0.5, 0.006, 0.004, 0xb9bcc4, { x: -0.09, y: y + 0.056, z: 0.13 + s * 0.02 });
+    m.body.box(0.12, 0.1, 0.08, 0xe8ecf2, { x: -0.28, y, z: 0.13 }); m.win.box(0.07, 0.03, 0.006, 0xd8f4ff, { x: -0.28, y: y + 0.06, z: 0.171 });     // sérigraphie
+    m.body.box(0.14, 0.09, 0.08, 0xd4d8de, { x: 0.09, y, z: 0.13 }); m.win.box(0.09, 0.02, 0.006, 0xffb060, { x: 0.09, y: y + 0.06, z: 0.171 });       // four de refusion, hublot rougeoyant
+    m.body.cyl(0.012, 0.012, 0.21, 6, 0xb9bcc4, { x: 0.09, y: y + 0.09, z: 0.1 });
+    m.emitters.push({ x: 0.09, y: y + 0.31, z: 0.1, type: 'exhaust', rate: 2 }, { x: 0.4, y: y + 0.3, z: -0.44, type: 'smoke', rate: 1.2 });
+    m.height = 0.4; return m;
+  },
   labo(rng) { // laboratoire : verrière, ailes, panneaux sur le toit
     const m = M(); const y = plot(m);
     m.body.box(0.62, 0.22, 0.3, PAL.white, { y, z: -0.18 });
@@ -988,6 +1033,65 @@ const DETAILS = {
     for (const [dz, c] of [[-0.015, PAL.teal], [0.015, PAL.orange]]) m.body.seg([-0.45, y + 0.4, 0.15 + dz], [0.45, y + 0.4, 0.15 + dz], 0.01, c, 6);
     barrels(m, -0.55, 0.4, y, rng); lamp(m, 0.62, 0.35, y);
   },
+  composants(m, rng) {
+    const y = 0.035, R = y + 0.274, GAINE = 0xdfe3e8;
+    for (const rf of m.roofs) roofProps(m, rf, rng);
+    for (let k = 0; k < 5; k++) m.body.box(0.005, 0.044, 0.41, 0xf4f4f4, { x: -0.3 + k * 0.1, y: y + 0.093, z: -0.12 });        // meneaux du bandeau
+    for (let k = 0; k < 3; k++) m.body.box(0.61, 0.044, 0.005, 0xf4f4f4, { x: -0.1, y: y + 0.093, z: -0.22 + k * 0.1 });
+    // Centrale de traitement d'air sur le toit : deux caissons à ventilateurs, gaines, collecteur, évents
+    for (const cx of [-0.25, 0.05]) {
+      m.body.box(0.22, 0.06, 0.1, 0xc8ccd4, { x: cx, y: R, z: -0.22 }); m.body.box(0.004, 0.04, 0.08, DARKM, { x: cx - 0.111, y: R + 0.01, z: -0.22 });
+      for (const s of [-1, 1]) m.body.cyl(0.032, 0.036, 0.016, 10, DARKM, { x: cx + s * 0.055, y: R + 0.06, z: -0.22 });
+      m.body.box(0.035, 0.035, 0.2, GAINE, { x: cx, y: R, z: -0.07 }); for (let k = 0; k < 3; k++) m.body.box(0.04, 0.04, 0.005, METAL, { x: cx, y: R, z: -0.14 + k * 0.06 });
+    }
+    m.body.box(0.42, 0.03, 0.035, GAINE, { x: -0.1, y: R, z: 0.03 });
+    for (let k = 0; k < 3; k++) { m.body.cyl(0.012, 0.014, 0.1, 6, PAL.steel, { x: 0.15, y: R, z: -0.08 + k * 0.04 }); m.body.cyl(0.018, 0.012, 0.01, 6, DARKM, { x: 0.15, y: R + 0.1, z: -0.08 + k * 0.04 }); }
+    // Cour des gaz : rack de tuyauteries inox, piquages vers la salle, cadres de bouteilles, évaporateurs à ailettes
+    m.body.truss([-0.45, y + 0.17, -0.32], [-0.45, y + 0.17, 0.24], 0.05, DARKM, 0.004);
+    for (const z of [-0.3, -0.04, 0.22]) m.body.seg([-0.45, y, z], [-0.45, y + 0.15, z], 0.006, DARKM);
+    for (const [dx, c] of [[-0.015, 0xd8dce4], [0, 0x3a6fd8], [0.015, 0x3fa86b]]) m.body.seg([-0.45 + dx, y + 0.203, -0.32], [-0.45 + dx, y + 0.203, 0.24], 0.006, c, 6);
+    for (const [z, h] of [[-0.27, 0.3], [-0.13, 0.26]]) m.body.pipe([[-0.55, y + h, z], [-0.45, y + h, z], [-0.45, y + 0.21, z]], 0.007, 0xd8dce4);
+    for (const z of [-0.2, -0.06, 0.04]) m.body.seg([-0.45, y + 0.203, z], [-0.4, y + 0.203, z], 0.006, 0xd8dce4, 6);
+    for (let k = 0; k < 8; k++) { const x = -0.6 + (k % 4) * 0.03, z = 0.02 + (k >> 2) * 0.03; m.body.cyl(0.012, 0.012, 0.08, 6, [0xd8433a, 0xf2b033, 0x3a6fd8, 0xe8ecf2][k % 4], { x, y, z }); m.body.cyl(0.005, 0.005, 0.012, 4, METAL, { x, y: y + 0.08, z }); }
+    m.body.box(0.13, 0.006, 0.07, DARKM, { x: -0.555, y: y + 0.05, z: 0.035 });
+    for (let k = 0; k < 5; k++) m.body.box(0.004, 0.13, 0.07, 0xcfd6de, { x: -0.6 + k * 0.02, y: y + 0.02, z: 0.2 });
+    for (const yy of [0.02, 0.15]) m.body.box(0.1, 0.008, 0.012, METAL, { x: -0.56, y: y + yy, z: 0.2 });
+    m.emitters.push({ x: -0.56, y: y + 0.08, z: 0.2, type: 'exhaust', rate: 1 });                 // brouillard froid des évaporateurs
+    // Épurateur : gaine venue de la salle, échelle, plate-forme ; aéroréfrigérant : persiennes
+    m.body.pipe([[0.2, y + 0.2, -0.26], [0.3, y + 0.2, -0.26], [0.33, y + 0.2, -0.33]], 0.018, 0xc4d4ca);
+    ladder(m.body, 0.425, -0.38, y, y + 0.42, Math.PI / 2); railing(m.body, 0.36, y + 0.42, -0.38, 0.062, DARKM, 10, 0.025);
+    for (let k = 0; k < 4; k++) m.body.box(0.204, 0.006, 0.244, 0x8e929c, { x: 0.42, y: y + 0.02 + k * 0.022, z: -0.1 });
+    m.body.box(0.1, 0.11, 0.008, 0x8a8f99, { x: 0.08, y, z: 0.084 }); m.body.box(0.14, 0.008, 0.06, 0xd9dde4, { x: 0.08, y: y + 0.125, z: 0.11 });   // porte de quai, auvent
+    parking(m, -0.3, 0.52, y, 0, 3); car(m, -0.38, 0.52, y, 0, rng); car(m, -0.22, 0.52, y, Math.PI, rng);
+    fenceHex(m.body, 0.8, y, 0xb8bcc6, 1, 0.05);
+  },
+  cartes(m, rng) {
+    const y = 0.035, VERT = 0x2e9a5c, CARTON = 0xc9a070;
+    for (const rf of m.roofs) roofProps(m, rf, rng);
+    // Auvent à lames au-dessus de la ligne (on voit les cartes entre les lames), portique de placement
+    for (const x of [-0.35, 0.25]) { m.body.box(0.01, 0.17, 0.01, 0xf4f4f4, { x, y, z: 0.205 }); m.body.box(0.01, 0.008, 0.17, 0xf4f4f4, { x, y: y + 0.165, z: 0.125 }); }
+    for (let k = 0; k < 5; k++) m.body.box(0.62, 0.004, 0.012, k % 2 ? 0xe2f6f0 : 0xf4f4f4, { x: -0.05, y: y + 0.173, z: 0.07 + k * 0.034, rx: 0.3 });
+    for (const x of [-0.2, 0.0]) for (const z of [0.095, 0.165]) m.body.box(0.006, 0.105, 0.006, PAL.yellow, { x, y, z });
+    for (const z of [0.095, 0.165]) m.body.box(0.206, 0.006, 0.006, PAL.yellow, { x: -0.1, y: y + 0.105, z });
+    for (const [x, c] of [[-0.3, 0x5aff8a], [0.13, 0xffa040]]) { m.body.cyl(0.003, 0.003, 0.03, 4, METAL, { x, y: y + 0.1, z: 0.16 }); m.neon.box(0.008, 0.012, 0.008, c, { x, y: y + 0.13, z: 0.16 }); } // colonnes lumineuses des machines
+    m.body.cyl(0.014, 0.018, 0.03, 8, DARKM, { x: 0.215, y, z: 0.13 });                                   // socle du bras de palettisation
+    m.body.box(0.04, 0.03, 0.04, CARTON, { x: 0.215, y, z: 0.19 }); m.body.box(0.032, 0.002, 0.032, 0x3d3a44, { x: 0.215, y: y + 0.03, z: 0.19 });  // carton ouvert
+    // Quai d'expédition (+x) : portes sectionnelles, quai, auvent, palettes de cartons, camion
+    m.body.box(0.06, 0.02, 0.3, 0xcfc8bc, { x: 0.29, y, z: -0.19 }); m.body.box(0.1, 0.008, 0.32, VERT, { x: 0.31, y: y + 0.118, z: -0.19 });
+    for (const z of [-0.26, -0.12]) { m.body.box(0.008, 0.09, 0.09, 0x8a8f99, { x: 0.262, y: y + 0.02, z }); for (let k = 1; k < 4; k++) m.body.box(0.01, 0.003, 0.09, 0x6a6f78, { x: 0.263, y: y + 0.02 + k * 0.022, z }); }
+    for (const [x, z, n, film] of [[0.45, -0.32, 2, 0], [0.45, -0.22, 3, 1], [0.54, -0.26, 2, 0], [0.5, -0.06, 1, 0], [0.29, -0.06, 2, 1]]) {
+      const y0 = x < 0.33 ? y + 0.02 : y; m.body.box(0.06, 0.008, 0.06, WOOD, { x, y: y0, z });
+      for (let k = 0; k < n; k++) for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.box(0.026, 0.024, 0.026, film ? 0xdfe8ee : (k + dx + dz) % 4 ? CARTON : 0xb88e5e, { x: x + dx * 0.0135, y: y0 + 0.008 + k * 0.025, z: z + dz * 0.0135 });
+    }
+    m.body.box(0.08, 0.07, 0.16, 0xf2f0ea, { x: 0.45, y: y + 0.015, z: 0.3 }); m.body.box(0.08, 0.05, 0.06, VERT, { x: 0.45, y: y + 0.015, z: 0.42 });   // camion en chargement, hayon ouvert
+    m.body.box(0.07, 0.06, 0.004, 0x2f3446, { x: 0.45, y: y + 0.02, z: 0.219 }); m.body.box(0.08, 0.012, 0.2, DARKM, { x: 0.45, y: y + 0.004, z: 0.33 });
+    // Dépoussiéreur des fumées de brasage, derrière la halle
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.box(0.006, 0.1, 0.006, METAL, { x: 0.4 + dx * 0.03, y, z: -0.44 + dz * 0.03 });
+    m.body.cyl(0.045, 0.045, 0.12, 10, 0xd4d8de, { x: 0.4, y: y + 0.1, z: -0.44 }); m.body.cyl(0.045, 0.012, 0.05, 10, 0xb9bcc4, { x: 0.4, y: y + 0.05, z: -0.44 }); m.body.cyl(0.014, 0.014, 0.08, 6, PAL.steel, { x: 0.4, y: y + 0.22, z: -0.44 });
+    m.body.pipe([[0.24, y + 0.19, -0.3], [0.24, y + 0.19, -0.44], [0.36, y + 0.19, -0.44]], 0.014, 0xd4d8de);
+    parking(m, -0.24, 0.52, y, 0, 4); car(m, -0.36, 0.52, y, 0, rng); car(m, -0.2, 0.52, y, 0, rng); if (rng() < 0.6) car(m, -0.12, 0.52, y, Math.PI, rng);
+    hedge(m, -0.62, 0.1, -0.5, 0.42, y); lamp(m, 0.1, 0.62, y);
+  },
   pylone(m, rng, wood) {
     // Pylône en treillis : 4 montants, ceintures, croisillons, consoles et isolateurs
     const H = 1.15, c = m.wood ? 0x7a5234 : 0x3a3438, b = 0.11, t = 0.035;
@@ -1087,6 +1191,27 @@ const PLUS = {
     m.body.box(0.62, 0.02, 0.012, 0xd8d2c8, { x: -0.25, y, z: 0.22 }); m.body.box(0.012, 0.02, 0.5, 0xd8d2c8, { x: 0.075, y, z: -0.48 + 0.25 + 0.2 });   // muret de rétention
     for (const [x, z, r, h] of [[-0.35, -0.3, 0.13, 0.32], [-0.05, -0.38, 0.11, 0.26], [-0.38, 0.05, 0.12, 0.28]]) ladder(m.body, x + r + 0.004, z, y, y + h, Math.PI / 2);
     floodlight(m, 0.64, -0.4, y, 0.5); hazard(m, 0.1, 0.58, y, 0.3);
+  },
+  composants(m, rng) {
+    const y = 0.035;
+    m.body.box(0.14, 0.025, 0.008, DARKM, { x: 0.07, y: y + 0.18, z: 0.083 });                                                                  // enseigne : une puce et deux traits lumineux
+    m.neon.box(0.03, 0.03, 0.006, 0x6ff0ff, { x: -0.03, y: y + 0.178, z: 0.086 }); m.neon.box(0.1, 0.01, 0.006, 0x6ff0ff, { x: 0.07, y: y + 0.196, z: 0.086 }); m.neon.box(0.07, 0.008, 0.006, 0x6ff0ff, { x: 0.055, y: y + 0.18, z: 0.086 });
+    m.body.box(0.04, 0.085, 0.006, 0x7f8a96, { x: -0.22, y, z: 0.243 }); m.body.box(0.08, 0.006, 0.04, 0xd9dde4, { x: -0.22, y: y + 0.092, z: 0.26 }); m.neon.box(0.05, 0.004, 0.004, 0x6ff0ff, { x: -0.22, y: y + 0.088, z: 0.279 }); // entrée du sas
+    for (const z of [0.14, 0.25]) { m.body.cyl(0.045, 0.045, 0.12, 10, 0xcfe6f2, { x: 0.5, y, z }); m.body.ball(0.045, 0xe4f2f8, { x: 0.5, y: y + 0.12, z, sy: 0.4 }); m.body.cyl(0.047, 0.047, 0.012, 10, 0x4fb0e0, { x: 0.5, y: y + 0.08, z }); } // cuves d'eau ultra-pure
+    m.body.pipe([[0.5, y + 0.05, 0.14], [0.5, y + 0.05, 0.05], [0.42, y + 0.05, 0.03]], 0.008, 0x4fb0e0);
+    m.body.box(0.05, 0.05, 0.05, PAL.white, { x: 0.42, y, z: 0.44 }); m.body.box(0.06, 0.006, 0.06, DARKM, { x: 0.42, y: y + 0.05, z: 0.44 }); m.win.box(0.03, 0.02, 0.052, LIGHT, { x: 0.42, y: y + 0.022, z: 0.44 }); // poste de garde
+    for (const z of [-0.27, -0.13]) m.neon.box(0.012, 0.012, 0.004, 0x6ff0ff, { x: -0.5, y: y + 0.1, z });                                       // afficheurs de niveau des cuves
+    hazard(m, 0.08, 0.16, y, 0.15); floodlight(m, 0.62, 0.02, y, 0.5); floodlight(m, -0.62, 0.3, y, 0.45); cabinet(m, 0.28, 0.12, y);
+    lamp(m, -0.1, 0.62, y); planter(m, -0.4, 0.3, y, rng); treeS(m, -0.5, 0.42, y, rng);
+  },
+  cartes(m, rng) {
+    const y = 0.035;
+    m.body.box(0.3, 0.05, 0.008, 0x2f3446, { x: -0.06, y: y + 0.175, z: 0.046 });                                                               // enseigne sur l'acrotère : une carte et ses pastilles
+    m.neon.box(0.04, 0.03, 0.006, 0x5aff8a, { x: -0.17, y: y + 0.185, z: 0.052 }); for (let k = 0; k < 5; k++) m.neon.box(0.026, k % 2 ? 0.03 : 0.02, 0.006, k === 4 ? 0xffa040 : 0x5aff8a, { x: -0.11 + k * 0.04, y: y + 0.185, z: 0.052 });
+    m.body.box(0.04, 0.085, 0.006, 0x7f8a96, { x: -0.46, y, z: -0.077 }); m.body.box(0.08, 0.006, 0.04, 0x2e9a5c, { x: -0.46, y: y + 0.092, z: -0.06 });   // entrée des bureaux
+    m.body.box(0.11, 0.045, 0.06, 0x3a6fd8, { x: 0.36, y, z: 0.6 }); for (let k = 0; k < 3; k++) m.body.box(0.09, 0.003, 0.016, 0xc9a070, { x: 0.36, y: y + 0.045 + k * 0.003, z: 0.585 + k * 0.014, ry: k * 0.3 }); // benne à cartons
+    hazard(m, 0.36, -0.1, y, 0.3, Math.PI / 2); floodlight(m, 0.62, -0.05, y, 0.5); cabinet(m, -0.3, -0.42, y);
+    bench(m, -0.5, 0.02, y, Math.PI / 2); planter(m, -0.46, 0.24, y, rng); bikes(m, -0.6, -0.02, y); treeS(m, -0.1, 0.66, y, rng);
   },
   mine(m) {
     const y = 0.035;
@@ -1296,6 +1421,35 @@ const ANIM = {
     A(m, 'agitateur', helice(0.05, PAL.steel), { pivot: [-0.35, y + 0.39, -0.3], speed: 2 }); A(m, 'agitateur2', helice(0.04, PAL.steel), { pivot: [-0.38, y + 0.34, 0.05], speed: -2.6 });
     A(m, 'citerne', camion(0xe8ecf2), trajet(tour6(0.72, -1), 0.045, y, { loop: true })); A(m, 'gyro', gyro(), { glow: true, pivot: [0.25, y + 0.99, -0.25], speed: 3 });
     A(m, 'technicien', passant(0xf2f0ea), trajet([[0.1, 0.56], [0.45, 0.5], [0.5, 0.2]], 0.03, y));
+  },
+  composants(m) {
+    const y = 0.035, R = y + 0.274;
+    const combi = () => geoDe(g => { g.box(0.013, 0.03, 0.01, 0xf7f8fa); g.ball(0.008, 0xf7f8fa, { y: 0.037 }); g.box(0.009, 0.004, 0.003, 0x7fd0ee, { y: 0.035, z: 0.007 }); g.box(0.015, 0.004, 0.011, 0x4fb0e0, { y: 0 }); }); // combinaison intégrale, visière, surbottes
+    for (const [i, cx] of [-0.305, -0.195, -0.005, 0.105].entries()) A(m, 'cta' + i, helice(0.028), { pivot: [cx, R + 0.08, -0.22], speed: 7 + i });
+    for (const [i, z] of [-0.16, -0.04].entries()) A(m, 'aero' + i, helice(0.045, PAL.steel), { pivot: [0.42, y + 0.165, z], speed: 5 + i });
+    A(m, 'camion', camion(), trajet([[0.08, 0.2], [0.08, 0.42], [0.34, 0.6]], 0.04, y, { flip: false }));                               // recule au quai, repart par le portail
+    A(m, 'gyro', gyro(0x6ff0ff), { glow: true, pivot: [-0.55, y + 0.49, -0.27], speed: 2.5 });
+    A(m, 'operateur', combi(), trajet([[-0.22, 0.29], [0.02, 0.3], [0.26, 0.12], [0.26, -0.24]], 0.028, y));
+    A(m, 'gazier', combi(), trajet([[-0.5, 0.32], [-0.49, 0.12], [-0.48, -0.36]], 0.022, y));
+    A(m, 'chariot', geoDe(g => { g.box(0.013, 0.03, 0.01, 0xf7f8fa, { z: -0.022 }); g.ball(0.008, 0xf7f8fa, { y: 0.037, z: -0.022 }); g.box(0.03, 0.004, 0.036, METAL, { y: 0.008 }); g.box(0.022, 0.022, 0.026, 0xffb060, { y: 0.012 }); }), trajet([[0.02, 0.24], [-0.08, 0.3], [-0.16, 0.28]], 0.02, y)); // boîte de plaquettes poussée du quai au sas
+  },
+  cartes(m) {
+    const y = 0.035, VERT = 0x2e9a5c, pas = 0.09;
+    A(m, 'cartes', geoDe(g => { for (let k = 0; k < 5; k++) { g.box(0.03, 0.003, 0.022, VERT, { x: k * pas }); g.box(0.009, 0.004, 0.009, 0x2a2730, { x: k * pas - 0.006, y: 0.003 }); g.box(0.006, 0.003, 0.004, 0xd9b84a, { x: k * pas + 0.008, y: 0.003, z: 0.005 }); } }),
+      (t, o) => o.makeTranslation(-0.31 + ((t * 0.03) % pas + pas) % pas, y + 0.059, 0.13)); // le défilement boucle d'un pas, les bouts cachés dans les machines
+    A(m, 'portique', geoDe(g => g.box(0.012, 0.01, 0.082, 0xe8ecf2)), (t, o) => o.makeTranslation(-0.1 + Math.sin(t * 1.7) * 0.07, y + 0.108, 0.13));
+    A(m, 'tete', geoDe(g => { g.box(0.016, 0.018, 0.014, DARKM, { y: -0.012 }); g.box(0.004, 0.016, 0.004, PAL.steel, { y: -0.026 }); }), (t, o) => o.makeTranslation(-0.1 + Math.sin(t * 1.7) * 0.07, y + 0.108 - Math.max(0, Math.sin(t * 6.8)) * 0.012, 0.13 + Math.sin(t * 3.1) * 0.022));
+    A(m, 'bras', geoDe(g => { g.box(0.012, 0.05, 0.012, PAL.orange); g.seg([0, 0.05, 0], [0.05, 0.068, 0], 0.005, PAL.orange); g.seg([0.05, 0.068, 0], [0.05, 0.04, 0], 0.003, DARKM); g.box(0.022, 0.003, 0.018, VERT, { x: 0.05, y: 0.037 }); }),
+      (t, o) => o.makeRotationY(-Math.PI / 2 - (0.5 - 0.5 * Math.cos(t * 1.1)) * Math.PI / 2).setPosition(0.215, y + 0.03, 0.13)); // du bout de ligne (−x) au carton (+z)
+    A(m, 'chariot', geoDe(g => {
+      g.box(0.034, 0.026, 0.05, PAL.yellow, { y: 0.008 }); g.box(0.034, 0.02, 0.014, DARKM, { y: 0.008, z: -0.03 });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(0.003, 0.03, 0.003, DARKM, { x: sx * 0.014, y: 0.034, z: sz * 0.014 - 0.004 });
+      g.box(0.034, 0.003, 0.036, DARKM, { y: 0.064, z: -0.004 }); g.box(0.012, 0.016, 0.009, 0x3a6fd8, { y: 0.034, z: -0.008 }); g.ball(0.007, 0xf0c8a0, { y: 0.056, z: -0.008 });
+      for (const sx of [-1, 1]) g.box(0.004, 0.075, 0.004, DARKM, { x: sx * 0.012, y: 0.004, z: 0.028 });
+      g.box(0.03, 0.003, 0.034, METAL, { y: 0.014, z: 0.046 }); g.box(0.036, 0.006, 0.036, WOOD, { y: 0.017, z: 0.048 }); g.box(0.032, 0.026, 0.032, 0xc9a070, { y: 0.023, z: 0.048 });
+    }), trajet([[0.36, -0.22], [0.36, 0.0], [0.45, 0.13]], 0.045, y));                                                        // du quai au camion, demi-tour au retour
+    ventilo(m, -0.46, y + 0.234, -0.27, 'ventilo'); A(m, 'extracteur', helice(0.016, PAL.steel), { pivot: [0.4, y + 0.305, -0.44], speed: 9 });
+    A(m, 'operatrice', passant(0x7fb8ee), trajet([[-0.3, 0.24], [-0.1, 0.25], [0.12, 0.24]], 0.02, y)); A(m, 'cariste', passant(PAL.orange), trajet([[0.4, 0.5], [0.3, 0.32], [0.3, 0.1]], 0.025, y));
   },
   mine(m) {
     const y = 0.035;

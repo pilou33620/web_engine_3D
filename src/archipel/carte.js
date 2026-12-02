@@ -6,7 +6,8 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { HexGrid, hexDistance } from '../engine/hex.js';
-import { Geo } from '../engine/models.js';
+import { Geo, STYLE } from '../engine/models.js';
+import { CATALOG } from '../engine/Buildings.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from '../engine/noise.js';
 
 const GRAINE = 'archipel-france';
@@ -149,22 +150,32 @@ function assises(g) {
 
 /** Un pont de route par-dessus le fleuve : tablier, parapets et deux piles, dans l'axe a de la chaussée. */
 function pont(e, c, a) {
-  const g = new Geo(), t = { ry: -a };
-  g.box(1.74, 0.012, 0.36, 0x807b76, { ...t, y: 0.008 });
+  const g = new Geo(), t = { ry: -a }, bois = STYLE.roads === 'terre';
+  g.box(1.74, 0.012, 0.36, bois ? 0x9a7a52 : 0x807b76, { ...t, y: 0.008 });
   for (const s of [-1, 1]) {
-    g.box(1.2, 0.05, 0.03, 0xd8d2e0, { x: -Math.sin(a) * 0.18 * s, z: Math.cos(a) * 0.18 * s, y: 0.012, ry: -a });
-    g.box(0.1, 0.03, 0.44, 0xbcb6c4, { x: Math.cos(a) * 0.42 * s, z: Math.sin(a) * 0.42 * s, y: -0.01, ry: -a });
+    g.box(1.2, 0.05, 0.03, bois ? 0x6e5230 : 0xd8d2e0, { x: -Math.sin(a) * 0.18 * s, z: Math.cos(a) * 0.18 * s, y: 0.012, ry: -a });
+    g.box(0.1, 0.03, 0.44, bois ? 0x5b3a1e : 0xbcb6c4, { x: Math.cos(a) * 0.42 * s, z: Math.sin(a) * 0.42 * s, y: -0.01, ry: -a });
   }
   const m = new THREE.Mesh(g.build(), e.buildings.bodyMat); m.position.set(c.x, c.h, c.z); m.castShadow = m.receiveShadow = true; e.props.add(m);
 }
 
 /** Les villes : un réseau de rues d'abord, puis seulement les bâtiments qu'il dessert (après Terrain.build et Rivers.build). Rend les centres. */
-export function villesArchipel(e, g) {
-  const rng = makeRng(GRAINE + ':villes'), B = e.buildings, bilan = [];
+// Ce qu'on bâtit selon la distance au centre, par époque : [centre, cœur, faubourg, lisière], un type tiré dans chaque liste
+const QUARTIERS = {
+  gaulois: [['chef'], ['longue', 'marcheG', 'taverne', 'sanctuaire'], ['hutte', 'hutte', 'forge', 'potier', 'longue'], ['hutte', 'grenier', 'ferme']],
+  romain: [['forum'], ['insula', 'temple', 'thermes', 'macellum', 'insula'], ['domus', 'domus', 'insula', 'pistrinum', 'theatre'], ['domus', 'villa', 'moulin']],
+  passe: [['hotel_particulier'], ['immeuble', 'immeuble', 'marche', 'banque', 'hotel_particulier'], ['maison_pierre', 'maison', 'boulangerie', 'forge', 'tisserand'], ['maison', 'cabane', 'ferme', 'moulin']],
+};
+const USINES = new Set(['Bordeaux', 'Lyon', 'Toulouse', 'Lille', 'Paris']); // les villes de l'électronique (époque moderne)
+
+export function villesArchipel(e, g, epoque = 'moderne') {
+  const rng = makeRng(GRAINE + ':villes:' + epoque), B = e.buildings, bilan = [];
+  const moderne = epoque === 'moderne', Q = QUARTIERS[epoque] || QUARTIERS.passe;
+  const ancien = (d, R) => { const l = Q[d === 0 ? 0 : d <= 1 ? 1 : d < R ? 2 : 3], id = epoque + '_' + l[Math.floor(rng() * l.length)]; return CATALOG[id] ? id : epoque + '_' + Q[2][0]; };
   const terre = (c) => c && c.h >= 0 && c.h <= 0.5, sol = (c) => terre(c) && !c.river;
   for (const v of ILES) {
     const centre = v.cell; if (!centre) continue;
-    const paris = v.nom === 'Paris', R = v.R, anneau = paris ? 3 : 0; let ponts = 0; // (petite ville : pas de boulevard, il mangerait la moitié des parcelles)
+    const paris = v.nom === 'Paris', R = v.R, anneau = paris ? 3 : 0; let ponts = 0, usines = 0; // (petite ville : pas de boulevard, il mangerait la moitié des parcelles)
     // rues : trois avenues en étoile (elles franchissent un fleuve par un pont), et, à Paris, un boulevard en anneau qui les relie
     centre.road = true;
     for (const d of [0, 2, 4]) {
@@ -186,11 +197,12 @@ export function villesArchipel(e, g) {
     for (let k = 0; k < file.length; k++) {
       const c = file[k], d = hexDistance(c, centre);
       if (d === R && rng() < 0.2) continue; // lisière clairsemée (et la ruelle ne va pas plus loin par là)
-      const type = paris ? (d <= 1 ? (rng() < 0.5 ? 'gratteciel' : 'tours') : d === 2 ? (rng() < 0.5 ? 'tours' : 'immeubles') : rng() < 0.6 ? 'immeubles' : 'maisons') : d <= 1 ? 'immeubles' : 'maisons';
+      let type = !moderne ? ancien(d, R) : paris ? (d <= 1 ? (rng() < 0.5 ? 'gratteciel' : 'tours') : d === 2 ? (rng() < 0.5 ? 'tours' : 'immeubles') : rng() < 0.6 ? 'immeubles' : 'maisons') : d <= 1 ? 'immeubles' : 'maisons';
+      if (moderne && USINES.has(v.nom) && usines < 2 && d >= R - 1 && CATALOG.composants && CATALOG.cartes) type = ['composants', 'cartes'][usines++]; // en bordure de ville
       B.add(c, type, { animate: false, rng }); poses++;
       for (const n of c.n) if (n && Math.abs(n.h - c.h) < 0.05) pousse(n);
     }
-    bilan.push({ ville: v.nom, batiments: poses, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
+    bilan.push({ ville: v.nom, batiments: poses, usines, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
   }
   e.roads.rebuild();
   return { bilan, towns: ILES.filter(v => v.cell).map(v => v.cell) };
