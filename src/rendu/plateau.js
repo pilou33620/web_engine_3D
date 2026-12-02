@@ -1,9 +1,9 @@
 // Le plateau des jeux, sur le moteur de web_engine_3D : même interface que plateau.js de web_engine, mais les cases sont les piliers
 // du moteur (Terrain : dessus biseauté, flancs blancs, eau animée), les arbres, buissons, rochers et fleurs sa végétation
-// (Vegetation : au vent, sous la neige), la neige, le gel et la sécheresse ses effets de sol. Restent dessinés ici, à la façon de
-// web_engine : rien de leur forme. Les rivières et leurs cascades sont celles du moteur (Rivers) ; les bras de mer, les massifs, le
-// parcellaire des champs et les gisements sont dessinés avec sa géométrie (refaits_plateau.js) ; les liserés des territoires
-// luisent la nuit comme ses néons. Les surbrillances sont de l'interface (aplats du curseur du moteur).
+// (Vegetation : au vent, sous la neige), la neige, le gel et la sécheresse ses effets de sol, les rivières et leurs cascades
+// les siennes (Rivers). Les bras de mer, les massifs, le parcellaire des champs et les gisements sont dessinés ici avec sa géométrie
+// et ses matériaux (refaits_plateau.js) ; les liserés des territoires luisent la nuit comme ses néons ; les surbrillances sont de
+// l'interface (des aplats, comme le curseur du moteur).
 // Carte (C) : celle de web_engine (l, h, terrain, riviere, fertile, arbres, foret, gisement, rivieres, et facultatifs bras, biome).
 // Terrain : 0 mer, 1 haut-fond, 2 lac, 3 sable, 4 plaine, 5 colline, 6 montagne.
 import { THREE, scene, geo, posCase, voisin, hache, caseA, chaqueImage, moteur, MER } from './scene.js';
