@@ -4,6 +4,7 @@
 import { THREE, chaqueImage } from './scene.js';
 import { lot, put, fige, boite, cyl } from './toon.js';
 import { bouffee } from './vie.js';
+import { voieRefaite, voitureRefaite } from './refaits_divers.js';
 
 const TRAINS = [];  // { groupe, rame, pts, long, s, v, vapeur, fum }
 const _v = new THREE.Vector3();
@@ -16,12 +17,13 @@ export function poserVoie(parent, pts, { ech = 1, electrique = false, wagons = 3
   const tot = long.at(-1); if (tot < 0.5 * k) return null;
   const point = d => { let i = 1; while (i < pts.length - 1 && long[i] < d) i++; const A = pts[i - 1], B = pts[i], u = (d - long[i - 1]) / ((long[i] - long[i - 1]) || 1); return [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u, Math.atan2(B[0] - A[0], B[2] - A[2])]; };
   // traverses, ballast et rails (en tronçons courts : la voie suit les courbes)
-  for (let d = 0; d < tot; d += 0.05 * k) {
+  const refaite = voieRefaite(L, point, tot, k, electrique);
+  for (let d = 0; d < tot && !refaite; d += 0.05 * k) {
     const [x, y, z, cap] = point(d);
     put(L, boite(0.16 * k, 0.012 * k, 0.03 * k), 0x6b4a2b, x, y + 0.006 * k, z, cap + Math.PI / 2, 0);
     for (const c of [-1, 1]) put(L, boite(0.012 * k, 0.012 * k, 0.055 * k), 0x8d939c, x + Math.cos(cap) * c * 0.05 * k, y + 0.016 * k, z - Math.sin(cap) * c * 0.05 * k, cap, 0);
   }
-  if (electrique) for (let d = 0; d < tot; d += 0.35 * k) {  // poteaux de caténaire et fil
+  if (electrique && !refaite) for (let d = 0; d < tot; d += 0.35 * k) {  // poteaux de caténaire et fil
     const [x, y, z, cap] = point(d), px = x + Math.cos(cap) * 0.11 * k, pz = z - Math.sin(cap) * 0.11 * k;
     put(L, boite(0.012 * k, 0.16 * k, 0.012 * k), 0x6b6f75, px, y + 0.08 * k, pz, cap, 0);
     put(L, boite(0.11 * k, 0.008 * k, 0.008 * k), 0x6b6f75, (px + x) / 2, y + 0.155 * k, (pz + z) / 2, cap + Math.PI / 2, 0);
@@ -29,7 +31,7 @@ export function poserVoie(parent, pts, { ech = 1, electrique = false, wagons = 3
   }
   const groupe = fige(L, parent);
   // le train : locomotive (vapeur ou électrique) et ses voitures, posés le long du tracé à chaque image
-  const voiture = (col, loco) => { const V = lot(); put(V, boite(0.07 * k, 0.07 * k, 0.16 * k), col, 0, 0.055 * k, 0, 0, 0.004 * k); put(V, boite(0.072 * k, 0.012 * k, 0.15 * k), 0x3a3a3a, 0, 0.095 * k, 0, 0, 0);
+  const voiture = (col, loco) => { const V = lot(); if (voitureRefaite(V, k, col, loco, electrique)) return fige(V, groupe); put(V, boite(0.07 * k, 0.07 * k, 0.16 * k), col, 0, 0.055 * k, 0, 0, 0.004 * k); put(V, boite(0.072 * k, 0.012 * k, 0.15 * k), 0x3a3a3a, 0, 0.095 * k, 0, 0, 0);
     if (loco && !electrique) { put(V, cyl(0.012 * k, 0.012 * k, 0.04 * k, 6), 0x2b2b2b, 0, 0.11 * k, 0.05 * k, 0, 0); put(V, boite(0.07 * k, 0.04 * k, 0.05 * k), 0x2b2b2b, 0, 0.1 * k, -0.05 * k, 0, 0); }
     if (loco && electrique) put(V, boite(0.04 * k, 0.03 * k, 0.004 * k), 0x3a3a3a, 0, 0.115 * k, 0, 0, 0);
     return fige(V, groupe); };

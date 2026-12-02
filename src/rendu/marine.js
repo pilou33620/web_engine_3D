@@ -53,6 +53,7 @@ import { MAT, CONT, lot, put, fusion, boite, cyl, sphere } from './toon.js';
 import { fantassin, tete, PALIERS, palierDe } from './modeles.js';
 import { navireRefait, chaloupeRefaite } from './refaits.js';
 import { solEn } from './plateau.js';
+import { greementEtTroupes, roueRefaite, boueeBlocus, baliseRefaite, boueeRefaite, comptoirRefait } from './refaits_divers.js';
 import { bouffee } from './vie.js';
 import { etiquette, deplacer, balayer, echapper, effet } from './etiquettes.js';
 import { MER, lisse, capX, capVers, versMonde, eau, ecart, cheminLisse, ecume, eclat, gerbe, feu, oublierFeu, drapeau, matPav, soldat } from './guerre_commun.js';
@@ -175,10 +176,11 @@ function modeleNavire(type, epoque, roy, ferle, troupes, palier) {
   for (const g of [...L.g, ...L.o]) g.dispose();
   navireRefait(r, type, epoque, roy);
   cacheNav.set(cle, r);
+  greementEtTroupes(r, type, epoque, roy, ferle, troupes, palier); // (voiles ferlées au mouillage, soldats sur le pont)
   return r;
 }
 // la roue à aubes, commune à tous les vapeurs
-const ROUE = (() => { const Lr = lot(); put(Lr, cyl(0.2, 0.2, 0.44, 8).rotateX(Math.PI / 2), 0x3a3a40, 0, 0, 0, 0, 0); for (let k = 0; k < 8; k++) { const b = boite(0.16, 0.42, 0.38); b.translate(0, 0.62, 0); b.rotateZ(k * Math.PI / 4); put(Lr, b, 0x6b4426, 0, 0, 0, 0, 0); } return fusion(Lr.g); })();
+const ROUE = roueRefaite() || (() => { const Lr = lot(); put(Lr, cyl(0.2, 0.2, 0.44, 8).rotateX(Math.PI / 2), 0x3a3a40, 0, 0, 0, 0, 0); for (let k = 0; k < 8; k++) { const b = boite(0.16, 0.42, 0.38); b.translate(0, 0.62, 0); b.rotateZ(k * Math.PI / 4); put(Lr, b, 0x6b4426, 0, 0, 0, 0, 0); } return fusion(Lr.g); })();
 
 const NOIR = 0x1c1a1a, ROUGE = 0xd42a1e;
 /** Un navire posé : groupe (cap, roulis) et corps à l'échelle ; ses pavillons claquent, ses roues tournent.
@@ -382,7 +384,7 @@ function majBouees() {
     const pts = placesBlocus(v).map(p => ({ x: p.x, z: p.z }));
     const a = pts[0], b = pts[pts.length - 1], dx = b.x - a.x, dz = b.z - a.z;
     const ext = [{ x: a.x - dx * 0.35, z: a.z - dz * 0.35 }, ...pts, { x: b.x + dx * 0.35, z: b.z + dz * 0.35 }];
-    for (let i = 0; i < ext.length - 1; i++) for (let f = 0.2; f < 0.85; f += 0.15) put(L, sphere(0.022, 0), (f * 100 | 0) % 2 ? 0xd9322a : 0xf6f2ea, ext[i].x + (ext[i + 1].x - ext[i].x) * f, MER + 0.012, ext[i].z + (ext[i + 1].z - ext[i].z) * f, 0, 0.004);
+    for (let i = 0; i < ext.length - 1; i++) for (let f = 0.2; f < 0.85; f += 0.15) boueeBlocus(L, (f * 100 | 0) % 2 ? 0xd9322a : 0xf6f2ea, ext[i].x + (ext[i + 1].x - ext[i].x) * f, MER + 0.012, ext[i].z + (ext[i + 1].z - ext[i].z) * f, 0, 0.004);
   }
   bouees = new THREE.Group();
   bouees.add(new THREE.Mesh(fusion(L.g), MAT), new THREE.Mesh(fusion(L.o), CONT));
@@ -645,7 +647,7 @@ const animerFleche = (g, t) => g.children.forEach((m, k) => { m.material.opacity
 const jeterFleche = g => { groupe.remove(g); g.children.forEach(m => m.material.dispose()); };
 // la balise d'horizon : bouée jaune et noire, perche et voyant (deux cônes)
 const BALISE = (() => {
-  const L = lot();
+  const L = lot(); if (baliseRefaite(L)) return { g: fusion(L.g), o: fusion(L.o) };
   put(L, cyl(0.55, 0.7, 0.9, 10), 0xf2c230, 0, 0.1, 0, 0, 0.08); put(L, cyl(0.57, 0.6, 0.3, 10), NOIR, 0, 0.35, 0, 0, 0);
   put(L, cyl(0.07, 0.07, 3.2, 6), 0x2b2d31, 0, 2.1, 0, 0, 0.06);
   put(L, new THREE.ConeGeometry(0.4, 0.55, 8), NOIR, 0, 3.95, 0, 0, 0.06); put(L, new THREE.ConeGeometry(0.4, 0.55, 8).rotateX(Math.PI), NOIR, 0, 3.3, 0, 0, 0.06);
@@ -679,6 +681,7 @@ function modeleComptoir(denree) {
   let r = cacheCpt.get(denree);
   if (r) return r;
   const L = lot(), col = (DENREES[denree] || [0xb08a5a])[0], bois = 0x7a5130, fer = 0x3a3c42;
+  if (comptoirRefait(L, col)) { r = { g: fusion(L.g), o: fusion(L.o) }; cacheCpt.set(denree, r); return r; }
   put(L, boite(5.0, 0.45, 3.4), 0xb3a284, 0, 0, 0, 0, 0.1); // bois gris délavé : les caisses brunes (tabac, café, fourrures) s'en détachent
   for (let x = -2.1; x <= 2.2; x += 0.7) put(L, boite(0.06, 0.03, 3.4), 0x7d6d55, x, 0.24, 0, 0, 0); // joints des planches
   for (const [x, z] of [[-2.4, -1.6], [2.4, -1.6], [-2.4, 1.6], [2.4, 1.6]]) put(L, cyl(0.16, 0.16, 1.2, 6), bois, x, 0.3, z, 0, 0.06); // pieux d'amarrage
@@ -698,7 +701,7 @@ function modeleComptoir(denree) {
   return r;
 }
 // la bouée du comptoir : flotteur rouge et blanc, mât et pavillon (posé à part : il change de couleurs)
-const BOUEE = (() => { const L = lot(); put(L, cyl(0.5, 0.62, 0.8, 10), 0xd9322a, 0, 0.1, 0, 0, 0.08); put(L, cyl(0.52, 0.55, 0.26, 10), 0xf6f2ea, 0, 0.3, 0, 0, 0); put(L, cyl(0.07, 0.07, 3.4, 6), 0x5b3a1e, 0, 2.0, 0, 0, 0.05); return { g: fusion(L.g), o: fusion(L.o) }; })();
+const BOUEE = (() => { const L = lot(); if (boueeRefaite(L)) return { g: fusion(L.g), o: fusion(L.o) }; put(L, cyl(0.5, 0.62, 0.8, 10), 0xd9322a, 0, 0.1, 0, 0, 0.08); put(L, cyl(0.52, 0.55, 0.26, 10), 0xf6f2ea, 0, 0.3, 0, 0, 0); put(L, cyl(0.07, 0.07, 3.4, 6), 0x5b3a1e, 0, 2.0, 0, 0, 0.05); return { g: fusion(L.g), o: fusion(L.o) }; })();
 const LIBRE = '#f4f1ea', comptoirs = new Map(); // id → { cle, groupe, ponton, bouee, pav, navires, chaloupes, cols, … }
 function majComptoirs(etat, epoque) {
   const vus = new Set();
