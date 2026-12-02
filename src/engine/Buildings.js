@@ -427,7 +427,7 @@ export class Roads {
           else if (junction && !dirt) {
             // Ligne d'arrêt + passage piéton
             strip(pl, 0.3, 0.33, 0.0, W - 0.02, y + 0.003, body, paint, 0.03);
-            for (let k = -3; k <= 3; k++) { const o = k * 0.045; strip(pl, 0.35, 0.41, o - 0.014, o + 0.014, y + 0.003, body, paint, 0.06); }
+            for (let K = Math.floor((W - 0.03) / 0.045), k = -K; k <= K; k++) { const o = k * 0.045; strip(pl, 0.35, 0.41, o - 0.014, o + 0.014, y + 0.003, body, paint, 0.06); } // (les bandes restent sur le goudron : |o| + 1,4 cm < W)
             const p = pl.at(0.52); stops.push({ x: p.x + p.tz * 0.066, y: y + 0.004, z: p.z - p.tx * 0.066, ry: Math.atan2(p.tx, p.tz) }); // voie de droite, lisible en arrivant
           }
           if (!junction || (c.i + i) % 2 === 0) { const p = pl.at(0.6); lamp(p.x - p.tz * (W + 0.08), p.z + p.tx * (W + 0.08), y, Math.atan2(p.tz, -p.tx)); }
