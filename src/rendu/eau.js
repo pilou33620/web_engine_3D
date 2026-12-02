@@ -3,15 +3,17 @@
 import { THREE, scene, chaqueImage, hache, cam, posCase, voisins, qualite, pres } from './scene.js';
 import { carte, TERRE, piedsCascades } from './plateau.js';
 import { climat, bouffee } from './vie.js';
+import { moteur } from './scene.js';
+import { ecume } from './refaits_voies.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 const MER = -0.15;
 const M_ECUME = new THREE.MeshBasicMaterial({ color: 0xf4f8fb, transparent: true, opacity: 0.55, depthWrite: false });
-const inst = (geo, n) => { const m = new THREE.InstancedMesh(geo, M_ECUME, n); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 2; scene.add(m); return m; };
+const inst = () => ({ instanceMatrix: {}, setMatrixAt() {} }); const inst0 = (geo, n) => { const m = new THREE.InstancedMesh(geo, M_ECUME, n); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 2; scene.add(m); return m; };
 const PLAT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), DISQUE = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
 
 // ------------------------------------------------------------------ vagues sur les côtes : un liseré d'écume par bord eau / terre
-const NV = 500, VAGUES = inst(PLAT, NV);
+const NV = 0, VAGUES = inst(PLAT, NV);
 let carteVue = null, bords = [];
 function lieux(C) {
   carteVue = C; bords = [];
@@ -31,7 +33,7 @@ function lieux(C) {
 const NC = 120, CASCADES = inst(DISQUE, NC);
 const NS = 300, SILLAGES = inst(DISQUE, NS), sill = [];
 /** Une tache d'écume qui s'élargit puis disparaît (repère du plateau) : derrière un bateau qui avance, tous les quelques pas. */
-export function sillage(x, y, z, r = 0.04) { if (sill.length >= NS) sill.shift(); sill.push({ x, y: y + 0.006, z, r, t: 0 }); }
+export function sillage(x, y, z, r = 0.04) { ecume(moteur.particles, x, y + 0.006 - MER, z, r); }
 
 chaqueImage((dt, t) => {
   const C = carte(); if (!C) return;
@@ -50,7 +52,8 @@ chaqueImage((dt, t) => {
   let nc = 0;
   for (const c of piedsCascades()) {
     if (nc >= NC - 2 || !pres(c.x, c.z)) continue;
-    for (let k = 0; k < 3; k++) { const u = (t * 0.9 + k / 3 + c.x) % 1; CASCADES.setMatrixAt(nc++, _m.compose(_p.set(c.x + Math.sin(k * 2.1) * 0.03, c.y, c.z + Math.cos(k * 2.1) * 0.03), _q.identity(), _s.setScalar(0.03 + 0.07 * u))); }
+    if (Math.random() < dt * 6 * qualite.part) ecume(moteur.particles, c.x + (Math.random() - 0.5) * 0.06, c.y + 0.004 - MER, c.z + (Math.random() - 0.5) * 0.06, 0.035); // (le bouillonnement : l'écume du moteur)
+    for (let k = 0; k < 0; k++) { const u = (t * 0.9 + k / 3 + c.x) % 1; CASCADES.setMatrixAt(nc++, _m.compose(_p.set(c.x + Math.sin(k * 2.1) * 0.03, c.y, c.z + Math.cos(k * 2.1) * 0.03), _q.identity(), _s.setScalar(0.03 + 0.07 * u))); }
     if (Math.random() < dt * 1.5 * qualite.part) bouffee(c.x, c.y + 0.03, c.z, 'blanche', 0.35);
   }
   CASCADES.count = nc; CASCADES.instanceMatrix.needsUpdate = true;

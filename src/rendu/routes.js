@@ -5,8 +5,9 @@
 // Usure : les tronçons les plus empruntés (le plus de trajets entre lieux bâtis passent par eux, ou le trafic que donne le jeu,
 // 4e élément de chaque route, de 0 à 1) s'élargissent, et un chemin de terre très passant devient pavé.
 import { THREE, scene, hache } from './scene.js';
-import { carte, hauteur, ruban, TERRE, bordEntre, casesBaties, passage, traceRoute, casesSimples } from './plateau.js';
+import { carte, hauteur, TERRE, bordEntre, casesBaties, passage, traceRoute, casesSimples } from './plateau.js';
 import { lot, put, fige, jeter, boite, cyl, cone, sphere, couleur } from './toon.js';
+import { chausseeRefaite, carrefourRefait } from './refaits_voies.js';
 import { MAT_TERRE, MAT_PAVE, flaques } from './boue.js';
 import { pontRefait, arbreRefait, borneRefaite } from './refaits_divers.js';
 
@@ -48,7 +49,7 @@ export function majRoutes(routes) {
   // un tronçon de route : sur le matériau de son revêtement ; les chemins de terre gardent plus d'eau que le pavé
   const troncon = (pts, n) => {
     const u = n % 1; n = Math.floor(n);
-    (n > 1 ? LP : LT).g.push(couleur(ruban(pts, (LARGE[n] || 0.07) * (1 + u * 0.6)), COULEUR[n] || COULEUR[1]));  // (put sans le copier : il n'est ni tourné ni déplacé)
+    (n > 1 ? LP : LT).g.push(chausseeRefaite(pts, n, (LARGE[n] || 0.07) * (1 + u * 0.6)));  // (put sans le copier : il n'est ni tourné ni déplacé)
     pts.forEach(([x, z, y], k) => { if (k % (n > 1 ? 4 : 2) === 1) eau.push([x, y, z]); });
   };
   for (const [i, ls] of liens) {
@@ -60,6 +61,8 @@ export function majRoutes(routes) {
     // le tracé de plateau.js (un virage s'il y a deux bords, sinon une ligne de chaque bord au point de passage) : le décor s'en écarte
     for (const l of traceRoute(i, ls.map(([v]) => v)))
       troncon(l.map(([x, z, b, u]) => [x, z, haut(bords[b], u)]), bords.length === 2 ? Math.max(bords[0].n, bords[1].n) : bords[l[0][2]].n);
+    // carrefour ou bout de route : le disque de chaussée du moteur, posé par-dessus les liserés des branches
+    if (bords.length !== 2) { const nc = Math.max(...bords.map(b => b.n)), n0 = Math.floor(nc); (n0 > 1 ? LP : LT).g.push(carrefourRefait(c[0], y0 + 0.001 * n0 + 0.003, c[1], n0, (LARGE[n0] || 0.07) * (1 + (nc % 1) * 0.6), bords.length)); }
     if (!TERRE(C.terrain[i])) continue;
     const niv = Math.floor(Math.max(...bords.map(b => b.n))), d0 = bords[0].M, d1 = bords[1]?.M ?? c;
     if (C.riviere[i]) {
