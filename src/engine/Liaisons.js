@@ -50,6 +50,7 @@ export class Liaisons {
     this.dirty = false;
     for (const o of [...this.group.children]) { this.group.remove(o); o.geometry.dispose(); }
     const B = this.e.buildings, n = this.n = { joints: 0, places: 0, bordures: 0, acces: 0 };
+    this.jonctions = []; // raccords ruelle / grande route : { genre: stop, cedez, feux ou rond, x, z, h }
     if (!B?.items.size) return;
     // la famille de chaque case bâtie ; deux cases se raccordent si elles sont de même famille, de même époque et à la même hauteur
     const F = new Map();
@@ -165,7 +166,7 @@ export class Liaisons {
       for (const t of st.arbres) for (const o of [-bord, bord]) { const [x, z] = P(t, o); arbre(g, x, y, z, (c.i + i + (o > 0)) % 3 ? 0x6aa548 : 0x8fbf4a, 0.7); }
       for (const o of st.lampes === 2 ? [-bord, bord] : [bord * sens]) { const [x, z] = P(0.5, o); lampe(g, win, x, y, z, moderne); }
       if (branche) { // embranchement vers la route, depuis le milieu de l'arête
-        const v = c.n[i], [L, tx, tz] = bordRoute(v, c), yr = v.h + 0.002;
+        const v = c.n[i], [L, tx, tz, nb] = bordRoute(v, c), yr = v.h + 0.002;
         g.box(L + 0.06, 0.011, W, col, { x: mx + ca * (L + 0.06) / 2, y: yr, z: mz + sa * (L + 0.06) / 2, ry: -a }); // (le bout passe sous la route, qui le recouvre)
         // Bouche évasée : deux arrondis raccordent la ruelle au bord de la grande route, comme un vrai carrefour
         // (repère de la ruelle : x en travers, y vers la route ; le bord de la route y passe en biais, selon sa direction (ex, ey))
@@ -176,9 +177,30 @@ export class Liaisons {
         f.lineTo(-w - r * ex, -w * k - r * ey + 0.04); f.lineTo(w + r * ex, w * k + r * ey + 0.04); f.lineTo(w + r * ex, w * k + r * ey);
         f.quadraticCurveTo(w, w * k, w, w * k - r); f.closePath();
         g.add(new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2), col, { x: mx + ca * L, y: yr + 0.009, z: mz + sa * L, ry: Math.atan2(-ca, -sa) });
-        if (moderne) {
-          for (let d = 0.14; d < L - 0.2; d += 0.2) g.box(0.09, 0.004, 0.012, 0xf4f1ea, { x: mx + ca * d, y: yr + 0.011, z: mz + sa * d, ry: -a }); // pointillés jusqu'à la ligne d'arrêt
-          g.box(W * 0.9 / ex, 0.004, 0.018, 0xf4f1ea, { x: mx + ca * (L - 0.07), y: yr + 0.011, z: mz + sa * (L - 0.07), ry: -Math.atan2(tz, tx) }); // ligne « cédez le passage », le long de la route
+        if (moderne && STYLE.roads !== 'terre') {
+          // Le liseré orange de la grande route s'ouvre devant la bouche : une bande de chaussée le recouvre
+          const ry = -Math.atan2(tz, tx), en = 0.0235 / Math.max(0.5, ex); // (le liseré court à 1,2–3,5 cm à l'intérieur du bord)
+          g.box(2 * w / ex + 2 * r * 0.85, 0.003, 0.034, col, { x: mx + ca * (L + en), y: v.h + 0.0155, z: mz + sa * (L + en), ry });
+          // Selon le nombre de branches de la grande route à cet endroit : impasse → stop, ligne droite ou virage → cédez le passage,
+          // carrefour à 3 branches → feux, 4 branches et plus → rond-point
+          const genre = nb <= 1 ? 'stop' : nb === 2 ? 'cedez' : nb === 3 ? 'feux' : 'rond', L0 = L - 0.07;
+          const P = (d, o = 0) => ({ x: mx + ca * d - sa * o, z: mz + sa * d + ca * o });
+          this.jonctions.push({ genre, x: mx + ca * L, z: mz + sa * L, h: v.h }); // point de la ruelle : d vers la route, o en travers
+          const B = 0xf4f1ea, cote = (w + 0.06) * (sens > 0 ? 1 : -1); // panneau sur le bas-côté
+          for (let d = 0.14; d < L0 - (genre === 'feux' ? 0.22 : 0.13); d += 0.2) g.box(0.09, 0.004, 0.012, B, { ...P(d), y: yr + 0.011, ry: -a }); // pointillés jusqu'à la ligne
+          if (genre === 'cedez' || genre === 'rond') for (let o = -w + 0.015; o < w - 0.01; o += 0.034) g.box(0.016, 0.004, 0.02, B, { ...P(L0 + o * k, o), y: yr + 0.011, ry }); // ligne pointillée
+          else g.box(W * 0.9 / ex, 0.004, genre === 'stop' ? 0.03 : 0.02, B, { ...P(L0), y: yr + 0.011, ry }); // ligne continue
+          const pied = P(L0 - 0.05, cote), y0 = c.h;
+          if (genre !== 'rond') g.box(0.008, genre === 'feux' ? 0.17 : 0.13, 0.008, genre === 'feux' ? 0x34343a : 0xd8d8de, { ...pied, y: y0 });
+          if (genre === 'cedez') { // triangle pointe en bas, bord rouge
+            panneau(g, 3, 0.032, 0.004, 0xd23a2e, pied.x, y0 + 0.125, pied.z, ca, sa, 0); panneau(g, 3, 0.019, 0.006, 0xffffff, pied.x, y0 + 0.125, pied.z, ca, sa, 0);
+          } else if (genre === 'stop') { // octogone rouge
+            panneau(g, 8, 0.028, 0.005, 0xd23a2e, pied.x, y0 + 0.13, pied.z, ca, sa, Math.PI / 8);
+          } else if (genre === 'feux') { // feu tricolore et passage piéton
+            g.box(0.022, 0.06, 0.02, 0x2a2a30, { ...pied, y: y0 + 0.15 });
+            [0xd23a2e, 0xf0a43a, 0x4ac06a].forEach((cl, n) => (n === 2 ? win : g).box(0.012, 0.012, 0.022, cl, { ...pied, y: y0 + 0.193 - n * 0.018 }));
+            for (let o = -w + 0.018; o < w; o += 0.03) g.box(0.07, 0.004, 0.016, B, { ...P(L0 - 0.1, o), y: yr + 0.011, ry: -a });
+          } // (rond-point : l'îlot est dessiné par la route elle-même, voir Roads.rebuild)
         }
       }
     }
@@ -205,9 +227,15 @@ function bordRoute(v, c) {
   }
   else if (con.length <= 1) e = W;
   const n = Math.hypot(t[0], t[1]) || 1;
-  return [clamp(0.866 - m - e, 0.3, 1.2), t[0] / n, t[1] / n]; // (avec la direction du bord de la route au raccord)
+  return [clamp(0.866 - m - e, 0.3, 1.2), t[0] / n, t[1] / n, con.length]; // (avec la direction du bord de la route au raccord et le nombre de branches)
 }
 
+/** Panneau plat (polygone à n côtés) tourné face à la direction (dx, dz) ; phi tourne le polygone dans son plan (n = 3, phi = 0 : pointe en bas). */
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0), _X = new THREE.Vector3(1, 0, 0);
+function panneau(g, n, r, ep, col, x, y, z, dx, dz, phi) {
+  const q = new THREE.Quaternion().setFromAxisAngle(_Y, Math.atan2(dx, dz)).multiply(_qa.setFromAxisAngle(_X, Math.PI / 2)).multiply(_qb.setFromAxisAngle(_Y, phi));
+  g.cyl(r, r, ep, n, col, { x, y, z, q });
+}
 /** Réverbère (moderne) ou lanterne sur son poteau : la tête s'allume la nuit. */
 function lampe(g, win, x, y, z, moderne) {
   g.box(0.012, 0.2, 0.012, moderne ? 0xe8e4ec : 0x2b2b30, { x, y, z });
