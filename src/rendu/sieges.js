@@ -16,6 +16,7 @@ import { bouffee, climat } from './vie.js';
 const _qv = new THREE.Quaternion(), _ev = new THREE.Euler();
 import { infoRemparts, STYLE_REMP, BRONZE, lisse, putR, ryDe, contourGroupe, decale, RE } from './remparts.js';
 import { couleurDe, palierRoyaume } from './monde.js';
+import { ORIGINE, tranchee, gabion, canonFer, batterieRefaite, gravats, campRefait } from './refaits_guerre.js';
 
 const SQ3 = Math.sqrt(3), ECH_GENS = 0.045;
 const DIRS = [[1, 0], [0.5, 0.866], [-0.5, 0.866], [-1, 0], [-0.5, -0.866], [0.5, -0.866]]; // les six directions de voisin(i, d), en (x, z)
@@ -330,24 +331,26 @@ function travauxSiege(S, g, ep, P, roy, k) {
       for (let s = 0; s < nb; s++) { // par tronçons, chacun posé sur le sol de sa case
         const f = (s + 0.5) / nb, mx = a.x + (b.x - a.x) * f, mz = a.z + (b.z - a.z) * f, y = solEn(mx, mz);
         if (!libreEn(k.o, mx, mz, 0)) continue; // le plan de secours (rien de libre autour) ne trace pas ce qui chevauche
+        tranchee(Lt, mx, y, mz, cap, l / nb, nx, nz, s, E); if (!ORIGINE) continue;
         put(Lt, boite(l / nb + 0.05 * E, 0.003 * E, 0.062 * E), 0xb59c68, mx + nx * 0.008 * E, y + 0.0015 * E, mz + nz * 0.008 * E, cap, 0); // terre rejetée
         put(Lt, boite(l / nb + 0.026 * E, 0.004 * E, 0.026 * E), 0x4a3522, mx - nx * 0.004 * E, y + 0.0025 * E, mz - nz * 0.004 * E, cap, 0); // le fossé
       }
     }
     const t = fige(Lt, g); t.userData.m = m; return t;
   });
-  { const Lg = lot(); for (const [x, z] of gabions) { const y = solEn(x, z); put(Lg, cyl(0.014 * E, 0.014 * E, 0.034 * E, 8), 0x9a7a4a, x, y + 0.017 * E, z, 0, 0.003); put(Lg, cyl(0.015 * E, 0.015 * E, 0.006 * E, 8), 0x6a5030, x, y + 0.036 * E, z, 0, 0); } S.gabions = fige(Lg, g); }
+  { const Lg = lot(); for (const [x, z] of gabions) { const y = solEn(x, z); gabion(Lg, x, y, z, E); if (!ORIGINE) continue; put(Lg, cyl(0.014 * E, 0.014 * E, 0.034 * E, 8), 0x9a7a4a, x, y + 0.017 * E, z, 0, 0.003); put(Lg, cyl(0.015 * E, 0.015 * E, 0.006 * E, 8), 0x6a5030, x, y + 0.036 * E, z, 0, 0); } S.gabions = fige(Lg, g); }
   const pal = Math.max(0, Math.min(5, P | 0));
   S.batteries = batteries.map((pb, s) => {
     const b = maillageCache(`batterie|${ep}|${pal}|${roy}`, Lb => {
       for (const x of [-1.25, 1.25]) {
-        if (ep === 'industrie') { // canon rayé de fer sur affût de fer
+        if (ep === 'industrie' && !ORIGINE) canonFer(Lb, x); else if (ep === 'industrie') { // canon rayé de fer sur affût de fer
           const f = cyl(0.17, 0.27, 3.1, 10); f.rotateX(Math.PI / 2 - 0.1); put(Lb, f, 0x3a3d42, x, 1.05, 0.55, 0, 0.06); put(Lb, boite(0.6, 0.45, 2.1), 0x5a5f66, x, 0.62, -0.25, 0, 0.05);
           for (const dx of [-0.55, 0.55]) { const r = cyl(0.6, 0.6, 0.14, 12); r.rotateZ(Math.PI / 2); put(Lb, r, 0x2b2b30, x + dx, 0.6, 0, 0, 0.05); }
         } else canon(Lb, PALIERS[pal], x, 0);
         fantassin(Lb, PALIERS[pal], x - 0.9, -1.4, roy);
       }
-      for (const x of [-0.2, 0.25]) put(Lb, cyl(0.38, 0.38, 0.8, 8), 0x6b4a2a, x, 0.4, -2.2, 0, 0.05);
+      batterieRefaite(Lb);
+      if (ORIGINE) for (const x of [-0.2, 0.25]) put(Lb, cyl(0.38, 0.38, 0.8, 8), 0x6b4a2a, x, 0.4, -2.2, 0, 0.05);
     });
     partage(b); b.scale.setScalar(0.05 * E); b.position.set(pb.x, solEn(pb.x, pb.z), pb.z); b.rotation.y = pb.ry; g.add(b);
     return { g: b, canonsL: [[-1.25, 1.12, 2.05], [1.25, 1.12, 2.05]], ph: s ? 0 : 1.3 };
@@ -355,6 +358,7 @@ function travauxSiege(S, g, ep, P, roy, k) {
 }
 function gravatsSiege(S, g, pierre, x, y, z, ry, ech) {
   const r = maillageCache(`gravats|${pierre}`, Lr => {
+    if (!ORIGINE) return gravats(Lr, pierre);
     const b = sphere(1.5, 1); b.scale(1.3, 0.62, 1.9); put(Lr, b, pierre, -0.3, 0, 0, 0, 0.12);
     for (const [gx, gz, s] of [[1.2, 1.1, 0.7], [-0.6, -1.6, 0.6], [1.6, -0.8, 0.55], [0.4, 1.9, 0.5], [-1.4, 0.9, 0.6]]) put(Lr, boite(s, s * 0.7, s * 0.8), pierre, gx, s * 0.3, gz, gx * 2, 0.06);
   });
@@ -362,10 +366,10 @@ function gravatsSiege(S, g, pierre, x, y, z, ry, ech) {
 }
 function campSiege(S, g, roy, P, camp) {
   const c = maillageCache(`camp|${roy}|${P}`, Lc => {
-    let i = 0;
-    for (const [lx, lz] of [[-5, -3], [-1.5, -4.5], [2.5, -4], [-5, 3.2], [-1.5, 4.6], [2.5, 4]]) { put(Lc, cone(1.5, 2, 4), i++ % 2 ? 0xe9e2d0 : new THREE.Color(roy).getHex(), lx, 1, lz, Math.PI / 4, 0.09); put(Lc, boite(0.5, 0.9, 0.1), 0x2a2420, lx + 1.05, 0.45, lz, Math.PI / 2, 0); }
-    put(Lc, boite(0.16, 5.4, 0.16), 0x4a3420, 0, 2.7, 0, 0, 0.06);
-    for (const a of [0, 1.2, 2.4]) put(Lc, boite(1.4, 0.18, 0.18), 0x6b4a2a, -1 + Math.cos(a) * 0.1, 0.12, 0, a, 0.06);
+    let i = 0; campRefait(Lc, roy);
+    if (ORIGINE) for (const [lx, lz] of [[-5, -3], [-1.5, -4.5], [2.5, -4], [-5, 3.2], [-1.5, 4.6], [2.5, 4]]) { put(Lc, cone(1.5, 2, 4), i++ % 2 ? 0xe9e2d0 : new THREE.Color(roy).getHex(), lx, 1, lz, Math.PI / 4, 0.09); put(Lc, boite(0.5, 0.9, 0.1), 0x2a2420, lx + 1.05, 0.45, lz, Math.PI / 2, 0); }
+    if (ORIGINE) put(Lc, boite(0.16, 5.4, 0.16), 0x4a3420, 0, 2.7, 0, 0, 0.06);
+    if (ORIGINE) for (const a of [0, 1.2, 2.4]) put(Lc, boite(1.4, 0.18, 0.18), 0x6b4a2a, -1 + Math.cos(a) * 0.1, 0.12, 0, a, 0.06);
     for (const [x, z] of [[1.5, -1.6], [1.5, 1.6]]) fantassin(Lc, PALIERS[P], x, z, roy);
   });
   partage(c);
