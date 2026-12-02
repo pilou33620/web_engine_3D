@@ -26,4 +26,6 @@ Les appels de web_engine ne changent pas ; ils rendent les modèles redessinés 
 - `rendu/antiques.js` : `ANT` (bâtiments, armées et camps gaulois et romains), toujours par `modele(ANT.cle, graine)` ;
 - `rendu/quartiers.js` : `majQuartiers` (promeneurs, linge, jour de marché, réverbères et allumeur autour des bâtiments redessinés) ;
 - `rendu/marine.js`, `rendu/forts.js` : navires, chaloupes et forts du moteur, sur la logique de web_engine.
-Les modules d'origine restent à côté (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`).
+- `rendu/modernes.js` : `BAT`, `QBAT`, `bFerme` (installations et quartiers modernes, quatre variantes qui tournent), supports de lignes ;
+- remparts, sièges, vie des campagnes, bivouacs, chantiers, espions, chroniques, rail, routes : pièces du moteur, sur la logique de web_engine.
+Les modules d'origine restent à côté (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`, `modernes0.js`).

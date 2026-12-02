@@ -16,7 +16,7 @@ import { majMarine, sceneNavale } from '../lib/rendu/marine.js';
 import { majQuartiers } from '../lib/rendu/quartiers.js';
 import { maillageCache, fantassin, canon, PALIERS } from '../lib/rendu/modeles.js';
 import { ANT } from '../lib/rendu/antiques.js';
-import { modele, animer } from '../lib/rendu/modernes.js';
+import { modele, animer, BAT, QBAT, bFerme } from '../lib/rendu/modernes.js';
 const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
 for (let i = 0; i < N; i++) {
   const c = i % l, r = (i / l) | 0, bord = Math.min(c, r, l - 1 - c, h - 1 - r);
@@ -61,6 +61,8 @@ try {
   majMarine(E); sceneNavale({ case: ix(1, 6), epoque: 'empire', camps: [{ proprio: 0, navires: { vaisseau: 1, fregate: 1 } }, { proprio: 1, navires: { corvette: 1 } }] }); monde.marine = compte(S.moteur.scene) - avant - monde.forts;
   monde.missions = TYPES_MISSION.map(type => sceneMission({ type, case: ix(12, 8), epoque: 'ancien' })); monde.inconnue = sceneMission({ type: 'rien', case: ix(12, 8) }); finirMissions();
   majQuartiers({ ...E, batiments: [[10, 4, 'maison'], [11, 4, 'maison'], [10, 5, 'marche'], [11, 5, 'taverne']].map(([c, r, cle], id) => ({ id: id + 1, case: ix(c, r), cle, proprio: 0, reste: 0 })) }); monde.quartier = S.moteur.scene.getObjectByName('anciens').children.length;
+  const pieces = m => { let n = 0, tri = 0; m.groupe.traverse(x => { if (x.isMesh) { n++; tri += x.geometry.attributes.position.count / 3; } }); return [n, Math.round(tri)]; };
+  monde.modernes = Object.fromEntries([...Object.keys(BAT).map(k => [k, BAT[k]]), ...Object.keys(QBAT).map(k => ['q_' + k, QBAT[k]]), ['fermeE', (L, ex) => bFerme(L, true, ex)]].map(([k, d]) => [k, pieces(modele(d, 1))]));
   const soldats = maillageCache('essai', L => { for (let p = 0; p < 6; p++) fantassin(L, PALIERS[p], p, 0, '#2f5fa8'); canon(L, PALIERS[2], 0, 2); }); S.scene.add(soldats); monde.soldats = soldats.children[0].geometry.attributes.position.count;
 } catch (err) { erreurs.push(String(err.stack || err).slice(0, 400)); }
 setTimeout(() => {

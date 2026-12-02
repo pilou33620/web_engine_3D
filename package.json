@@ -7,7 +7,7 @@
     "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js",
     "test": "node tests/jeux.mjs && node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs",
     "lib": "node outils/lib.mjs",
-    "rendu": "for f in ambiance animations boue chantiers chroniques crises eau espions etiquettes faune forts guerre_commun marine modernes monde nuit rail remparts routes sieges traces vie; do cp ../web_engine/lib/rendu/$f.js src/rendu/; done; for f in toon modeles antiques agents quartiers; do cp ../web_engine/lib/rendu/$f.js src/rendu/${f}0.js; done; node outils/patch-rendu.mjs"
+    "rendu": "for f in ambiance animations boue chantiers chroniques crises eau espions etiquettes faune forts guerre_commun marine monde nuit rail remparts routes sieges traces vie; do cp ../web_engine/lib/rendu/$f.js src/rendu/; done; for f in toon modeles antiques agents quartiers modernes; do cp ../web_engine/lib/rendu/$f.js src/rendu/${f}0.js; done; node outils/patch-rendu.mjs"
   },
   "keywords": [],
   "author": "",

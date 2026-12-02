@@ -23,7 +23,7 @@ const roue = (g, x, y, z, r, c = NOIR, e = 0.1) => { g.cyl(r, r, e, 10, c, { x, 
 /** o : habit, bas, coiffe et coiffeC (voir KIT.figurine), paille (chapeau de paille), tablier (sa couleur). */
 function gens(g, o = {}, x = 0, z = 0, k = 52, ry = QT) {
   KIT.figurine(g, x, z, { bas: 0x5a4632, buffle: false, arme: null, coiffe: 'nu', coiffeC: 0x4a3322, ...o, ...(o.paille ? { coiffe: 'plat', coiffeC: PAILLE } : null) }, k, ry);
-  if (o.paille) g.cyl(0.0125 * k, 0.0125 * k, 0.002 * k, 8, PAILLE, { x, y: 0.0425 * k, z });
+  if (o.paille) g.cyl(0.0105 * k, 0.0105 * k, 0.002 * k, 8, PAILLE, { x, y: 0.0425 * k, z });
   if (o.tablier) g.box(0.011 * k, 0.017 * k, 0.002 * k, o.tablier, { x: x + Math.sin(ry) * 0.0048 * k, y: 0.008 * k, z: z + Math.cos(ry) * 0.0048 * k, ry });
 }
 /** Une femme en jupe longue et coiffe blanche (k = 46 : 2,2 de haut). */
@@ -250,7 +250,6 @@ function fourgonG(g, x, z) {
   const b = boites(g, x, z);
   b(1.3, 1.15, 2.4, 0x2f4a7a, 0, 0.25); b(1.32, 0.12, 2.42, BLANC, 0, 0.7); b(1.2, 0.4, 0.9, 0xd9e8f2, 0, 0.95, 0.76); b(1.34, 0.3, 0.9, 0xd9e8f2, 0, 0.98, -0.3);
   for (const s of [-1, 1]) for (const dz of [-0.75, 0.75]) g.cyl(0.26, 0.26, 0.14, 10, NOIR, { x: x + s * 0.66 - 0.07, y: 0.26, z: z + dz, rz: -QT });
-  b(0.5, 0.1, 0.2, 0x3f8fff, 0, 1.4, 0.4);
 }
 
 // ══ vie.js : la table des acteurs (noms et conventions de MODELES : cases de 10, tête vers +x) ; une entrée = une seule pièce sans
@@ -373,7 +372,7 @@ export const trainP = P => pose(P, train);
 export const recolteP = P => pose(P, g => { g.cone(0.55, 0.3, 8, 0xe0c070, { y: 1.83 }); g.cyl(0.3, 0.22, 0.45, 8, 0xb08a3e, { x: -0.35, y: 0.78, z: 0.1 }); g.cyl(0.26, 0.26, 0.04, 8, 0x5fae3e, { x: -0.35, y: 1.2, z: 0.1 }); });
 export const tenteP = (L, x, y, z) => pose(L, g => tente(g), x, y, z);
 export const foyerP = (L, x, z, s = 1) => pose(L, g => foyer(g, 0, 0, s), x, 0.2, z);
-export const faisceauP = (L, x, z) => pose(L, g => faisceau(g, 0, 0, 2.3), x, 0.25, z);
+export const faisceauP = (L, x, z) => pose(L, g => faisceau(g, 0, 0, 2.3), x, 0.2, z);
 export const marmiteP = (L, x, z) => pose(L, g => marmite(g), x, 0, z);
 export const tambourP = (L, x, z, roy) => pose(L, g => caisseTambour(g, 0, 0.25, 0, roy), x, 0, z);
 

@@ -89,3 +89,20 @@ export function fortRefait(murs, n, roy, epoque, drap) {
   const R = 0.5 * s * 0.94, ronde = [0, 1, 2, 3, 4].map(k => [Math.cos(-k * 1.2566 + 1.571) * R, cz + Math.sin(-k * 1.2566 + 1.571) * R]);
   return { H: (n === 1 ? 0.08 : 0.14) * s, ronde };
 }
+
+// ── Lignes électriques (modernes0.js) : le poteau de bois du 15 kV et les pylônes en treillis, bras et isolateurs à la hauteur des câbles.
+/** Dessine dans le lot le support d'une ligne de kv kilovolts en (x, y, z), bras selon x ; s : l'échelle de sa tension. Rend vrai. */
+export function pyloneRefait(L, x, y, z, ry, kv, s) {
+  const H = 0.84 * s, W = 0.33 * s; // hauteur des câbles, demi-écartement
+  dansLot(L, g => {
+    if (kv === 15) { g.cyl(0.012, 0.016, H + 0.02, 6, 0x7a5a3a); g.box(W * 2 + 0.04, 0.014, 0.014, 0x6a4a2e, { y: H - 0.03 }); for (const k of [-1, 0, 1]) g.cyl(0.006, 0.008, 0.022, 6, 0xdfe6ea, { x: k * W, y: H - 0.016 }); g.box(0.004, 0.2, 0.004, 0x6a4a2e, { x: 0.05, y: H - 0.2, rz: 0.5 }); return; }
+    const c = 0x8e98a4, b = 0.085 * s + 0.03, n = 5;
+    for (const [a, d] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.seg([a * b, 0, d * b], [a * 0.016, H + 0.1 * s, d * 0.016], 0.006, c);
+    for (let k = 0; k < n; k++) { const u0 = k / n, u1 = (k + 1) / n, r0 = b + (0.016 - b) * u0, r1 = b + (0.016 - b) * u1, y0 = (H + 0.1 * s) * u0, y1 = (H + 0.1 * s) * u1;
+      for (const [a, d, e, f] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { g.seg([a * r0, y0, d * r0], [e * r1, y1, f * r1], 0.0035, c); g.seg([a * r1, y1, d * r1], [e * r1, y1, f * r1], 0.003, c); } }
+    for (const [yy, w] of kv === 63 ? [[H, W]] : [[H, W], [H - 0.18 * s, kv === 400 ? W * 1.25 : W * 0.62]]) { g.truss([-w, yy, 0], [w, yy, 0], 0.03 * s + 0.008, c, 0.003); for (const k of [-1, 1]) { g.cyl(0.005, 0.007, 0.05 * s + 0.01, 6, 0xdfe6ea, { x: k * w, y: yy - 0.05 * s - 0.01 }); } }
+    g.cone(0.014, 0.06 * s, 4, c, { y: H + 0.1 * s }); g.box(0.012, 0.012, 0.012, 0xd8433a, { y: H + 0.1 * s + 0.06 * s });
+    for (const [a, d] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(0.03, 0.012, 0.03, 0xc9c3b8, { x: a * b, z: d * b });
+  }, x, z, ry, y);
+  return true;
+}

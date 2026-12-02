@@ -42,6 +42,7 @@ src/engine/                   le moteur (réutilisable)
   Empire.js      les bâtiments des six époques passées redessinés pour ce moteur (variantes, détails, animations) : 71 de 1700 à 1816, dans le style de chaque époque, 12 gaulois, 13 romains ; ils remplacent ceux de web_engine
   Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : le catalogue des bâtiments, armées, agents et défenses d'Empire.js, et la capitale de la démo
   Anciens.js     monde vivant des époques passées, dessiné et animé par ce moteur : remparts, fort assiégé, flottes, agents, tours de défense, événements
+  InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
@@ -138,8 +139,16 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   - `marine.js` et `forts.js` (copies de web_engine, branchées par `outils/patch-rendu.mjs`) : coques, gréements et chaloupes du moteur, redoute,
     fort et citadelle du moteur ; leur logique (flottes, blocus, batailles, travaux, prise) reste celle de web_engine.
   Chaque relais réexporte le module d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`) pour tout le reste.
-- **Copiés tels quels de web_engine 2.34 (`npm run rendu` les recopie, puis les branche) :** bâtiments modernes, vie, routes, remparts (tracé
-  de l'enceinte sur le contour de la ville), ouvrages de siège (tranchées, tentes), crises, boue, nuit, faune, eau, étiquettes… et `toon0.js`.
+  - `modernes.js` : `BAT`, `QBAT`, `bFerme` — les 46 installations et quartiers modernes (`engine/InstallationsEnergie.js`,
+    `engine/InstallationsEau.js`), et les supports des lignes électriques ;
+  - par patchs (`outils/patchs/*.mjs`, pièces dans `refaits_guerre.js`, `refaits_vie.js`, `refaits_divers.js`) : remparts (palissades, créneaux,
+    tours, échauguettes, portes, échafaudages), ouvrages de siège (tranchées, gabions, batteries, camp, brèche), gens, bêtes, attelages
+    et barques de la vie des campagnes, bivouacs, chantiers, espions, scènes des chroniques, trains et voies, ponts, arbres d'alignement et
+    bornes des routes, bouées, pontons et navires (voiles ferlées au mouillage, troupes sur le pont).
+- **Encore de web_engine :** le corps extrudé des courtines et des bastions (tracé sur le contour réel de la ville, brèches), la vie
+  des quartiers d'origine (`quartiers0.js`, qui ne s'accroche plus qu'aux bâtiments non redessinés), quelques accessoires d'une ou deux
+  boîtes, et tout ce qui n'est pas une forme (particules, rubans, lueurs, textures). `npm run rendu` recopie web_engine puis rejoue les patchs ;
+  un motif introuvable arrête le script en le nommant.
 - **Ce que le moteur a gagné pour eux :**
   - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;
   - `rectGrid(l, h)` (hex.js) : la grille rectangulaire des cartes de jeu (la cellule i est la case i), non centrée sur l'origine
