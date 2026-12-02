@@ -25,15 +25,15 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 // ------------------------------------------------------------------ les effets du moteur, dans le repère des modules (y − MER)
 // Fumées, poussières, étincelles, feuilles, confettis… : tout passe par les particules du moteur (Particles.js), qui les éclaire selon
 // l'heure, les pousse au vent et les fond dans la brume. Les autres modules (quartiers, chroniques) se servent ici.
-const PART = moteur.particles, TEINTES_P = new Map(), ECLAIREES = [];
+const PART = moteur.particles, TEINTES_P = new Map(), ECLAIREES = [], _lu = new THREE.Vector3();
 /** Le rang d'une teinte de plus pour les particules du moteur ; eclairee : elle s'assombrit la nuit comme ses feuilles et son écume
- *  (faux : une teinte de braise, pour le système additif). */
-export function teinteParticule(hex, eclairee = true) {
-  const cle = hex * 2 + (eclairee ? 1 : 0); let i = TEINTES_P.get(cle);
+ *  (faux : une teinte de braise, pour le système additif) ; force : un éclat de plus (braises). */
+export function teinteParticule(hex, eclairee = true, force = 1) {
+  const cle = `${hex}|${eclairee}|${force}`; let i = TEINTES_P.get(cle);
   if (i === undefined) {
     if (PART.cols.length >= 255) return PART.cols.length - 1; // (le rang tient sur un octet)
-    i = PART.cols.push(new THREE.Color(hex)) - 1; TEINTES_P.set(cle, i);
-    if (eclairee) ECLAIREES.push([i, new THREE.Color(hex)]);
+    i = PART.cols.push(new THREE.Color(hex).multiplyScalar(force)) - 1; TEINTES_P.set(cle, i);
+    if (eclairee) ECLAIREES.push([i, PART.cols[i].clone()]);
   }
   return i;
 }
@@ -64,9 +64,9 @@ export function lueurs(n, taille, avance = 0) {
   const o = new THREE.Points(g, PART.systems[1].pts.material); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); o.nb = 0;
   o.mettre = (p, c, k = 1) => {
     if (o.nb >= n) return;
-    if (avance) _v.set(camera.position.x, camera.position.y + MER, camera.position.z).sub(p).setLength(avance).add(p); else _v.copy(p);
+    if (avance) _lu.set(camera.position.x, camera.position.y + MER, camera.position.z).sub(p).setLength(avance).add(p); else _lu.copy(p);
     k *= 0.6; // (le cœur d'une braise du moteur est plus vif que son halo)
-    pos.setXYZ(o.nb, _v.x, _v.y, _v.z); col.setXYZ(o.nb++, c.r * k, c.g * k, c.b * k);
+    pos.setXYZ(o.nb, _lu.x, _lu.y, _lu.z); col.setXYZ(o.nb++, c.r * k, c.g * k, c.b * k);
   };
   o.fin = () => { g.setDrawRange(0, o.nb); pos.needsUpdate = col.needsUpdate = true; o.visible = o.nb > 0; o.nb = 0; };
   return o;
@@ -189,20 +189,6 @@ function plusCourt(de, vers, cout) {
   }
   return null;
 }
-/** Un ruban plat le long d'un tracé, à la hauteur ys + dy. */
-function ruban(pts, ys, larg, dy) {
-  const pos = [], perp = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], pa = perp(i), pb = perp(i + 1), ya = ys[i] + dy, yb = ys[i + 1] + dy;
-    pos.push(ax + pa[0] * larg, ya, az + pa[1] * larg, bx + pb[0] * larg, yb, bz + pb[1] * larg, ax - pa[0] * larg, ya, az - pa[1] * larg,
-      ax - pa[0] * larg, ya, az - pa[1] * larg, bx + pb[0] * larg, yb, bz + pb[1] * larg, bx - pb[0] * larg, yb, bz - pb[1] * larg);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  return g;
-}
-
 // ------------------------------------------------------------------ parcelles des champs (repli si plateau.js ne les donne pas encore)
 // shortcut: repli sur la formule de la maquette pour les plaines fertiles ; disparaît dès que plateau.js exporte parcelles().
 function parcellesRepli(i, C, bati, foret) {
@@ -271,7 +257,7 @@ function reconstruire(etat, C, fetes, train) {
   TROUPE.vider();
   ACT = [];
   while (VIE.children.length) jeter(VIE.children[0]);
-  bles = []; lucioles = []; if (BLE) BLE.userData.sig = -1; lampes = []; RAIL = null;
+  bles = []; if (BLE) BLE.userData.sig = -1; lampes = []; RAIL = null;
   if (!C) { installerPools(); return; }
   const N = C.l * C.h, A = (nom, s) => acteur(nom, s);
   const bats = etat.batiments.filter(b => b.reste === 0 && !MONDE.estArrete?.(b)); // un bâtiment arrêté (faubourg assiégé, pillé, saboté) ne vit plus
@@ -522,7 +508,7 @@ function reconstruire(etat, C, fetes, train) {
         const p = posB(R, 1.5, 2.2), q = posB(R, 2.4, 2.2), cap = capB(R, 1, 0); let avant = 0;
         ajoute(A('forgeron'), (t, dt, o) => {
           const s = Math.sin(t * 6); o.position.set(p.x, yb, p.z); o.rotation.set(0, cap, -Math.max(0, s) * 0.45);
-          if (avant > 0 && s <= 0) for (let n = 0; n < 8 && etincelles.length < 160; n++) etincelles.push({ x: q.x, y: yb + 0.1, z: q.z, vx: (Math.random() - 0.5) * 0.5, vy: 0.3 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, vie: 0.5 + Math.random() * 0.3 });
+          if (avant > 0 && s <= 0) for (let n = 0; n < 8; n++) particule(ETINCELLE, q.x, yb + 0.1, q.z);
           avant = s;
         }, JOUR);
         break;
@@ -620,12 +606,8 @@ function reconstruire(etat, C, fetes, train) {
   if (FLEURS.g.length) { const g = fige(FLEURS, VIE); ajoute(g, null, () => climat.saison === 1); }
   if (NEIGE.g.length) { const g = fige(NEIGE, VIE); ajoute(g, null, () => climat.saison === 0); }
 
-  // ---- lucioles (forêts et prés habités), feuilles mortes (forêts proches du regard)
+  // ---- feuilles mortes (forêts proches du regard) ; les lucioles sont celles du moteur (Ambient.js)
   forets = [...Array(N).keys()].filter(i => foret[i] && terre(i));
-  ordre([...forets.filter(i => proprio[i] >= 0), ...pres], 81).slice(0, 80).forEach((i, n) => { const k = posCase(i), y = P.dessus(i); for (let j = 0; j < 3; j++) lucioles.push({ x: k.x + (hache(n, j, 81) - 0.5) * 1.2, z: k.z + (hache(n, j, 82) - 0.5) * 1.2, y: y + 0.05 + hache(n, j, 83) * 0.2, ph: n * 3 + j }); });
-
-  // ---- fenêtres allumées la nuit
-  batsVie = bats; remplirFenetres();
 
   // ---- le train : de la gare à l'usine la plus proche, quand le joueur a le chemin de fer
   const gare = bats.find(b => b.proprio === 0 && b.cle === 'gare'), usines = new Set(bats.filter(b => b.proprio === 0 && USINES.includes(b.cle)).map(b => b.case));
@@ -635,20 +617,10 @@ function reconstruire(etat, C, fetes, train) {
   }
   installerPools();
 }
-let forets = [], horlogeT = 0, batsVie = [];
-/** Les fenêtres allumées des bâtiments (points posés au hasard), sauf ceux dont quartiers.js allume les vraies vitres une à une. */
-export function remplirFenetres() {
-  const fp = FENETRES.geometry.attributes.position, fc = FENETRES.geometry.attributes.color; let nf = 0;
-  for (const b of batsVie) {
-    if (PROCHES.has(b.id)) continue;
-    const k = posCase(b.case), y = P.dessus(b.case), nb = b.cle === 'hotel' ? 9 : ['maison', 'maison_pierre', 'hotel_particulier', 'immeuble'].includes(b.cle) ? 7 : b.cle === 'cabane' ? 4 : 3;
-    for (let i = 0; i < nb && nf < fp.count; i++, nf++) {
-      fp.setXYZ(nf, k.x + (hache(b.id, i, 80) - 0.5) * 0.7, y + 0.08 + hache(b.id, i, 90) * 0.2, k.z + (hache(b.id, i, 100) - 0.5) * 0.6);
-      fc.setXYZ(nf, 1, i % 3 ? 0.74 : 0.9, i % 3 ? 0.36 : 0.65);
-    }
-  }
-  FENETRES.geometry.setDrawRange(0, nf); fp.needsUpdate = fc.needsUpdate = true;
-}
+let forets = [], horlogeT = 0;
+/** Gardé pour quartiers.js : les fenêtres des bâtiments lointains sont celles des modèles du moteur (matériau FEN, allumé la nuit),
+ *  avec leur halo au sol (LightPools, posé par plateau.js) ; il n'y a plus de points à reposer. */
+export function remplirFenetres() {}
 
 function poserVoie(ch, Rg) {
   // la voie sort de la gare par le bout de ses quais (z local = +3) le plus proche de la case suivante, et s'arrête au pied de l'usine
@@ -657,11 +629,11 @@ function poserVoie(ch, Rg) {
   const n = pts.length - 1; pts[n] = [pts[n][0] + (pts[n - 1][0] - pts[n][0]) * 0.3, pts[n][1] + (pts[n - 1][1] - pts[n][1]) * 0.3];
   RAIL = cheminLisse(pts, 3, 0.02);
   const L = lot();
-  put(L, ruban(RAIL.pts, RAIL.ys, 0.076, -0.006), 0x857f74, 0, 0, 0, 0, 0); put(L, ruban(RAIL.pts, RAIL.ys, 0.058, 0), 0xa39d92, 0, 0, 0, 0, 0); // ballast : le talus, plus sombre, sous le lit de pierres
   for (let sd = 0.02; sd < RAIL.long; sd += 0.045) { const p = RAIL.en(sd); traverseVie(L, p.x, p.y + 0.002, p.z, p.cap); } // traverses
-  for (let i = 0; i < RAIL.pts.length - 1; i++) { // deux rails
+  for (let i = 0; i < RAIL.pts.length - 1; i++) { // le ballast et deux rails, en tronçons courts
     const [ax, az] = RAIL.pts[i], [bx, bz] = RAIL.pts[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < 1e-5) continue;
     const cp = -Math.atan2(bz - az, bx - ax), px = -(bz - az) / l, pz = (bx - ax) / l, y = (RAIL.ys[i] + RAIL.ys[i + 1]) / 2 + 0.01;
+    ballastVie(L, l + 0.012, (ax + bx) / 2, y - 0.01, (az + bz) / 2, cp, i);
     for (const o of [-0.032, 0.032]) railVie(L, l + 0.004, (ax + bx) / 2 + px * o, y, (az + bz) / 2 + pz * o, cp);
   }
   fige(L, VIE);
@@ -680,7 +652,7 @@ function creerBivouac(coul) {
   const L = lot(), r = new THREE.Color(coul).getHex();
   // (tentes, foyer, faisceau de fusils et sentinelle : bivouacVie, ci-dessous)
   L.g = [bivouacVie(r)]; const biv = fige(L, scene); biv.matrixAutoUpdate = false; // (le bivouac du moteur à la place des pièces ci-dessus)
-  const flamme = new THREE.Mesh(flammeVie(), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); flamme.position.set(1.6, 0.15, 1.6); biv.add(flamme);
+  const flamme = new THREE.Mesh(flammeVie(), LUEUR); // (la flamme luit comme les feux du moteur) flamme.position.set(1.6, 0.15, 1.6); biv.add(flamme);
   const Lt = lot();
   // (le tambour et sa caisse : tambourVie, ci-dessous)
   Lt.g = [tambourVie(r)]; const tambour = fige(Lt, scene); tambour.scale.setScalar(ECH);
@@ -724,11 +696,6 @@ function majArmees(t, dt) {
 
 // ------------------------------------------------------------------ boucle
 function majParticules(t, dt) {
-  // étincelles
-  for (let i = etincelles.length - 1; i >= 0; i--) { const e = etincelles[i]; e.vie -= dt; if (e.vie <= 0) { etincelles.splice(i, 1); continue; } e.vy -= dt * 1.6; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; }
-  ETINC.count = etincelles.length;
-  etincelles.forEach((e, i) => ETINC.setMatrixAt(i, _m.makeTranslation(e.x, e.y, e.z)));
-  ETINC.instanceMatrix.needsUpdate = true;
   // blés qui ondulent (printemps : courts et verts ; été : hauts et dorés)
   const vb = (climat.saison === 1 || climat.saison === 2) && bles.length > 0 && !climat.famine;  // famine : les champs sont vides
   if (vb && (!BLE || BLE.instanceMatrix.count < bles.length)) { if (BLE) { scene.remove(BLE); BLE.dispose(); } BLE = new THREE.InstancedMesh(BLE_GEO, BLE_MAT, Math.ceil(bles.length * 1.3)); BLE.frustumCulled = false; BLE.castShadow = false; BLE.setColorAt(0, _c); scene.add(BLE); }
@@ -745,36 +712,23 @@ function majParticules(t, dt) {
     if (BLE.userData.sig !== bles.length * 16 + climat.saison * 4 + climat.sec) { BLE.userData.sig = bles.length * 16 + climat.saison * 4 + climat.sec; bles.forEach((b, i) => BLE.setColorAt(i, _c.setHex(C[b.ci * C.length | 0]).multiplyScalar(1.08))); BLE.instanceColor.needsUpdate = true; }
     BLE.count = bles.length; BLE.instanceMatrix.needsUpdate = true;
   }
-  // feuilles mortes à l'automne, autour du regard
-  FEUILLES.visible = climat.saison === 3 && forets.length > 0;
-  if (FEUILLES.visible) {
+  // feuilles mortes à l'automne, autour du regard : une cinquantaine par seconde, lâchées des forêts proches
+  if (climat.saison === 3 && forets.length > 0) {
     const R = Math.max(6, cam.d * 0.7);
-    feuilles.forEach((f, i) => {
-      f.age += dt;
-      if (f.age > 4) {
-        f.age = 0; f.ph = Math.random() * 6; f.y = -9;
-        for (let essai = 0; essai < 6; essai++) { const k = forets[Math.random() * forets.length | 0], p = posCase(k); if (Math.abs(p.x - cam.x) < R && Math.abs(p.z - cam.z) < R) { f.x = p.x + (Math.random() - 0.5) * 0.9; f.z = p.z + (Math.random() - 0.5) * 0.9; f.y = P.dessus(k); break; } }
+    for (feuillesDues = Math.min(8, feuillesDues + dt * 50 * Math.min(1, qualite.part)); feuillesDues >= 1; feuillesDues--) {
+      for (let essai = 0; essai < 6; essai++) {
+        const k = forets[Math.random() * forets.length | 0], p = posCase(k);
+        if (Math.abs(p.x - cam.x) < R && Math.abs(p.z - cam.z) < R) { particule(FEUILLES[Math.random() * 4 | 0], p.x + (Math.random() - 0.5) * 0.9, P.dessus(k) + 0.45, p.z + (Math.random() - 0.5) * 0.9); break; }
       }
-      const u = f.age / 4, x = f.x + Math.sin(f.age * 2 + f.ph) * 0.06 + climat.vent * u * 0.4, z = f.z + Math.cos(f.age * 1.7 + f.ph) * 0.05;
-      _q.setFromEuler(_e.set(f.age * 3 + f.ph, f.age * 2, f.age * 2.5, 'XYZ')); _m.compose(_p.set(x, f.y + 0.4 * (1 - u), z), _q, _s.set(1, 1, 1)); FEUILLES.setMatrixAt(i, _m); FEUILLES.setColorAt(i, COUL_FEUILLES[f.col]);
-    });
-    FEUILLES.count = feuilles.length; FEUILLES.instanceMatrix.needsUpdate = true; FEUILLES.instanceColor.needsUpdate = true;
-  }
-  // lucioles les soirs d'été
-  LUCIOLES.visible = climat.saison === 2 && climat.heure !== 'jour' && !PLUIE() && lucioles.length > 0;
-  if (LUCIOLES.visible) {
-    const p = LUCIOLES.geometry.attributes.position;
-    lucioles.forEach((l, i) => p.setXYZ(i, l.x + Math.sin(t * 0.7 + l.ph) * 0.08, l.y + Math.sin(t * 1.3 + l.ph * 2) * 0.03, l.z + Math.cos(t * 0.6 + l.ph) * 0.08));
-    p.needsUpdate = true; LUCIOLES.geometry.setDrawRange(0, lucioles.length); LUCIOLES.material.opacity = 0.55 + 0.45 * Math.sin(t * 3);
+    }
   }
   // lueurs : lanternes de la ville industrielle, feux des bivouacs
-  const lp = LUEURS.geometry.attributes.position, lc = LUEURS.geometry.attributes.color; let n = 0;
-  if (climat.heure !== 'jour') for (const p of lampes) { if (n >= lp.count) break; if (PROCHES.has(p[3])) continue; lp.setXYZ(n, p[0], p[1], p[2]); lc.setXYZ(n++, 1, 0.85, 0.5); }
-  for (let i = 0; i < feux.length && n < lp.count; i += 3) { const f = 0.8 + Math.sin(t * 13 + i) * 0.2; lp.setXYZ(n, feux[i], feux[i + 1], feux[i + 2]); lc.setXYZ(n++, f, 0.55 * f, 0.2 * f); }
-  LUEURS.geometry.setDrawRange(0, n); lp.needsUpdate = lc.needsUpdate = true;
-  // fenêtres : allumées au crépuscule, pleinement la nuit
-  const op = Math.min(1, climat.aube * 0.55 + climat.nuit);
-  FENETRES.visible = op > 0.03; FENETRES.material.opacity = op;
+  if (climat.heure !== 'jour') for (const p of lampes) if (!PROCHES.has(p[3])) LUEURS.mettre(_p.set(p[0], p[1], p[2]), C_LANTERNE);
+  for (let i = 0; i < feux.length; i += 3) { const f = 0.8 + Math.sin(t * 13 + i) * 0.2; LUEURS.mettre(_p.set(feux[i], feux[i + 1], feux[i + 2]), _c.setRGB(f, 0.55 * f, 0.2 * f)); }
+  LUEURS.fin();
+  // les teintes ajoutées aux particules du moteur suivent le jour comme les siennes (Particles.update : feuilles, écume, poussière)
+  const jour = 0.3 + 0.7 * (1 - (moteur.ambiance?.s?.night || 0));
+  for (const [i, c] of ECLAIREES) PART.cols[i].copy(c).multiplyScalar(jour);
 }
 
 /** Le rythme du foyer (maquette « vie des quartiers ») : toutes les cheminées au matin, la moitié le jour, plus le soir, peu la nuit ;
@@ -807,5 +761,4 @@ chaqueImage((dt, t) => {
   majArmees(t, dt);
   majParticules(t, dt);
   dessinerActeurs();
-  majFumees(dt);
 });

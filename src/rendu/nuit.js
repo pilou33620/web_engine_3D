@@ -1,8 +1,3 @@
-// La nuit et l'eau qui brille, toutes automatiques (elles suivent climat, posé par meteo.js, ou par eclairage() sans meteo.js) :
-// étoiles et lune (qui change de phase d'une nuit à l'autre) ; lucioles les nuits d'été près des bois et des prés ;
-// reflet du soleil (le jour) ou de la lune (la nuit) sur la mer, face au regard ; lumières des villes dans les rivières la nuit ;
-// taches de lumière au sol sous les lanternes et devant les phares (lueur()) ; halo orangé au-dessus des grandes villes ;
-// feux des phares (feuPhare()) : lanterne qui brille et deux faisceaux qui balaient la mer, la nuit et au crépuscule.
 // La nuit, toute automatique (elle suit climat, posé par meteo.js, ou par eclairage() sans meteo.js), au rendu du moteur 3D :
 // étoiles et lune (qui change de phase d'une nuit à l'autre) : de petits volumes à facettes, le moteur n'a ni l'un ni l'autre ;
 // lumières des villes dans les rivières et taches de lumière au sol sous les lanternes et devant les phares (lueur()) : les halos
