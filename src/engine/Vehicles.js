@@ -2,6 +2,7 @@
 //  Véhicules animés : trains sur rails, camionnettes sur les routes,
 //  cargos et voiliers sur l'eau, montgolfières portées par le vent.
 // ─────────────────────────────────────────────────────────────
+import { routeLiee } from './hex.js';
 import * as THREE from 'three';
 import { vehicleGeo } from './models.js';
 import { makeRng } from './noise.js';
@@ -43,7 +44,7 @@ export class Vehicles {
     if (roads.length < 2) return;
     for (let i = 0; i < n; i++) {
       const a = rng.pick(roads);
-      const nbs = a.n.filter(x => x && x.road);
+      const nbs = a.n.filter(x => routeLiee(a, x));
       if (!nbs.length) continue;
       this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: 0.7 + rng() * 0.5, g: this.mesh('van', i) });
     }
@@ -90,7 +91,7 @@ export class Vehicles {
       c.t += dt * c.speed / 1.73;
       if (c.t >= 1) {
         c.t -= 1;
-        const nbs = c.b.n.filter(x => x && x.road && Math.abs(x.h - c.b.h) <= 0.3);
+        const nbs = c.b.n.filter(x => routeLiee(c.b, x));
         const fwd = nbs.filter(x => x !== c.a);
         const prev = c.b;
         c.b = (fwd.length ? fwd : nbs)[Math.floor(Math.random() * (fwd.length || nbs.length || 1))] || c.a;

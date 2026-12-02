@@ -6,7 +6,7 @@ import { MODELS, Geo, vehicleGeo, PAL, STYLE } from './models.js';
 import { MeshBuilder } from './Terrain.js';
 import { makeRng, clamp } from './noise.js';
 import { surfaceMaterial, U } from './shared.js';
-import { CORNERS } from './hex.js';
+import { CORNERS, routeLiee } from './hex.js';
 
 /** Catalogue : tout ce qui peut être posé. energy > 0 = production. */
 export const CATALOG = {
@@ -357,7 +357,7 @@ export class Roads {
     const grid = this.e.grid; if (!grid) return;
     const body = new MeshBuilder(), neon = new MeshBuilder();
     const grassy = STYLE.plots === 'herbe', dirt = STYLE.roads === 'terre'; // terre : chemin nu, sans marquage ni lampadaire
-    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x7a7088 : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xd8a070 : 0xffb36b);
+    const asph = new THREE.Color(dirt ? 0xb39a72 : grassy ? 0x807b76 /* gris chaud : le violet tranchait sur l'herbe */ : PAL.asph), paint = new THREE.Color(grassy ? 0xf2c84a : 0xf4efe6), edge = new THREE.Color(grassy ? 0xd8a070 : 0xffb36b);
     const UP = [0, 1, 0], W = grassy ? 0.135 : 0.17, MID = 0.866; // sur l'herbe : route (ligne jaune) ou chemin de terre, fins
     const stops = [];
     // Bande le long d'une polyligne, entre les décalages w0 et w1 (à gauche/droite de la tangente)
@@ -384,7 +384,7 @@ export class Roads {
       if (!c.road) continue;
       const y = c.h + 0.014;
       const con = [];
-      c.n.forEach((nb, i) => { if (nb && nb.road && Math.abs(nb.h - c.h) <= 0.3) con.push(i); });
+      c.n.forEach((nb, i) => { if (routeLiee(c, nb)) con.push(i); });
       const mid = (i) => { const a = Math.PI / 3 * i; return [c.x + Math.cos(a) * MID, c.z + Math.sin(a) * MID]; };
       if (con.length === 0) {
         const ring = CORNERS.map(([x, z]) => [c.x + x * 0.24, y, c.z + z * 0.24]);

@@ -12,7 +12,7 @@ for (const graine of graines) for (const ep of eres) {
   await p.addInitScript(([g, f]) => { try { localStorage.setItem('hexa3d:seed', JSON.stringify(g)); if (f) localStorage.setItem('hexa3d:shape', JSON.stringify(f)); } catch { /* sans stockage */ } }, [graine, process.argv[4]]);
   await p.goto(`${new URL('../index.html', import.meta.url)}?epoque=${ep}`);
   await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 120000 });
-  await p.evaluate(() => { hexa.autoQuality = false; hexa.post.render = () => {}; });
+  await p.evaluate(() => { hexa.post.render = () => {}; });
   await p.waitForTimeout(1500);
   const defauts = await p.evaluate(() => {
     const e = hexa, G = e.grid, D = {}, note = (quoi, c) => { (D[quoi] ||= []).push(c ? `${c.q},${c.r}` : '?'); };

@@ -8,7 +8,7 @@ p.on('pageerror', e => console.log('ERREUR', String(e)));
 await p.goto(`${new URL('../index.html', import.meta.url)}?epoque=${process.argv[2] || 'empire'}`);
 await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 120000 });
 // (le rendu est coupé : seule la logique de la caméra est mesurée, et l'essai reste rapide sans carte graphique)
-await p.evaluate(() => { hexa.autoQuality = false; hexa.post.render = () => {}; });
+await p.evaluate(() => { hexa.post.render = () => {}; });
 const etat = () => p.evaluate(() => { const R = hexa.rig, c = hexa.camera, d = c.getWorldDirection(new hexa.THREE.Vector3()); return { x: R.target.x, z: R.target.z, dist: R.dist, incl: Math.asin(-d.y), cy: c.position.y }; });
 let pire = { cible: 0, incl: 0 }, n = 0, avant = await etat();
 const mesurer = async (quoi) => {

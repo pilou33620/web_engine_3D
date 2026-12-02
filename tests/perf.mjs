@@ -11,7 +11,7 @@ for (const ep of eres) {
   await p.goto(`${new URL('../index.html', import.meta.url)}?epoque=${ep}`);
   await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 120000 });
   const r = await p.evaluate(async () => {
-    const e = hexa; e.autoQuality = false; e.setQuality('ultra'); e.fow.revealAll(); e.ambiance.setHour(11);
+    const e = hexa; e.setQuality('ultra'); e.fow.revealAll(); e.ambiance.setHour(11);
     await new Promise(f => setTimeout(f, 4000));
     const info = e.renderer.info; info.autoReset = false;
     const noms = new Map(), T = {};

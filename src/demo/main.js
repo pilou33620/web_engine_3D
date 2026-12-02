@@ -73,7 +73,6 @@ const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30)
 function newMap() {
   $('#splash').classList.add('on');
   $('#info').classList.remove('on');
-  e.resetPerf(6);
   setTimeout(() => {
     e.bridge = null; e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
     const grid = generateMap(opts);
@@ -311,7 +310,6 @@ seg($('#plotstyle'), [['goudron', 'Goudron (nuit)'], ['herbe', 'Herbe (jour)']],
   store.set('plots', v); e.buildings.setPlotStyle(v); e.roads.rebuild(); e.lights?.rebuild?.();
   setTimeout(() => buildTray(thumbnails()), 30);
 });
-e.on('autoquality', (id) => { toast('Qualité abaissée automatiquement : ' + QUALITY[id].name); $$('#quality button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); });
 $('#opt-tags').addEventListener('change', (ev) => { e.labels.visible = ev.target.checked; });
 $('#opt-fow').checked = store.get('fow', true);
 $('#opt-fow').addEventListener('change', (ev) => { e.fow.setOn(ev.target.checked); store.set('fow', ev.target.checked); });
