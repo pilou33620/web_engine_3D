@@ -58,11 +58,12 @@ export const croixCite = () => geoDe(g => {
   g.add(new THREE.BoxGeometry(0.04, 0.09, 0.006), 0xc8202a, { rz: 0.7 }); g.add(new THREE.BoxGeometry(0.036, 0.09, 0.006), 0xb01a24, { rz: -0.7, z: 0.002 });
   g.add(new THREE.BoxGeometry(0.012, 0.02, 0.005), 0xb01a24, { x: 0.012, y: -0.05, z: 0.001 }); // une coulure
 });
-/** La lune : une boule dont une moitié est éclairée (crème, avec ses mers) et l'autre dans l'ombre ; on la tourne autour de y pour
+/** La lune : une boule dont une moitié est éclairée (crème, ses mers peintes plus sombres) et l'autre dans l'ombre ; on la tourne autour de y pour
  *  montrer sa phase (la face claire vers +z : pleine lune). */
+const MERS_LUNE = [[-0.3, 0.3, 0.26], [0.25, 0.05, 0.2], [-0.05, -0.4, 0.17], [0.45, 0.5, 0.12]];
 export const luneCite = () => geoDe(g => {
-  g.add(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI), 0xf6f1d6); g.add(new THREE.SphereGeometry(1, 20, 12, Math.PI, Math.PI), 0x1c2238);
-  for (const [x, y, r] of [[-0.3, 0.3, 0.26], [0.25, 0.05, 0.2], [-0.05, -0.4, 0.17], [0.45, 0.5, 0.12]]) g.ball(r, 0xd4cfb6, { x, y, z: Math.sqrt(1 - x * x - y * y) * 0.97, sz: 0.12 }, 1);
+  g.add(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI), (x, y) => MERS_LUNE.some(([mx, my, r]) => Math.hypot(x - mx, y - my) < r) ? 0xd4cfb6 : 0xf6f1d6);
+  g.add(new THREE.SphereGeometry(1, 24, 14, Math.PI, Math.PI), 0x1c2238);
 });
 
 // ── traces.js : le sol des champs de bataille (les hauteurs sont en vraies unités du plateau : traces.js n'étire ces pièces qu'à plat)

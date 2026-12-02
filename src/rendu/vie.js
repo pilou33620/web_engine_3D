@@ -162,7 +162,7 @@ function groupeBat(L, R, parent) { const g = fige(L, parent); g.scale.setScalar(
 
 // ------------------------------------------------------------------ particules et points lumineux
 // étincelles de la forge : les braises du moteur, à la taille de l'enclume
-const ETINCELLE = { sys: 1, life: [0.5, 0.8], size: [0.03, 0.012], rise: 0.5, spread: 0.5, alpha: 1, col: 3, gravity: 1.6, heat: true, drift: 0.3 };
+const ETINCELLE = { sys: 1, life: [0.5, 0.8], size: [0.03, 0.012], rise: 0.5, spread: 0.5, alpha: 2, col: 3, gravity: 1.6, heat: true, drift: 0.3 };
 // feuilles mortes : les feuilles du moteur (leaf), aux teintes de l'automne, qui tombent sans tempête
 const FEUILLES = [0xd9822b, 0xc9a13a, 0xb5562a, 0xe0b040].map(c => ({ sys: 0, life: [3.2, 4.2], size: [0.045, 0.035], rise: -0.08, spread: 0.1, alpha: 1.5, col: teinteParticule(c), gravity: 0.02, drift: 0.3 }));
 let feuillesDues = 0;
