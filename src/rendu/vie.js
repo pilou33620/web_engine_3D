@@ -49,55 +49,7 @@ function majFumees(dt) {
 }
 
 // ------------------------------------------------------------------ modèles (unités de web_power : cases de 10)
-const PATTES = (dx, dz, h, w, c) => [[-dx, -dz], [-dx, dz], [dx, -dz], [dx, dz]].map(([x, z]) => [boite(w, h, w), x, h / 2, z, c]);
-const roue = (x, z, r = 0.38) => [cyl(r, r, 0.22, 8).rotateX(Math.PI / 2), x, r, z, 0x2a2622];
-const BICHE = [[boite(1.3, 0.55, 0.45), 0, 1.05, 0, 0x9a6a3a], [boite(1, 0.14, 0.4), 0, 0.78, 0, 0xe8dcc8], [boite(0.28, 0.62, 0.26), 0.6, 1.45, 0, 0x9a6a3a], [boite(0.5, 0.28, 0.26), 0.8, 1.8, 0, 0x8a5c32], [boite(0.1, 0.2, 0.08), 0.68, 2.02, 0.1, 0x6b4a2a], [boite(0.1, 0.2, 0.08), 0.68, 2.02, -0.1, 0x6b4a2a], [boite(0.12, 0.16, 0.14), -0.7, 1.2, 0, 0xf4f1ea], ...PATTES(0.45, 0.14, 0.8, 0.12, 0x6b4a2a)];
-const PAYSAN = chemise => [[boite(0.3, 0.9, 0.24), 0, 0.45, 0.16, 0x5a4632], [boite(0.3, 0.9, 0.24), 0, 0.45, -0.16, 0x5a4632], [boite(0.5, 0.95, 0.75), 0, 1.35, 0, chemise], [sphere(0.28, 1), 0.02, 2.1, 0, 0xf0c9a0], [cyl(0.55, 0.55, 0.08, 10), 0, 2.36, 0, 0xd9b45a], [cyl(0.25, 0.3, 0.25, 8), 0, 2.5, 0, 0xd9b45a]];
-const ATTELAGE = dx => [[boite(1.9, 0.85, 0.7), dx, 1.35, 0, 0x8a5a32], [boite(0.45, 0.9, 0.4), dx + 0.95, 1.95, 0, 0x8a5a32], [boite(0.7, 0.35, 0.35), dx + 1.25, 2.3, 0, 0x7a4a28], ...PATTES(0.7, 0.22, 0.95, 0.16, 0x4a2c18).map(([g, x, y, z, c]) => [g, x + dx, y, z, c])];
-const FEMME = (jupe, haut = 0xe9e2d0) => [[boite(0.7, 0.9, 0.7), 0, 0.45, 0, jupe], [boite(0.5, 0.6, 0.6), 0, 1.2, 0, haut], [sphere(0.28, 1), 0.02, 1.75, 0, 0xf0c9a0], [boite(0.4, 0.16, 0.45), 0, 2.02, 0, 0xf6f2ea]];
-const ENFANT = c => PAYSAN(c).slice(0, 4);
-const CHEVAL = robe => [[boite(1.6, 0.6, 0.5), 0, 1.15, 0, robe], [boite(0.4, 0.75, 0.32), 0.78, 1.6, 0, robe], [boite(0.6, 0.3, 0.28), 1.05, 1.95, 0, robe], [boite(0.5, 0.12, 0.1), 0.62, 1.7, 0, 0x2a1d14], [boite(0.5, 0.12, 0.12).rotateZ(-0.9), -0.95, 1.05, 0, 0x2a1d14], ...PATTES(0.6, 0.18, 0.85, 0.14, robe)];
-const decale = (m, dx, dy = 0) => m.map(([g, x, y, z, c]) => [g.clone(), x + dx, y + dy, z, c]);
-const MODELES = {
-  char: [[boite(1.7, 0.3, 1), -0.4, 0.75, 0, 0x9a6a3a], [boite(1.7, 0.35, 0.1), -0.4, 1.05, 0.45, 0x7a4f2a], [boite(1.7, 0.35, 0.1), -0.4, 1.05, -0.45, 0x7a4f2a], roue(-0.4, 0.55, 0.45), roue(-0.4, -0.55, 0.45), [boite(1.1, 0.55, 0.4), 1.2, 1.05, 0, 0x6b4226], [boite(0.45, 0.4, 0.3), 1.85, 1.45, 0, 0x6b4226], [boite(0.12, 0.75, 0.12), 0.8, 0.4, 0, 0x4a2e1a], [boite(0.12, 0.75, 0.12), 1.6, 0.4, 0, 0x4a2e1a], [boite(0.7, 0.35, 0.8), -0.5, 1.15, 0, 0xe3c75b]],
-  vache: [[boite(1.6, 0.8, 0.7), 0, 0.9, 0, 0xf6f2ea], [boite(0.7, 0.5, 0.72), -0.2, 1.0, 0, 0x2f2c2a], [boite(0.6, 0.55, 0.5), 0.95, 1.15, 0, 0xf6f2ea], [boite(0.2, 0.5, 0.2), -0.55, 0.3, 0.2, 0xe8e2d6], [boite(0.2, 0.5, 0.2), 0.5, 0.3, -0.2, 0xe8e2d6], [boite(0.2, 0.5, 0.2), -0.55, 0.3, -0.2, 0xe8e2d6], [boite(0.2, 0.5, 0.2), 0.5, 0.3, 0.2, 0xe8e2d6]],
-  biche: BICHE,
-  cerf: [...BICHE, ...[0.13, -0.13].flatMap(z => [[boite(0.07, 0.55, 0.07), 0.66, 2.2, z, 0x5a4630], [boite(0.32, 0.07, 0.07), 0.55, 2.35, z * 1.6, 0x5a4630], [boite(0.07, 0.25, 0.07), 0.45, 2.45, z * 2, 0x5a4630]])],
-  sanglier: [[boite(1.3, 0.7, 0.62), 0, 0.75, 0, 0x4a3a30], [boite(1, 0.14, 0.22), 0, 1.15, 0, 0x2e241e], [boite(0.5, 0.46, 0.46), 0.82, 0.68, 0, 0x3e3029], [boite(0.2, 0.22, 0.26), 1.14, 0.58, 0, 0x8a6a5a], [boite(0.06, 0.16, 0.05), 1.1, 0.52, 0.15, 0xf4f1ea], [boite(0.06, 0.16, 0.05), 1.1, 0.52, -0.15, 0xf4f1ea], ...PATTES(0.42, 0.18, 0.42, 0.15, 0x2e241e)],
-  renard: [[boite(1, 0.38, 0.32), 0, 0.66, 0, 0xd9622b], [boite(0.8, 0.1, 0.28), 0, 0.48, 0, 0xf4f1ea], [boite(0.38, 0.32, 0.3), 0.6, 0.82, 0, 0xd9622b], [boite(0.2, 0.13, 0.15), 0.85, 0.74, 0, 0xf4f1ea], [boite(0.08, 0.2, 0.08), 0.62, 1.06, 0.09, 0x2a1d14], [boite(0.08, 0.2, 0.08), 0.62, 1.06, -0.09, 0x2a1d14], [boite(0.7, 0.22, 0.22), -0.8, 0.76, 0, 0xd9622b], [boite(0.2, 0.22, 0.22), -1.22, 0.8, 0, 0xf4f1ea], ...PATTES(0.32, 0.1, 0.46, 0.08, 0x2a1d14)],
-  loco: [[cyl(0.5, 0.5, 2.2, 12).rotateZ(Math.PI / 2), 0.4, 1.25, 0, 0x2b2b30], [boite(0.15, 1.02, 1.02), -0.2, 1.25, 0, 0xb8322a], [boite(0.15, 1.02, 1.02), 1, 1.25, 0, 0xb8322a], [boite(1, 1.4, 1.15), -1.15, 1.4, 0, 0x8a2a24], [boite(1.3, 0.15, 1.35), -1.15, 2.15, 0, 0x2b2b30], [boite(0.5, 0.45, 0.08), -1.15, 1.6, 0.58, 0xf2d27a],
-    [cyl(0.32, 0.18, 0.4, 8), 1.1, 2.15, 0, 0x2b2b30], [cyl(0.16, 0.16, 0.5, 8), 1.1, 1.8, 0, 0x2b2b30], [boite(0.4, 0.3, 0.4), 0.2, 1.85, 0, 0xc9a24a], [boite(3.4, 0.3, 1), -0.1, 0.55, 0, 0x3a3a40], [cone(0.45, 0.6, 4).rotateZ(-Math.PI / 2), 1.75, 0.5, 0, 0xb8322a],
-    roue(-1.1, 0.55, 0.42), roue(-1.1, -0.55, 0.42), roue(0.1, 0.55, 0.42), roue(0.1, -0.55, 0.42), roue(1, 0.55, 0.3), roue(1, -0.55, 0.3)],
-  wagon: [[boite(2.2, 0.8, 1.1), 0, 0.95, 0, 0x6b4a2a], [boite(2, 0.3, 0.95), 0, 1.4, 0, 0x2b2b2b], [boite(2.4, 0.25, 1), 0, 0.5, 0, 0x3a3a40], roue(-0.7, 0.55, 0.35), roue(-0.7, -0.55, 0.35), roue(0.7, 0.55, 0.35), roue(0.7, -0.55, 0.35)],
-  paysan: PAYSAN(0xe9e2d0),
-  faucheur: [...PAYSAN(0xd9cfb0), [boite(1.8, 0.08, 0.08).rotateZ(-0.6), 0.55, 1.3, 0.35, 0x8b5a2b], [boite(0.08, 0.05, 1.1), 1.25, 0.8, 0.85, 0xd9d9d9]],
-  semeur: [...PAYSAN(0xc9d4e0), [boite(0.32, 0.45, 0.4), 0.3, 1.2, 0.4, 0xc9b27a]],
-  vendangeur: [...PAYSAN(0xe0d0c0), [cyl(0.36, 0.26, 0.8, 8), -0.45, 1.55, 0, 0x8a6a4a], [sphere(0.22, 0), -0.45, 2, 0, 0x6a2a5a]],
-  charrue: [...ATTELAGE(1.6), [boite(1.6, 0.12, 0.12), 0.1, 0.75, 0, 0x8b5a2b], [boite(0.2, 0.55, 0.5), -0.6, 0.35, 0, 0x6b6f75], [boite(0.9, 0.08, 0.08).rotateZ(0.5), -1, 1, 0.25, 0x8b5a2b], [boite(0.9, 0.08, 0.08).rotateZ(0.5), -1, 1, -0.25, 0x8b5a2b], ...decale(PAYSAN(0xd9cfb0), -1.7)],
-  poule: [[boite(0.5, 0.4, 0.35), 0, 0.4, 0, 0xf4f1ea], [boite(0.22, 0.25, 0.2), 0.3, 0.7, 0, 0xf4f1ea], [boite(0.1, 0.12, 0.06), 0.32, 0.88, 0, 0xd9322a], [boite(0.1, 0.05, 0.06), 0.45, 0.68, 0, 0xf2b33d], [boite(0.06, 0.25, 0.06), 0, 0.12, 0.08, 0xf2b33d], [boite(0.06, 0.25, 0.06), 0, 0.12, -0.08, 0xf2b33d], [boite(0.15, 0.2, 0.25), -0.3, 0.6, 0, 0xe8e2d6]],
-  mouton: [[boite(1.1, 0.65, 0.7), 0, 0.75, 0, 0xf4f2ea], [boite(0.35, 0.35, 0.35), 0.65, 0.85, 0, 0x2b2b2b], ...PATTES(0.35, 0.2, 0.45, 0.12, 0x2b2b2b)],
-  corbeau: [[boite(0.6, 0.25, 0.25), 0, 0.25, 0, 0x1f1f24], [boite(0.2, 0.2, 0.2), 0.35, 0.38, 0, 0x1f1f24], [boite(0.15, 0.05, 0.06), 0.5, 0.35, 0, 0x4a4a4a], [boite(0.3, 0.05, 0.2), -0.4, 0.3, 0, 0x1f1f24]],
-  bateau: [[boite(3.2, 0.7, 1.2), 0, 0.35, 0, 0x8a5a34], [boite(0.15, 3.2, 0.15), 0, 2, 0, 0x5b3a1e], [cone(1.2, 3.2, 3).scale(0.25, 1, 1), 0.2, 2.3, 0, 0xf6f2ea]],
-  oiseau: [[boite(1.5, 0.32, 0.38), 0, 0, 0, 0xf4f1ea], [boite(0.42, 0.3, 0.3), 0.9, 0.08, 0, 0xf4f1ea], [boite(0.25, 0.08, 0.1), 1.2, 0.04, 0, 0xf2b33d], [boite(0.5, 0.08, 0.5), -0.95, 0.04, 0, 0xd9d6cf], [boite(0.75, 0.07, 2.2), 0.05, 0, 0, 0xd9d6cf]],
-  lavandiere: FEMME(0x4a6a9a), cliente: FEMME(0x8a4a7a, 0xf2e6c8), cliente2: FEMME(0x5a7a4a), danseuse: FEMME(0xd9322a, 0xf6f2ea), danseuse2: FEMME(0xe0a020, 0xf6f2ea),
-  marchand: [...PAYSAN(0xc0504a), [boite(0.12, 0.9, 0.6), 0.27, 1.1, 0, 0xf6f2ea]], client: PAYSAN(0x6a8aa4), danseur: PAYSAN(0x3a6aa8),
-  musicien: [...PAYSAN(0x7a3a6a), [boite(0.5, 0.15, 0.2), 0.3, 1.8, 0.25, 0x8b5a2b], [boite(0.04, 0.04, 0.7), 0.35, 1.9, -0.1, 0xe9e2d0]],
-  enfant0: ENFANT(0xd9533a), enfant1: ENFANT(0x3a8ad9), enfant2: ENFANT(0xe0c040),
-  forgeron: [...PAYSAN(0x4a3a30).slice(0, 4), [boite(0.12, 0.85, 0.62), 0.27, 1.1, 0, 0x3a2a20], [boite(0.08, 0.7, 0.08), 0.45, 2, 0.25, 0x5b3a1e], [boite(0.3, 0.2, 0.2), 0.45, 2.4, 0.25, 0x3a3a3a]],
-  bucheron: [...PAYSAN(0x8a3a2a), [boite(0.08, 1.3, 0.08).rotateZ(-0.5), 0.6, 1.6, 0.28, 0x5b3a1e], [boite(0.08, 0.3, 0.32), 0.95, 2.1, 0.28, 0xb8b8b8]],
-  sapin: [[cyl(0.3, 0.4, 1.4, 5), 0, 0.7, 0, 0x7a5233], [cone(1.9, 3, 6), 0, 2.6, 0, 0x3e7f34], [cone(1.4, 2.4, 6), 0, 4, 0, 0x4c9440]],
-  barque: [[boite(3, 0.5, 1.1), 0, 0.25, 0, 0x8a5a34], [boite(3.1, 0.12, 1.2), 0, 0.55, 0, 0x6b4426], ...decale(PAYSAN(0x4a6a8a), -0.6, 0.3), [boite(0.05, 0.05, 1.8).rotateX(0.3), 0.6, 1.4, 0, 0x5b3a1e], [boite(1, 0.02, 1), 1.5, 0.15, 0.4, 0xd9d2bc]],
-  meunier: [...PAYSAN(0xf0ebe0), [boite(0.6, 0.5, 0.55), 0, 2.75, 0, 0xe9e2d0]],
-  cavalier: [...CHEVAL(0x7a4a2a), [boite(0.5, 0.75, 0.62), -0.1, 1.9, 0, 0x3a4a6a], [boite(0.22, 0.55, 0.14), 0, 1.35, 0.32, 0x2e2a26], [boite(0.22, 0.55, 0.14), 0, 1.35, -0.32, 0x2e2a26], [sphere(0.26, 1), -0.08, 2.5, 0, 0xf0c9a0], [cyl(0.42, 0.42, 0.07, 10), -0.08, 2.74, 0, 0x2a2622], [cyl(0.2, 0.24, 0.24, 8), -0.08, 2.86, 0, 0x2a2622]],
-  voyageur: [...PAYSAN(0x8a6a4a), [boite(0.38, 0.45, 0.4), -0.34, 1.55, 0, 0x7a5a3a], [boite(0.07, 2.2, 0.07), 0.38, 1.1, 0.3, 0x5b3a1e]],
-  berger: [...PAYSAN(0x6a5a40), [boite(0.07, 2.6, 0.07), 0.38, 1.3, 0.3, 0x5b3a1e], [boite(0.3, 0.07, 0.07), 0.48, 2.6, 0.3, 0x5b3a1e]],
-  chien: [[boite(0.8, 0.32, 0.28), 0, 0.5, 0, 0x6b4a2a], [boite(0.3, 0.28, 0.26), 0.5, 0.68, 0, 0x6b4a2a], [boite(0.14, 0.1, 0.14), 0.7, 0.62, 0, 0x2a1d14], [boite(0.32, 0.08, 0.08).rotateZ(0.6), -0.5, 0.66, 0, 0x6b4a2a], ...PATTES(0.28, 0.1, 0.35, 0.08, 0x4a3220)],
-  wagonnet: [[boite(1.2, 0.6, 0.8), 0, 0.55, 0, 0x5a4632], [boite(1.1, 0.25, 0.7), 0, 0.95, 0, 0x6a5a4a], roue(-0.4, 0.35, 0.22), roue(-0.4, -0.35, 0.22), roue(0.4, 0.35, 0.22), roue(0.4, -0.35, 0.22), ...decale(PAYSAN(0x5a5a6a), -1.3)],
-  allumeur: [...PAYSAN(0x3a3a4a), [boite(0.06, 2.2, 0.06), 0.35, 2, 0.2, 0x5b3a1e], [boite(0.14, 0.14, 0.14), 0.35, 3.1, 0.2, 0xffd36a]],
-  pigeon: [[boite(0.6, 0.25, 0.25), 0, 0, 0, 0x9aa0a8], [boite(0.2, 0.2, 0.2), 0.35, 0.1, 0, 0x7a8088], [boite(0.3, 0.05, 1.2), 0, 0.05, 0, 0x8a9098]],
-  patineur: [...PAYSAN(0x7a3a3a), [boite(0.55, 0.12, 0.8), 0, 1.75, 0, 0xd9533a]],
-  ...Object.fromEntries([0xffd34d, 0xff8ad8, 0x9fd0ff, 0xffffff].map((c, i) => [`papillon${i}`, [[boite(0.12, 0.08, 0.12), 0, 0, 0, 0x3a2a20], [boite(0.5, 0.04, 0.45), 0, 0, 0.27, c], [boite(0.5, 0.04, 0.45), 0, 0, -0.27, c]]])),
-};
+const MODELES = {}; // (la table d'origine, en boîtes, est retirée : les acteurs sont ceux du moteur, MODELES_VIE, ajoutés plus bas)
 
 // ------------------------------------------------------------------ acteurs : un InstancedMesh (pièces + contours) par modèle
 // Un acteur est un simple Object3D hors de la scène ; à chaque image, sa matrice est recopiée dans l'InstancedMesh de son modèle.
@@ -692,14 +644,11 @@ function poserVoie(ch, Rg) {
 const armees = new Map(); // id → { coul, biv, flamme, tambour, cache }
 function creerBivouac(coul) {
   const L = lot(), r = new THREE.Color(coul).getHex();
-  [[-3, -2, r], [0.2, -3.4, 0xe9e2d0], [3.2, -2, r], [-2.6, 2.2, 0xe9e2d0]].forEach(([x, z, c]) => { put(L, cone(1.5, 2, 4), c, x, 1, z, Math.PI / 4, 0.09); put(L, boite(0.5, 0.9, 0.1), 0x2a2420, x, 0.45, z + 1.03, 0, 0); });
-  for (const a of [0, 1.2, 2.4]) put(L, boite(1.4, 0.18, 0.18), 0x6b4a2a, 1.6 + Math.cos(a) * 0.1, 0.12, 1.6 + Math.sin(a) * 0.1, a, 0.06);
-  for (const a of [0, 2.1, 4.2]) put(L, boite(0.07, 2, 0.07).rotateZ(0.25), 0x5b3a1e, 4.4 + Math.cos(a) * 0.25, 0.95, 1.2 + Math.sin(a) * 0.25, a, 0); // faisceau de fusils
-  { const x = -4.6, z = 0.4; put(L, boite(0.24, 0.9, 0.3), 0xf2efe6, x, 0.45, z, 0, 0.05); put(L, boite(0.75, 1, 0.5), r, x, 1.4, z, 0, 0.07); put(L, sphere(0.28, 1), 0xf0c9a0, x, 2.1, z, 0, 0.05); put(L, boite(0.09, 2.2, 0.09), 0x5b3a1e, x + 0.42, 1.6, z, 0, 0); } // sentinelle
+  // (tentes, foyer, faisceau de fusils et sentinelle : bivouacVie, ci-dessous)
   L.g = [bivouacVie(r)]; const biv = fige(L, scene); biv.matrixAutoUpdate = false; // (le bivouac du moteur à la place des pièces ci-dessus)
   const flamme = new THREE.Mesh(flammeVie(), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); flamme.position.set(1.6, 0.15, 1.6); biv.add(flamme);
   const Lt = lot();
-  for (const [g, x, y, z, c] of [[boite(0.24, 0.9, 0.3), 0, 0.45, 0.16, 0xf2efe6], [boite(0.24, 0.9, 0.3), 0, 0.45, -0.16, 0xf2efe6], [boite(0.5, 0.95, 0.75), 0, 1.35, 0, r], [sphere(0.28, 1), 0.02, 2.1, 0, 0xf0c9a0], [cone(0.55, 0.3, 3), 0, 2.4, 0, 0x1f1f1f], [cyl(0.36, 0.36, 0.45, 10).rotateX(Math.PI / 2), 0.45, 1.1, 0, 0xf2efe6], [cyl(0.38, 0.38, 0.08, 10).rotateX(Math.PI / 2), 0.45, 1.1, 0.24, 0xb8322a]]) put(Lt, g, c, x, y, z, 0, 0.09);
+  // (le tambour et sa caisse : tambourVie, ci-dessous)
   Lt.g = [tambourVie(r)]; const tambour = fige(Lt, scene); tambour.scale.setScalar(ECH);
   biv.visible = tambour.visible = false;
   return { coul, biv, flamme, tambour, cache: false, fumee: 0 };

@@ -1,6 +1,17 @@
 // Lot « vie » : vie.js, animations.js, chantiers.js et faune.js (copies de web_engine) dessinent leurs gens, leurs bêtes, leurs attelages,
 // leurs barques, leurs bivouacs et leurs chantiers avec la géométrie du moteur (src/rendu/refaits_vie.js). Seuls les endroits où une forme
 // est construite changent : trajets, horaires, météo, placement et animation restent ceux de web_engine. Rejoué par outils/patch-rendu.mjs.
+import { readFileSync } from 'node:fs';
+// Troisième passe : les blocs de vie.js qui fabriquaient encore des boîtes pour rien (la table MODELES d'origine, écrasée par MODELES_VIE ; les
+// pièces du bivouac et du tambour, remplacées par bivouacVie et tambourVie) sont retirés. Trop longs pour être recopiés ici : le motif est
+// relevé dans le fichier, de debut à fin compris ; rien si le remplacement y est déjà, une erreur si web_engine a déplacé le code.
+const VIE0 = readFileSync(new URL('../../src/rendu/vie.js', import.meta.url), 'utf8');
+const retire = (debut, fin, par) => {
+  if (VIE0.includes(par)) return [];
+  const a = VIE0.indexOf(debut), b = VIE0.indexOf(fin, a);
+  if (a < 0 || b < 0) throw new Error(`vie.js : bloc introuvable — ${debut.slice(0, 60)}`);
+  return [[VIE0.slice(a, b + fin.length), par]];
+};
 export default {
   // vie.js : la table des acteurs (MODELES) reçoit ceux du moteur ; troupe() ajoute telle quelle une pièce sans couleur ; bivouac, tambour, corde à linge
   "vie.js": [
@@ -23,6 +34,10 @@ export default {
     ["DRAP = new THREE.PlaneGeometry(0.045, 0.05).translate(0, -0.025, 0);", "DRAP = drapVie();"],
     ["const BLE_GEO = new THREE.ConeGeometry(0.012, 0.06, 4).translate(0, 0.03, 0)", "const BLE_GEO = epiVie()"],
     ["new THREE.ConeGeometry(0.4, 1.1, 6).translate(0, 0.55, 0)", "flammeVie()"],
+    // troisième passe : plus aucune boîte de web_engine fabriquée pour rien
+    ...retire("const PATTES = (dx, dz, h, w, c) =>", "\n};\n", "const MODELES = {}; // (la table d'origine, en boîtes, est retirée : les acteurs sont ceux du moteur, MODELES_VIE, ajoutés plus bas)\n"),
+    ...retire("  [[-3, -2, r], [0.2, -3.4, 0xe9e2d0], [3.2, -2, r], [-2.6, 2.2, 0xe9e2d0]].forEach(([x, z, c]) => { put(L, cone(", "// sentinelle\n", "  // (tentes, foyer, faisceau de fusils et sentinelle : bivouacVie, ci-dessous)\n"),
+    ...retire("  for (const [g, x, y, z, c] of [[boite(0.24, 0.9, 0.3), 0, 0.45, 0.16, 0xf2efe6]", "put(Lt, g, c, x, y, z, 0, 0.09);\n", "  // (le tambour et sa caisse : tambourVie, ci-dessous)\n"),
   ],
   // animations.js : gens, bêtes, attelages et charges viennent de refaits_vie.js (mêmes appels que ceux d'antiques.js) ; les formes dessinées sur place sont remplacées une à une
   "animations.js": [
