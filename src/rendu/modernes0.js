@@ -22,12 +22,13 @@ function toit(L, w, d, h, col, x, y, z, ry = 0) {
   put(L, p, col, x, y + h / 6, z, ry);
 }
 
+import { oiseauRefait, arbreRefait, tasRefait, grueRefaite } from './refaits.js';
 // ------------------------------------------------------------------ modèles de web_power
 function maison(L, x, z, ry, s = 1) {
   put(L, boite(2.2 * s, 1.7 * s, 2 * s), [0xf6eedb, 0xf1e2c2, 0xfaf6ee][rnd() * 3 | 0], x, .85 * s, z, ry);
   toit(L, 2.5 * s, 2.2 * s, 1.3 * s, [0xd9573b, 0xe07a3a, 0xc4493a][rnd() * 3 | 0], x, 1.7 * s, z, ry);
 }
-function arbre(L, x, z, s = 1) { put(L, cyl(.25, .3, 1.2 * s, 5), 0x7a5233, x, .6 * s, z); put(L, sphere(1.3 * s, 0), 0x5fae3e, x, 2 * s, z); }
+function arbre(L, x, z, s = 1) { return arbreRefait(L, x, z, s); put(L, cyl(.25, .3, 1.2 * s, 5), 0x7a5233, x, .6 * s, z); put(L, sphere(1.3 * s, 0), 0x5fae3e, x, 2 * s, z); }
 const sol = (L, col) => put(L, cyl(R * .9, R * .9, .25, 6), col, 0, .12, 0, 0, 0);
 const TOUR = new THREE.LatheGeometry([[3.6, 0], [3.1, 3], [2.5, 7], [2.45, 9], [2.75, 12]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
 function eolienne(L, ex, x, z, h = 13, base = 0) {
@@ -58,7 +59,7 @@ const ronde = (L, ex, r, n, v, y = .25) => piece(L, ex, P => {
 // des oiseaux qui tournent en rond au-dessus de (x, z), à la hauteur h, sur un cercle de rayon r (ailes en V)
 const oiseaux = (L, ex, x, z, h, r, n = 3, col = 0x3a3a3a, v = .6) => piece(L, ex, P => {
   for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + k * .4, bx = Math.cos(a) * r, bz = Math.sin(a) * r, by = (k % 2) * .7;
-    for (const c of [-1, 1]) put(P, boite(.5, .07, .2).rotateZ(c * .35).translate(c * .23, 0, 0), col, bx, by, bz, -a, 0); }
+    oiseauRefait(P, bx, by, bz, -a, col); }
 }, x, h, z, 'tourne', 'y', 1, v);
 // un petit groupe de piétons qui va et vient le long de axe
 const pietons = (L, ex, x, z, axe, amp, n = 3, v = .3) => piece(L, ex, P => {
@@ -447,6 +448,7 @@ function debordDecharge(n = 1) {
     const nb = n >= 2 ? 16 : 7, SACS = [0x2f2c2a, 0x5c7184, 0xe9e3d3, 0xd9573b, 0x3f7fb5, 0xf2c94c];
     for (let i = 0; i < nb; i++) {
       const a = i / nb * Math.PI * 2 + entre(-0.2, 0.2), r = entre(6.4, n >= 2 ? 9.4 : 8.2), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (tasRefait) { tasRefait(L, x, z, a, i); continue; }
       const tas = sphere(entre(0.9, 1.6), 1); tas.scale(1, entre(0.35, 0.55), 0.85); put(L, tas, i % 3 ? 0x8a6f4a : 0x7a7466, x, 0.2, z, a, 0.12);
       for (let k = 0; k < 3; k++) put(L, boite(0.55, 0.45, 0.5), SACS[(i + k) % SACS.length], x + entre(-0.9, 0.9), 0.45 + entre(0, 0.3), z + entre(-0.9, 0.9), entre(0, 3), 0.06);
     }
@@ -485,7 +487,7 @@ export function modele(dessin, graine = 1, { chantier = false } = {}) {
   let pieces = faire(ex.pieces, chantier ? CHANT : undefined);
   if (chantier) {  // en travaux : les pièces restent immobiles et transparentes, seule la grue bouge
     for (const p of pieces) p.o.traverse(m => { if (m.isMesh && m.material === CONT) m.visible = false; });
-    const G = lot(), eg = { pieces: [] }; BAT.grue(G, eg); groupe.add(fige(G)); pieces = faire(eg.pieces);
+    const G = lot(), eg = { pieces: [] }; grueRefaite(G, eg); groupe.add(fige(G)); pieces = faire(eg.pieces);
   }
   let lumieres = null;
   if (Object.values(QBAT).includes(dessin) || ex.lumiere) {  // ex.lumiere : un dessin d'habitation qui s'éclaire aussi la nuit  // fenêtres et réverbères : 5 points par quartier, comme majLumieres()

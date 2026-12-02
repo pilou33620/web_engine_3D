@@ -106,3 +106,21 @@ export function pyloneRefait(L, x, y, z, ry, kv, s) {
   }, x, z, ry, y);
   return true;
 }
+
+// ── Aides de dessin de modernes0.js encore appelées par d'autres modules et par les jeux (en unités de 10 par case).
+/** Un oiseau en vol en (x, y, z) du lot : corps fuselé, deux ailes en V, queue. */
+export function oiseauRefait(P, x, y, z, ry, col) { dansLot(P, g => { g.box(0.012, 0.01, 0.04, col); for (const c of [-1, 1]) g.box(0.045, 0.004, 0.02, col, { x: c * 0.024, y: 0.008, rz: c * 0.4 }); g.box(0.008, 0.003, 0.016, col, { z: -0.026 }); g.cone(0.004, 0.012, 4, 0xf2b033, { z: 0.024, rx: Math.PI / 2 }); }, x, z, ry, y); }
+/** Un arbre de rue : tronc, houppier en trois boules de deux verts. */
+export function arbreRefait(L, x, z, s = 1) { dansLot(L, g => { g.cyl(0.02 * s, 0.028 * s, 0.13 * s, 5, 0x7a5236); g.ball(0.1 * s, 0x7fb23c, { y: 0.2 * s }, 1); g.ball(0.07 * s, 0x6c9c3a, { x: 0.06 * s, y: 0.15 * s, z: 0.03 * s }, 0); g.ball(0.06 * s, 0xa4c23f, { x: -0.05 * s, y: 0.17 * s, z: -0.04 * s }, 0); }, x, z); }
+/** Un tas de déchets qui déborde de la décharge : butte, sacs noués, carton, pneu. */
+export function tasRefait(L, x, z, ry, i) {
+  const S = [0x2f2c2a, 0x5c7184, 0xe9e3d3, 0xd9573b, 0x3f7fb5, 0xf2c94c];
+  dansLot(L, g => { g.ball(0.12, i % 3 ? 0x8a6f4a : 0x7a7466, { y: 0.01, sy: 0.4, sz: 0.85 }, 1); for (let k = 0; k < 4; k++) { const a = k * 1.7 + i, r = 0.04 + (k % 2) * 0.05; g.ball(0.03, S[(i + k) % 6], { x: Math.cos(a) * r, y: 0.05 + (k % 2) * 0.02, z: Math.sin(a) * r, sy: 0.8 }, 0); g.cone(0.008, 0.016, 4, S[(i + k) % 6], { x: Math.cos(a) * r, y: 0.07 + (k % 2) * 0.02, z: Math.sin(a) * r }); }
+    g.box(0.05, 0.035, 0.04, 0xc9a06a, { x: -0.07, y: 0.03, ry: 0.5 }); g.add(new THREE.TorusGeometry(0.022, 0.009, 5, 10).rotateX(1.3), 0x2a2622, { x: 0.08, y: 0.03, z: 0.05 }); }, x, z, ry);
+}
+/** La grue posée sur un modèle en travaux : mât en treillis et lest dans le lot, flèche et charge en pièce qui tourne. */
+export function grueRefaite(G, eg) {
+  const J = 0xf2b033;
+  dansLot(G, g => { g.box(0.12, 0.03, 0.12, 0x8d96a0); g.truss([0, 0.03, 0], [0, 0.9, 0], 0.05, J, 0.004); g.box(0.05, 0.045, 0.05, 0xf2f0ea, { x: 0.045, y: 0.84 }); }, -6, -5.6);
+  eg.pieces.push({ dessin: P => dansLot(P, g => { g.truss([-0.22, 0, 0], [0.62, 0, 0], 0.04, J, 0.0035); g.box(0.1, 0.06, 0.06, 0x8d96a0, { x: -0.2, y: -0.07 }); g.seg([0, 0.14, 0], [0.5, 0.02, 0], 0.002, 0x3d3a44); g.seg([0, 0.14, 0], [-0.2, 0.02, 0], 0.002, 0x3d3a44); g.box(0.012, 0.14, 0.012, J); g.seg([0.42, 0, 0], [0.42, -0.34, 0], 0.0015, 0x3d3a44); g.box(0.07, 0.03, 0.05, 0xc9a06a, { x: 0.42, y: -0.38 }); }), pos: [-6, 9.3, -5.6], a: 'oscille', axe: 'y', amp: 1.1, v: 0.35, ph: 0 });
+}

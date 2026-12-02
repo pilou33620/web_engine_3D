@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { troupesDe, KIT } from '../engine/Empire.js';
 import { makeRng } from '../engine/noise.js';
+import { geoDe } from '../engine/models.js';
 import { refait, dansLot } from './refaits.js';
 import { PALIERS } from './modeles0.js';
 export * from './modeles0.js';
@@ -14,6 +15,19 @@ const ere = palier => ERES[Math.max(0, Math.min(5, palier | 0))], hex = c => new
 const GARANCE = 0xb3302a, SUR = [{ arme: 'lance' }, null, { revers: 0xe8e2d8 }, null, { coiffe: 'shako', bas: GARANCE }, { coiffe: 'kepi', bas: GARANCE }];
 const borne = p => Math.max(0, Math.min(5, p | 0)), vetir = (palier, f) => { KIT.surTenue(SUR[borne(palier)]); try { return f(); } finally { KIT.surTenue(null); } };
 const troupe = (cle, couleur, palier) => { const ep = ere(palier), p = borne(palier); return refait(`troupe|${cle}|${p}|${couleur}`, () => vetir(p, () => troupesDe(ep)[cle](makeRng(cle), 0, couleur))); };
+/** L'échafaudage posé sur un bâtiment en construction : perches, deux planchers, croisillons, échelle, chèvre de levage, tas de planches et de pierres. */
+export const maillageChantier = () => refait('chantier', () => {
+  const m = KIT.modele(), B = 0x9a6a42, P = 0xc9a06a, g = m.body;
+  for (const x of [-0.34, 0, 0.34]) for (const z of [-0.28, 0.28]) g.cyl(0.011, 0.013, 0.62, 5, B, { x, z });
+  for (const y of [0.2, 0.42]) { for (const z of [-0.28, 0.28]) { g.box(0.72, 0.012, 0.014, B, { y, z }); g.box(0.7, 0.01, 0.1, P, { y: y + 0.012, z: z + Math.sign(z) * 0.05 }); g.box(0.7, 0.008, 0.008, B, { y: y + 0.08, z: z + Math.sign(z) * 0.1 }); } for (const x of [-0.34, 0.34]) g.box(0.014, 0.012, 0.58, B, { x, y }); }
+  for (const z of [-0.29, 0.29]) for (const s of [-1, 1]) g.seg([s * 0.34, 0.02, z], [0, 0.42, z], 0.004, B);
+  for (let k = 0; k < 9; k++) g.box(0.06, 0.006, 0.008, B, { x: 0.22, y: 0.03 + k * 0.045, z: 0.36 + k * 0.006 }); for (const s of [-1, 1]) g.seg([0.22 + s * 0.03, 0, 0.35], [0.22 + s * 0.03, 0.44, 0.42], 0.004, B);
+  for (let i = 0; i < 5; i++) g.box(0.3, 0.014, 0.07, i % 2 ? P : 0xb8905a, { x: -0.46, y: i * 0.014, z: 0.46, ry: 0.4 + (i % 2) * 0.06 }); for (const [x, z, y] of [[0.48, 0.36, 0], [0.56, 0.3, 0], [0.52, 0.43, 0], [0.52, 0.36, 0.05]]) g.box(0.07, 0.05, 0.05, 0xcfc4ac, { x, y, z, ry: 0.2 });
+  g.cyl(0.012, 0.014, 0.8, 5, B, { x: -0.46, z: -0.38 }); g.seg([-0.46, 0.78, -0.38], [-0.04, 0.72, -0.38], 0.008, B); g.seg([-0.46, 0.5, -0.38], [-0.2, 0.75, -0.38], 0.005, B);
+  KIT.anime(m, 'charge', geoDe(q => { q.box(0.002, 0.3, 0.002, 0x3d3a44, { y: 0.06 }); q.box(0.06, 0.05, 0.05, 0xcfc4ac); }), (t, o) => o.makeTranslation(-0.06, 0.2 + (0.5 - 0.5 * Math.cos(t * 0.5)) * 0.2, -0.38));
+  KIT.anime(m, 'macon', geoDe(q => KIT.figurine(q, 0, 0, { habit: 0x8a7a5a, bas: 0x5a4a3a, coiffe: 'nu', coiffeC: 0x4a3a2a, buffle: false, arme: null }, 2.2)), (t, o) => o.makeRotationY(Math.PI / 2).setPosition(-0.2 + Math.sin(t * 0.4) * 0.2, 0.222, 0.33));
+  m.height = 0.8; return m;
+});
 /** L'armée d'un royaume à son palier : ligne, cavalerie, canons, drapeau. */
 export const maillageArmee = (couleur, palier = 0) => troupe('armee', couleur, palier);
 /** La garde d'une petite place : un régiment à pied, sans cavalerie ni canons. */
