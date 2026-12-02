@@ -9,7 +9,7 @@ import { geoDe } from '../engine/models.js';
 export const voletCite = () => geoDe(g => {
   for (const s of [-1, 1]) g.box(0.12, 1, 1, 0, { x: s * 0.44, y: -0.5 });                                   // les montants
   for (const y of [-0.5, -0.04, 0.42]) g.box(0.76, 0.08, 1, 0, { y });                                        // traverses basse, du milieu, haute
-  for (let k = 0; k < 8; k++) g.box(0.76, 0.045, 0.7, 0, { y: -0.4 + k * 0.1 + (k > 3 ? 0.06 : 0), rx: 0.5 }); // les lames
+  for (let k = 0; k < 8; k++) g.box(0.76, 0.045, 0.5, 0, { y: -0.34 + k * 0.085 + (k > 3 ? 0.06 : 0), rx: 0.5 }); // les lames
   g.box(0.2, 0.03, 0.3, 0, { x: -0.3, y: 0.3, z: 0.5 }); g.box(0.2, 0.03, 0.3, 0, { x: -0.3, y: -0.36, z: 0.5 }); // les pentures
 });
 

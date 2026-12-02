@@ -12,6 +12,7 @@ import { climat, troupe, PROCHES, remplirFenetres, bouffee } from './vie.js';
 import { caseVisible } from './brouillard.js';
 import { lueur } from './nuit.js';
 import { toon, boite, cyl, cone, sphere } from './toon.js';
+import { voletCite, voilageCite } from './refaits_cite.js';
 import { piecesMarche, casesMarelle, ETALS, ROND, QUARTIER } from './modeles.js';
 import { MODELES_QUARTIERS, modeleQuartier } from './refaits_vie.js';
 
@@ -58,8 +59,8 @@ function mkInst(geo, mat, n, couleurs = false) { const m = new THREE.InstancedMe
 const fin = m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; };
 const NF = 700;
 const VITRES = mkInst(BOITE1, new THREE.MeshBasicMaterial({ color: 0xffffff }), NF, true); // la vitre, posée juste devant celle du modèle : éteinte, allumée, rideau, ouverte
-const VOLETS = mkInst(BOITE1, toon(0xffffff), NF * 2, true);
-const VOILES = mkInst(BOITE1, toon(0xf6f2ea, { side: THREE.DoubleSide }), NF);
+const VOLETS = mkInst(voletCite(), toon(0xffffff), NF * 2, true);
+const VOILES = mkInst(voilageCite(), toon(0xf6f2ea, { side: THREE.DoubleSide }), NF);
 const SILS = mkInst(BOITE1, new THREE.MeshBasicMaterial({ color: 0x2a1a10 }), 120);
 const FLAQUES = mkInst(new THREE.CylinderGeometry(1, 1, 0.002, 14), toon(0x7f9db3), 160);
 // points lumineux (additifs) : un point n'a qu'une profondeur, on l'avance vers la caméra pour que le mur qui le porte ne le coupe pas
