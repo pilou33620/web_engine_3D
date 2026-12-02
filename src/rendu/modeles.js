@@ -62,7 +62,7 @@ export function jeterTroupe(grp) { grp?.parent?.remove(grp); }
 
 // ── Les soldats et les canons que sièges, marine, bivouacs et scènes dessinent un à un dans leurs lots : les figurines du moteur,
 // à la taille de celles de web_engine (2,3 unités de haut, 10 unités par case).
-const K_FIG = 4.9, tenueDe = P => { const p = PALIERS.indexOf(P); KIT.style(ere(p)); return { ...KIT.tenue(), ...SUR[borne(p)], arme: 'fusil' }; }; // (un soldat isolé porte le fusil : les piques ne se lisent qu'en rangs)
+const K_FIG = 4.9, tenueDe = P => { const p = PALIERS.findIndex(q => q.date === P.date); /* (par la date : le terrassier reçoit une copie du palier) */ KIT.style(ere(p)); return { ...KIT.tenue(), ...SUR[borne(p)], arme: 'fusil' }; }; // (un soldat isolé porte le fusil : les piques ne se lisent qu'en rangs)
 /** Un fantassin en (x, z), face à +z, dans la tenue du palier P ; genre 'chasseur' : habit vert. */
 export function fantassin(L, P, x, z, roy, genre = 'ligne') { const T = tenueDe(P); dansLot(L, g => KIT.figurine(g, 0, 0, { ...T, habit: genre === 'chasseur' ? 0x2f4a32 : hex(roy) }, K_FIG), x, z); }
 /** Une pièce d'artillerie en (x, z), le tube vers +z. */
