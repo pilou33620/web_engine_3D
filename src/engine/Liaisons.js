@@ -24,8 +24,8 @@ for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'min
 
 // le sol de chaque famille, par époque (moderne : d'après le style des parcelles)
 const PAVE = { gaulois: 0xb39a72, romain: 0xcdbf9e, ancien: 0xc9b488, lumieres: 0xcfbd92, empire: 0xc4b596, industrie: 0xb0a690 }; // rues en terre claire, pas en pavé blanc
-const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78
-  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x807b76 /* le gris des chaussées : les ruelles sont de la même famille que les routes */ : PAL.asph) : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
+const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78 : fam === 'industrie' ? 0xbdb7aa /* cour de béton clair : en gris de chaussée, elle passait pour une route */
+  : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x807b76 /* le gris des chaussées : les ruelles sont de la même famille que les routes */ : PAL.asph) : PAVE[ep];
 
 /** Les propositions de ruelles (STYLE.ruelles) : taille des îlots, largeur, ondulation, arbres (positions le long de l'arête, des deux côtés), lampadaires (1 ou 2 par arête). */
 export const RUELLES = {
@@ -80,7 +80,7 @@ export class Liaisons {
       if (f.taille < 2) continue;
       const moderne = f.ep === 'moderne', R = moderne ? 0.84 : 0.9, col = sol(f.fam, f.ep);
       const y = c.h + (moderne ? (STYLE.plots === 'herbe' ? 0 : 0.012) : 0.002), h = 0.02; // juste sous le dessus des dalles
-      const ville = f.fam === 'ville', large = 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6;
+      const ville = f.fam === 'ville', large = f.fam === 'industrie' ? 0.2 : 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6;
       for (let i = 0; i < 6; i++) {
         const v = c.n[i], a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), ry = -(a + Math.PI / 2);
         const mx = c.x + ca * 0.866, mz = c.z + sa * 0.866;
@@ -94,7 +94,7 @@ export class Liaisons {
           else {
             n.acces++;
             g.box(R, h, large, col, { x: mx, y, z: mz, ry });
-            g.box(0.75, 0.011, 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
+            g.box(0.75, 0.011, f.fam === 'industrie' ? 0.16 : 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
           }
         } else if (f.taille >= 3 && !(v && (v.road || v.rail))) { // bordure du groupe, ouverte vers les routes
           n.bordures++;
