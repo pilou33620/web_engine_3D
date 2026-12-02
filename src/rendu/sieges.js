@@ -20,6 +20,7 @@ import { ORIGINE, tranchee, gabion, canonFer, batterieRefaite, gravats, campRefa
 
 import { canonRempart } from './refaits_guerre.js';
 const SQ3 = Math.sqrt(3), ECH_GENS = 0.045;
+import { charge, hampe } from './refaits_guerre.js';
 const DIRS = [[1, 0], [0.5, 0.866], [-0.5, 0.866], [-1, 0], [-0.5, -0.866], [0.5, -0.866]]; // les six directions de voisin(i, d), en (x, z)
 export const capVers = (dx, dz) => Math.atan2(dx, dz); // pour un modèle qui regarde +z
 const groupe = new THREE.Group();
@@ -34,9 +35,9 @@ export function soldat(parent, couleur, palier, ech = ECH_GENS, objet = '') {
   const p = Math.max(0, Math.min(5, palier | 0));
   const g = maillageCache(`soldat|${couleur}|${p}|${objet}`, L => {
     fantassin(L, objet === 'pelle' ? { ...PALIERS[p], baionnette: false } : PALIERS[p], 0, 0, couleur);
-    if (objet === 'pelle') { const m = boite(0.09, 1.7, 0.09); m.rotateX(0.7); put(L, m, 0x5b3a1e, -0.45, 1.1, 0.75, 0, 0.04); put(L, boite(0.42, 0.5, 0.07), 0x9a9a9a, -0.45, 0.42, 1.38, 0, 0.04); }
-    if (objet === 'caisse') put(L, boite(1.5, 1.2, 1.5), 0xb07a3a, 0, 3.6, -0.3, 0.3, 0.14);
-    if (objet === 'sac') put(L, sphere(1, 1), 0xd9c08a, 0, 3.6, -0.35, 0, 0.14);
+    if (!ORIGINE) charge(L, objet); else if (objet === 'pelle') { const m = boite(0.09, 1.7, 0.09); m.rotateX(0.7); put(L, m, 0x5b3a1e, -0.45, 1.1, 0.75, 0, 0.04); put(L, boite(0.42, 0.5, 0.07), 0x9a9a9a, -0.45, 0.42, 1.38, 0, 0.04); }
+    if (ORIGINE && objet === 'caisse') put(L, boite(1.5, 1.2, 1.5), 0xb07a3a, 0, 3.6, -0.3, 0.3, 0.14);
+    if (ORIGINE && objet === 'sac') put(L, sphere(1, 1), 0xd9c08a, 0, 3.6, -0.35, 0, 0.14);
   });
   partage(g); g.scale.setScalar(ech); g.rotation.order = 'YXZ'; parent.add(g); return g;
 }
@@ -418,9 +419,9 @@ export function majSieges(etat) {
       // l'assaut : huit soldats et un porte-drapeau, par le terrain libre jusqu'au pied de la brèche ; le drapeau blanc de la place
       S.chA = cheminAssaut(k.o, S.d0, S.pt(0.72, 0));
       S.assaut = Array.from({ length: 8 }, () => { const a = soldat(g, roy, P, ECH_GENS * 1.15); a.visible = false; return a; });
-      S.drapBreche = new THREE.Group(); { const L2 = lot(); put(L2, boite(0.14, 4.6, 0.14), 0x4a3420, 0, 2.3, 0, 0, 0.05); fige(L2, S.drapBreche); drapeau(S.drapBreche, roy, 0, 3.9, 0, 1.6, 1.05); }
+      S.drapBreche = new THREE.Group(); { const L2 = lot(); hampe(L2, 4.6, 0.07); if (ORIGINE) put(L2, boite(0.14, 4.6, 0.14), 0x4a3420, 0, 2.3, 0, 0, 0.05); fige(L2, S.drapBreche); drapeau(S.drapBreche, roy, 0, 3.9, 0, 1.6, 1.05); }
       S.drapBreche.scale.setScalar(ECH_GENS * 1.15); S.drapBreche.visible = false; g.add(S.drapBreche);
-      S.blanc = new THREE.Group(); { const L2 = lot(); put(L2, boite(0.012, 0.3, 0.012), 0x4a3420, 0, 0.15, 0, 0, 0.004); fige(L2, S.blanc); drapeau(S.blanc, '#f6f4ee', 0.006, 0.26, 0, 0.13, 0.085); }
+      S.blanc = new THREE.Group(); { const L2 = lot(); hampe(L2, 0.3, 0.006); if (ORIGINE) put(L2, boite(0.012, 0.3, 0.012), 0x4a3420, 0, 0.15, 0, 0, 0.004); fige(L2, S.blanc); drapeau(S.blanc, '#f6f4ee', 0.006, 0.26, 0, 0.13, 0.085); }
       { const q = S.pt(0.45, 0.12); S.blanc.position.set(q.x, S.H, q.z); } S.blanc.visible = false; g.add(S.blanc);
       // les pillards : quatre de nos soldats, un sac ou une caisse de butin au retour
       S.pillards = [0, 1, 2, 3].map(i => { const v = soldat(g, roy, P, ECH_GENS * 1.15), b = soldat(g, roy, P, ECH_GENS * 1.15, i % 2 ? 'caisse' : 'sac'); v.visible = b.visible = false; return [v, b]; });

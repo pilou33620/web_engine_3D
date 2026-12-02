@@ -1,13 +1,26 @@
 // modeles.js de web_engine (modeles0.js, copié tel quel) dont les bâtiments, les armées, les troupes, les soldats et les canons sont
 // ceux du moteur 3D (../engine/Empire.js) : tout module, tout jeu qui importe d'ici les reçoit redessinés, sans rien changer à ses appels.
 import * as THREE from 'three';
-import { troupesDe, KIT } from '../engine/Empire.js';
+import { troupesDe, KIT, REFAITS } from '../engine/Empire.js';
 import { makeRng } from '../engine/noise.js';
 import { geoDe } from '../engine/models.js';
 import { refait, dansLot } from './refaits.js';
-import { PALIERS } from './modeles0.js';
+import { PALIERS, ETALS, ETALAGE, maillageCache } from './modeles0.js';
+import { maillageBatiment as batiment } from './batiments.js';
+import { chapeauRefait, brasRefait, bachesRefaites, carreauRefait } from './refaits_divers.js';
 export * from './modeles0.js';
-export { maillageBatiment } from './batiments.js';
+
+/** Le bâtiment du moteur ; une clé qu'il ne connaît pas est dessinée comme le logis de l'époque (web_engine en faisait une maison), jamais par modeles0.js. */
+export function maillageBatiment(o) {
+  const R = REFAITS[REFAITS[o.epoque] ? o.epoque : 'ancien'];
+  return batiment(R[o.cle] || o.cle === 'mine' ? o : { ...o, cle: R.maison ? 'maison' : Object.keys(R)[0] });
+}
+/** Les pièces du marché qui vont et viennent : { bache, carreau } (groupes neufs à l'échelle 0,1, aux places des étals ETALS). */
+export const piecesMarche = saison => ({ bache: maillageCache('baches', L => dansLot(L, g => bachesRefaites(g, ETALS, ETALAGE))), carreau: maillageCache('carreau|' + saison, L => dansLot(L, g => carreauRefait(g, saison))) });
+/** Le bras de la barrière de la douane, rayé aux couleurs du camp : pivot à l'origine, ouvert le long de +x (rotation.y = −π/2 : fermé) ; groupe à l'échelle 1. */
+export function brasBarriere(couleur) { const g = maillageCache('bras|' + couleur, L => dansLot(L, q => brasRefait(q, couleur))); g.scale.setScalar(1); return g; }
+/** La coiffe du palier P sur une tête dont le crâne culmine vers y (unités de 10 par case). */
+export function tete(L, P, x, y, z, couleurRoy) { dansLot(L, g => chapeauRefait(g, P.tete, couleurRoy), x, z, 0, y - 0.05); }
 
 const ERES = ['ancien', 'ancien', 'lumieres', 'empire', 'industrie', 'industrie']; // l'époque dessinée pour chaque palier militaire (PALIERS)
 const ere = palier => ERES[Math.max(0, Math.min(5, palier | 0))], hex = c => new THREE.Color(c).getHex();

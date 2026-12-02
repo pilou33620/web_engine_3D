@@ -18,6 +18,7 @@ import { soldat, feu, animFeu, drapeau, oter, partage, capVers } from './sieges.
 import { couleurDe, palierRoyaume, posArmee } from './monde.js';
 import { fortRefait } from './refaits.js';
 
+import { ORIGINE, tourSignaux, brasSignaux, ouvrierRefait, retranche, garniture } from './refaits_guerre.js';
 const PIERRE = 0xbcb6a8, VITRE = 0x3a4652, BOIS = 0x5b3a1e, SQ3 = Math.sqrt(3), ECH_GENS = 0.045;
 const STYLE_FORT = {
   ancien: { terre: 0x9c7a4a, dessus: 0xb08a54, bois: 0x8a5a2e, pierre: 0xdcc58a, haut: 0xf2e8cc, toit: 0xa8553a, canon: BRONZE, affut: 0x8a3a2a, fosse: 0x8a6a44, eau: true },
@@ -111,7 +112,15 @@ function modeleFort(n, roy, EPOQUE) {
   const g = new THREE.Group(), murs = new THREE.Group(), sol = new THREE.Group(); g.add(sol); g.add(murs);
   const L = lot(), Ls = lot(), anime = {};
   let T, H, ronde, mat;
-  if (n === 1) { // ---- redoute de terre : talus, fossé, défense sur la crête selon l'époque, porte, deux tentes et le mât
+  if (!ORIGINE) { // l'emprise du fort du moteur (redoute et citadelle à cinq côtés, fort carré), et sa tour des signaux
+    T = polyR(n === 2 ? 4 : 5, [0.34, 0.38, 0.54][n - 1], n === 2 ? Math.PI / 4 : Math.PI / 2, cx, cz); mat = [cx, cz];
+    if (n === 3) { // derrière le logis : tour de guet au brasier (1700), sinon télégraphe dont le régulateur et les bras battent (plus bas, à chaque image)
+      const tour = anime.tour = new THREE.Group(), Lq = lot(), mobile = (quoi, parent) => { const Lm = lot(); brasSignaux(Lm, quoi, indus); return fige(Lm, parent); };
+      tour.position.set(cx + 0.1, 0, cz - 0.23); murs.add(tour); tourSignaux(Lq, EPOQUE); fige(Lq, tour);
+      if (EPOQUE === 'ancien') { anime.brasier = feu(tour, 0, 0.226, 0, 0.12); anime.brasier.visible = true; }
+      else { const pivot = new THREE.Group(); pivot.position.set(0, 0.32, 0.008); tour.add(pivot); const reg = mobile('regulateur', pivot); anime.semaphore = { reg, bras: [-1, 1].map(s => { const b = mobile('bras', reg); b.position.set(s * 0.062, 0, 0.004); return b; }) }; }
+    }
+  } else if (n === 1) { // ---- redoute de terre : talus, fossé, défense sur la crête selon l'époque, porte, deux tentes et le mât
     const pent = EPOQUE === 'empire' || indus, Q = pent ? polyR(5, 0.37, Math.PI * 0.3, cx, cz) : polyR(4, 0.42, Math.PI / 4, cx, cz);
     H = 0.12; T = decale(Q, 0.055); const Pi = decale(Q, -0.1);
     talus(L, T, Q, Pi, -0.03, H, st.terre, st.dessus, 0.011);
@@ -190,7 +199,7 @@ function modeleFort(n, roy, EPOQUE) {
     ronde = decale(Q, -w / 2);
   }
   // le mât et le drapeau du royaume (matériau propre : il change de couleur quand le fort est pris)
-  const hm = n === 1 ? 0.34 : 0.4; putR(L, boite(0.012, hm, 0.012), 0x4a3420, mat[0], hm / 2, mat[1], 0, 0.004);
+  const hm = n === 1 ? 0.34 : 0.4; if (ORIGINE) putR(L, boite(0.012, hm, 0.012), 0x4a3420, mat[0], hm / 2, mat[1], 0, 0.004);
   const drap = drapeau(murs, roy, mat[0] + 0.006, hm - 0.05, mat[1], 0.17, 0.11, true);
   const RF = fortRefait(murs, n, roy, EPOQUE, drap); // (le fort du moteur, avec son glacis ; les lots L et Ls ne sont pas figés)
   return { g, murs, sol, T, H: RF.H, ronde: RF.ronde, anime, drap, hm };
@@ -208,9 +217,9 @@ function anneauVision(c, r, roy, N) {
 }
 
 // ---------------------------------------------------------------- figurants : ouvriers des travaux (paysans, un bloc sur l'épaule pour deux d'entre eux)
-const PAYSAN = [[boite(0.3, 0.9, 0.24), 0, 0.45, 0.16, 0x5a4632], [boite(0.3, 0.9, 0.24), 0, 0.45, -0.16, 0x5a4632], [boite(0.5, 0.95, 0.75), 0, 1.35, 0, 0xe9e2d0], [sphere(0.28, 1), 0.02, 2.1, 0, 0xf0c9a0], [cyl(0.55, 0.55, 0.08, 10), 0, 2.36, 0, 0xd9b45a], [cyl(0.25, 0.3, 0.25, 8), 0, 2.5, 0, 0xd9b45a]];
+const PAYSAN = !ORIGINE ? [] : [[boite(0.3, 0.9, 0.24), 0, 0.45, 0.16, 0x5a4632], [boite(0.3, 0.9, 0.24), 0, 0.45, -0.16, 0x5a4632], [boite(0.5, 0.95, 0.75), 0, 1.35, 0, 0xe9e2d0], [sphere(0.28, 1), 0.02, 2.1, 0, 0xf0c9a0], [cyl(0.55, 0.55, 0.08, 10), 0, 2.36, 0, 0xd9b45a], [cyl(0.25, 0.3, 0.25, 8), 0, 2.5, 0, 0xd9b45a]];
 function ouvrier(parent, bloc) {
-  const g = partage(maillageCache(`ouvrier|${bloc ? 1 : 0}`, L => { for (const [geo, x, y, z, c] of PAYSAN) put(L, geo, c, x, y, z, 0, 0.09); if (bloc) put(L, boite(0.7, 0.45, 0.55), 0xd8cfb4, 0, 2.6, 0, 0, 0.06); }));
+  const g = partage(maillageCache(`ouvrier|${bloc ? 1 : 0}`, L => { if (!ORIGINE) return ouvrierRefait(L, bloc); for (const [geo, x, y, z, c] of PAYSAN) put(L, geo, c, x, y, z, 0, 0.09); if (bloc) put(L, boite(0.7, 0.45, 0.55), 0xd8cfb4, 0, 2.6, 0, 0, 0.06); }));
   g.scale.setScalar(0.05); g.rotation.order = 'YXZ'; g.visible = false; parent.add(g); return g;
 }
 
@@ -228,6 +237,7 @@ const retirer = F => { oterAnneau(F); F.ondeM.material.dispose(); oter(F.g); };
 
 function poserModele(F, n, roy, ep) {
   const m = modeleFort(n, roy, ep), p = posCase(F.case), y = dessus(F.case);
+  if (m.anime.tour) m.anime.tour.visible = true; // (fortRefait masque tout ce que murs portait avant lui)
   m.g.position.set(p.x, y, p.z);
   m.Tw = m.T.map(([x, z]) => [p.x + x, p.z + z]);
   return m;
@@ -304,11 +314,12 @@ function construireRetranchement(pa, ep, roy, P, pret) {
   const R = { g, segs: [], gabions: [], terr: [], debut: horloge, etat: pret ? 'pret' : 'en_cours', fini: pret ? -99 : null, y };
   for (let i = 0; i < nb; i++) {
     const a = a0 + (i / (nb - 1) - 0.5) * 2.1, [x, z] = pt(a), ry = ryDe(Math.cos(a), -Math.sin(a)), l = rayon * 2.1 / (nb - 1) + 0.02, Lt = lot();
-    putR(Lt, boite(l, 0.032, 0.055), 0x8f744a, Math.sin(a) * 0.02, 0.016, Math.cos(a) * 0.02, ry, 0.006); // parapet de terre côté ennemi
-    putR(Lt, boite(l, 0.005, 0.032), 0x4a3522, -Math.sin(a) * 0.026, 0.003, -Math.cos(a) * 0.026, ry, 0); // la tranchée
+    retranche(Lt, l, ry, i); if (ORIGINE) putR(Lt, boite(l, 0.032, 0.055), 0x8f744a, Math.sin(a) * 0.02, 0.016, Math.cos(a) * 0.02, ry, 0.006); // parapet de terre côté ennemi
+    if (ORIGINE) putR(Lt, boite(l, 0.005, 0.032), 0x4a3522, -Math.sin(a) * 0.026, 0.003, -Math.cos(a) * 0.026, ry, 0); // la tranchée
     const sg = fige(Lt, arc); sg.position.set(x, 0, z); R.segs.push(sg);
     let Lg = null;
-    if (i % 2) { Lg = lot(); if (ep === 'empire' || ep === 'industrie') { for (const d of [-0.025, 0, 0.025]) putR(Lg, sphere(0.016, 0).scale(1.3, 0.7, 1), 0xd8c9a0, Math.cos(a) * d + Math.sin(a) * 0.022, 0.04, -Math.sin(a) * d + Math.cos(a) * 0.022, 0, 0.003); } // sacs de terre
+    if (!ORIGINE) { if (i % 2 || (i > 0 && i < nb - 1)) { Lg = lot(); garniture(Lg, i % 2 ? (ep === 'empire' || ep === 'industrie' ? 'sacs' : 'fascine') : 'gabion', l, ry); } }
+    else if (i % 2) { Lg = lot(); if (ep === 'empire' || ep === 'industrie') { for (const d of [-0.025, 0, 0.025]) putR(Lg, sphere(0.016, 0).scale(1.3, 0.7, 1), 0xd8c9a0, Math.cos(a) * d + Math.sin(a) * 0.022, 0.04, -Math.sin(a) * d + Math.cos(a) * 0.022, 0, 0.003); } // sacs de terre
       else putR(Lg, cyl(0.011, 0.011, l * 0.9, 6).rotateZ(Math.PI / 2), 0x8a6a3a, Math.sin(a) * 0.022, 0.04, Math.cos(a) * 0.022, ry, 0.003); } // fascine
     else if (i > 0 && i < nb - 1) { Lg = lot(); gabionM(Lg, Math.sin(a) * 0.022, 0.03, Math.cos(a) * 0.022, 0.018, 0.04); }
     if (Lg) { const gs = fige(Lg, arc); gs.position.set(x, 0, z); gs.userData.i = i; R.gabions.push(gs); }

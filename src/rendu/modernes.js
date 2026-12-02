@@ -4,8 +4,9 @@
 import { ENERGIE } from '../engine/InstallationsEnergie.js';
 import { EAU } from '../engine/InstallationsEau.js';
 import { makeRng } from '../engine/noise.js';
-import { modeleRefait } from './refaits.js';
-import { BAT as BAT0, QBAT as QBAT0 } from './modernes0.js';
+import { modeleRefait, dansLot } from './refaits.js';
+import { toitRefait, dalleRefaite, cablesRefaits } from './refaits_divers.js';
+import { BAT as BAT0, QBAT as QBAT0, pylone } from './modernes0.js';
 export * from './modernes0.js';
 
 const INST = { ...ENERGIE, ...EAU };
@@ -19,3 +20,12 @@ const relais = (O) => Object.fromEntries(Object.keys(O).map(cle => [cle, INST[cl
 export const BAT = relais(BAT0), QBAT = relais(QBAT0);
 /** La ferme : cultures, ou élevage. */
 export const bFerme = (L, elevage, ex) => dessin('ferme' + (elevage ? 'E' : 'C'), rng => ENERGIE.ferme(rng, !!elevage))(L, ex);
+// un tronçon de ligne qui traverse la case (selon z) : deux supports et leurs conducteurs ; ex.courant : où modele() fait courir le courant
+for (const [kv, s] of [[15, .8], [63, .58], [225, .78], [400, 1]]) BAT['ligne' + kv] = (L, ex) => {
+  for (const z of [-4.5, 4.5]) pylone(L, 0, 0, z, 0, kv);
+  dansLot(L, g => cablesRefaits(g, kv, s)); for (const k of [-1, 1]) ex?.courant?.push([k * 3.3 * s, 8.4 * s]);
+};
+/** Un toit à deux pans posé en (x, y, z) : largeur w (selon x), faîtage de longueur d (selon z), hauteur h ; ry tourne le tout (unités de 10 par case). */
+export function toit(L, w, d, h, col, x, y, z, ry = 0) { dansLot(L, g => toitRefait(g, w / 10, d / 10, h / 10, col), x, z, ry, y); }
+/** La dalle hexagonale de la case, sous un modèle. */
+export const sol = (L, col) => dansLot(L, g => dalleRefaite(g, col));

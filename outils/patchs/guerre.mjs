@@ -1,4 +1,4 @@
-// Lot « guerre » : remparts.js, sieges.js et guerre_commun.js de web_engine gardent leur logique (tracé de l'enceinte, portes, brèche, plan du
+// Lot « guerre » : remparts.js, sieges.js, guerre_commun.js, forts.js et marine.js de web_engine gardent leur logique (tracé de l'enceinte, portes, brèche, plan du
 // siège) ; leurs pièces sont dessinées par src/rendu/refaits_guerre.js. Les pièces d'origine restent derrière `ORIGINE` (faux).
 const O = 'if (ORIGINE) ';
 export default {
@@ -80,6 +80,44 @@ export default {
     // deuxième passe : la pièce posée sur les postes des défenseurs en 1700 est le canon de rempart du moteur
     ['const SQ3 = Math.sqrt(3), ECH_GENS = 0.045;', "import { canonRempart } from './refaits_guerre.js';\nconst SQ3 = Math.sqrt(3), ECH_GENS = 0.045;"],
     ['{ const b = cyl(0.009, 0.013, 0.075, 6); b.rotateZ(-Math.PI / 2); putR(Lc, b, BRONZE,', '{ canonRempart(Lc, p.x + p.nx * 0.01 - p.nz * 0.03, p.y, p.z + p.nz * 0.01 + p.nx * 0.03, p.nx, p.nz); if (!ORIGINE) continue; const b = cyl(0.009, 0.013, 0.075, 6); b.rotateZ(-Math.PI / 2); putR(Lc, b, BRONZE,'],
+    // ──── troisième passe : la charge des soldats (pelle, caisse, sac) et les hampes des drapeaux plantés
+    ['const DIRS = [[1, 0],', "import { charge, hampe } from './refaits_guerre.js';\nconst DIRS = [[1, 0],"],
+    ["    if (objet === 'pelle') { const m = boite(0.09, 1.7, 0.09);", "    if (!ORIGINE) charge(L, objet); else if (objet === 'pelle') { const m = boite(0.09, 1.7, 0.09);"],
+    ["    if (objet === 'caisse') put(L,", "    if (ORIGINE && objet === 'caisse') put(L,"],
+    ["    if (objet === 'sac') put(L,", "    if (ORIGINE && objet === 'sac') put(L,"],
+    ['put(L2, boite(0.14, 4.6, 0.14),', 'hampe(L2, 4.6, 0.07); ' + O + 'put(L2, boite(0.14, 4.6, 0.14),'],
+    ['put(L2, boite(0.012, 0.3, 0.012),', 'hampe(L2, 0.3, 0.006); ' + O + 'put(L2, boite(0.012, 0.3, 0.012),'],
+  ],
+  // ──── troisième passe : forts.js. Le fort lui-même vient déjà du moteur (fortRefait de refaits.js, branché par outils/patch-rendu.mjs) ; l'ancien
+  // dessin de modeleFort tournait encore pour rien (lots jamais figés), sauf son brasier, resté seul en l'air. Il ne tourne plus : il reste
+  // l'emprise du fort (échafaudages, ouvriers) et, au niveau 3, la tour des signaux redessinée. Ouvriers et retranchements : pièces du moteur.
+  'forts.js': [
+    ['const PIERRE = 0xbcb6a8, VITRE = 0x3a4652,', "import { ORIGINE, tourSignaux, brasSignaux, ouvrierRefait, retranche, garniture } from './refaits_guerre.js';\nconst PIERRE = 0xbcb6a8, VITRE = 0x3a4652,"],
+    ['  let T, H, ronde, mat;\n  if (n === 1) {', `  let T, H, ronde, mat;
+  if (!ORIGINE) { // l'emprise du fort du moteur (redoute et citadelle à cinq côtés, fort carré), et sa tour des signaux
+    T = polyR(n === 2 ? 4 : 5, [0.34, 0.38, 0.54][n - 1], n === 2 ? Math.PI / 4 : Math.PI / 2, cx, cz); mat = [cx, cz];
+    if (n === 3) { // derrière le logis : tour de guet au brasier (1700), sinon télégraphe dont le régulateur et les bras battent (plus bas, à chaque image)
+      const tour = anime.tour = new THREE.Group(), Lq = lot(), mobile = (quoi, parent) => { const Lm = lot(); brasSignaux(Lm, quoi, indus); return fige(Lm, parent); };
+      tour.position.set(cx + 0.1, 0, cz - 0.23); murs.add(tour); tourSignaux(Lq, EPOQUE); fige(Lq, tour);
+      if (EPOQUE === 'ancien') { anime.brasier = feu(tour, 0, 0.226, 0, 0.12); anime.brasier.visible = true; }
+      else { const pivot = new THREE.Group(); pivot.position.set(0, 0.32, 0.008); tour.add(pivot); const reg = mobile('regulateur', pivot); anime.semaphore = { reg, bras: [-1, 1].map(s => { const b = mobile('bras', reg); b.position.set(s * 0.062, 0, 0.004); return b; }) }; }
+    }
+  } else if (n === 1) {`],
+    [' putR(L, boite(0.012, hm, 0.012), 0x4a3420, mat[0],', ' ' + O + 'putR(L, boite(0.012, hm, 0.012), 0x4a3420, mat[0],'],
+    ['const m = modeleFort(n, roy, ep), p = posCase(F.case), y = dessus(F.case);', 'const m = modeleFort(n, roy, ep), p = posCase(F.case), y = dessus(F.case);\n  if (m.anime.tour) m.anime.tour.visible = true; // (fortRefait masque tout ce que murs portait avant lui)'],
+    ['const PAYSAN = [[boite(0.3, 0.9, 0.24),', 'const PAYSAN = !ORIGINE ? [] : [[boite(0.3, 0.9, 0.24),'],
+    ['L => { for (const [geo, x, y, z, c] of PAYSAN)', 'L => { if (!ORIGINE) return ouvrierRefait(L, bloc); for (const [geo, x, y, z, c] of PAYSAN)'],
+    ['    putR(Lt, boite(l, 0.032, 0.055), 0x8f744a,', '    retranche(Lt, l, ry, i); ' + O + 'putR(Lt, boite(l, 0.032, 0.055), 0x8f744a,'],
+    ['    putR(Lt, boite(l, 0.005, 0.032), 0x4a3522,', '    ' + O + 'putR(Lt, boite(l, 0.005, 0.032), 0x4a3522,'],
+    ["    if (i % 2) { Lg = lot(); if (ep === 'empire'", "    if (!ORIGINE) { if (i % 2 || (i > 0 && i < nb - 1)) { Lg = lot(); garniture(Lg, i % 2 ? (ep === 'empire' || ep === 'industrie' ? 'sacs' : 'fascine') : 'gabion', l, ry); } }\n    else if (i % 2) { Lg = lot(); if (ep === 'empire'"],
+  ],
+  // ──── troisième passe : marine.js. Coque, gréement, troupes, roue, bouées, balise et comptoir viennent déjà du moteur (refaits.js, refaits_divers.js) ;
+  // l'ancien dessin du navire et de la chaloupe était encore assemblé puis jeté. Il ne l'est plus : la fiche du navire (sabords, fumée, pavillons) suffit.
+  'marine.js': [
+    ['const ECH_NAV = 0.085, ECH_GENS = 0.045, PEAU = 0xf0c9a0;', "import { ORIGINE, ficheNavire } from './refaits_guerre.js';\nconst ECH_NAV = 0.085, ECH_GENS = 0.045, PEAU = 0xf0c9a0;"],
+    ['  put(L, tranche(Lg, W, T.arriere, -0.55, H), T.coque ?? E.coque, 0, 0, 0, 0, ep);', '  if (!ORIGINE) { r = { ...ficheNavire(type, T), o: fusion([]) }; navireRefait(r, type, epoque, roy); cacheNav.set(cle, r); greementEtTroupes(r, type, epoque, roy, ferle, troupes, palier); return r; }\n  put(L, tranche(Lg, W, T.arriere, -0.55, H), T.coque ?? E.coque, 0, 0, 0, 0, ep);'],
+    ['    put(L, tranche(2.4, 0.95, 0.7, -0.3, 0.42), 0x8a5a34,', '    if (ORIGINE) { put(L, tranche(2.4, 0.95, 0.7, -0.3, 0.42), 0x8a5a34,'],
+    ['tete(Lp, P, x, 1.2, 0, roy); }\n    r = { g: fusion(L.g),', 'tete(Lp, P, x, 1.2, 0, roy); } }\n    r = { g: fusion(L.g),'],
   ],
   // les gerbes des boulets : le matériau du moteur à la place de l'ombrage en trois tons
   'guerre_commun.js': [['new THREE.MeshToonMaterial({ color: 0xf2fbff, gradientMap: degrade })', 'toon(0xf2fbff)']],

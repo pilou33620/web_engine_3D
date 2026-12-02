@@ -31,6 +31,21 @@ export default {
     ['        pose(L, cyl(0.018, 0.024, 0.12, 5), 0x6b4a2a, x, y + 0.06, z, 0, EP * 0.5);\n        if (niv === 4)', '        if (arbreRefait(L, niv, x, y, z, hache(i, b.v, 5 + s))) continue;\n        if (niv === 4)'],
     ['      pose(L, boite(0.022, 0.035, 0.016), 0xf2efe6, c[0] + dx * 0.5 - dz / l * 0.07, y + 0.0175, c[1] + dz * 0.5 + dx / l * 0.07, 0, 0.004);', '      borneRefaite(L, c[0] + dx * 0.5 - dz / l * 0.07, y, c[1] + dz * 0.5 + dx / l * 0.07, -Math.atan2(dz, dx));'],
   ],
+  // (troisième passe) débris et bourrelets des cratères en géométrie du moteur, sur son matériau ; les plaques de terre restent des décalques
+  'traces.js': [
+    ["import { toon } from './toon.js';", "import { toon, MAT } from './toon.js';\nimport { debrisRefaits } from './refaits_divers.js';"],
+    ["  const mat = toon(new THREE.Color(col), {", "  const mat = col === null ? MAT : toon(new THREE.Color(col), {"],
+    ["const SOL = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2);", "const SOL = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2), DEBRIS = debrisRefaits();"],
+    ["BORD = inst(new THREE.RingGeometry(0.72, 1, 10).rotateX(-Math.PI / 2), 0x7d6443, N);", "BORD = inst(DEBRIS.bourrelet, null, N);"],
+    ["const PLANCHES = inst(new THREE.BoxGeometry(1, 0.22, 0.28), 0x6b4a2b, N, true), ROUES = inst(new THREE.TorusGeometry(1, 0.2, 4, 10).rotateX(Math.PI / 2), 0x3e2a1a, N / 4, true);", "const PLANCHES = inst(DEBRIS.planches, null, N, true), ROUES = inst(DEBRIS.roue, null, N / 4, true);"],
+  ],
+  // (troisième passe) touffes d'herbe et dunes en géométrie du moteur, sur ses matériaux (plus de MeshToonMaterial)
+  'ambiance.js': [
+    ["import { cyl } from './toon.js';", "import { cyl, toon, MAT } from './toon.js';\nimport { touffeRefaite, duneRefaite } from './refaits_divers.js';"],
+    ["M_HERBE = new THREE.MeshToonMaterial({ color: 0xa8d060 });\nconst HERBES = inst(new THREE.ConeGeometry(0.012, 0.095, 3).translate(0, 0.0475, 0), M_HERBE, NH)", "M_HERBE = toon(0xa8d060, { vertexColors: true }); // (les nuances des brins, teintées par la saison)\nconst HERBES = inst(touffeRefaite(), M_HERBE, NH)"],
+    ["const M_GIVRE = new THREE.MeshToonMaterial({ color: 0xeef5ff, transparent: true,", "const M_GIVRE = toon(0xeef5ff, { transparent: true,"],
+    ["M_DUNE = new THREE.MeshToonMaterial({ color: 0xe6bf78 });\nconst DUNES = inst(new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.42, 0.075, 0.16), M_DUNE, ND);", "M_DUNE = MAT;\nconst DUNES = inst(duneRefaite(), M_DUNE, ND);"],
+  ],
   // (marine.js porte déjà les patchs de patch-rendu.mjs, appliqués avant ceux-ci : leurs remplacements restent intacts, sinon ils seraient rejoués)
   'marine.js': [
     ["import { solEn } from './plateau.js';", "import { solEn } from './plateau.js';\nimport { greementEtTroupes, roueRefaite, boueeBlocus, baliseRefaite, boueeRefaite, comptoirRefait } from './refaits_divers.js';"],
