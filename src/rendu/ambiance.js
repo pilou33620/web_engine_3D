@@ -1,54 +1,36 @@
 // Petites touches du temps qui passe, toutes automatiques (elles suivent climat, posé par meteo.js) :
-// brume du matin sur l'eau (rivières, lacs, rivages) à l'aube ; feuilles qui tombent près des forêts en automne ;
+// feuilles qui tombent près des forêts en automne (les particules « leaf » du moteur, rousses) ;
+// (la brume du matin sur l'eau n'est plus dessinée ici : c'est la brume de vallée du moteur, forte à l'aube, voir Ambiance.js) ;
 // givre sur les toits quand il gèle sans neige au sol (d'après les toits relevés par modeles.js ; monde.js donne ses bâtiments par toitsDe()).
-import { THREE, scene, chaqueImage, hache, cam, posCase, voisins, qualite } from './scene.js';
+import { THREE, scene, chaqueImage, hache, cam, posCase, voisins, qualite, moteur, MER } from './scene.js';
 import { carte, hauteur, solEn, TERRE, casesBaties, casesBiome } from './plateau.js';
 import { cyl, toon, MAT } from './toon.js';
 import { touffeRefaite, duneRefaite } from './refaits_divers.js';
 import { climat, bouffee } from './vie.js';
 
-const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; scene.add(m); return m; };
-let carteVue = null, nappes = [], forets = [];
+let carteVue = null, forets = [];
 
-// les lieux : nappes de brume sur l'eau, cases boisées pour les feuilles (refaits quand la carte change)
+// les lieux : les cases boisées, pour les feuilles (refaits quand la carte change)
 function lieux(C) {
-  carteVue = C; nappes = []; forets = [];
-  for (let i = 0; i < C.terrain.length; i++) {
-    const { x, z, c, r } = posCase(i), terre = TERRE(C.terrain[i]);
-    if (terre && (C.foret?.[i] || C.arbres?.[i] > 0)) forets.push(i);
-    // sur une rivière, ou sur l'eau au bord de la terre (lacs, rivages)
-    const bord = !terre && voisins(i).some(n => TERRE(C.terrain[n]));
-    if (!(terre && C.riviere?.[i]) && !bord) continue;
-    for (let k = 0; k < 2; k++) {
-      const y = terre ? hauteur(i) + 0.06 : solEn(x, z) + 0.05;
-      nappes.push({ x: x + (hache(c, r, 30 + k) - 0.5) * 0.7, y, z: z + (hache(c, r, 32 + k) - 0.5) * 0.7, s: 0.3 + hache(c, r, 34 + k) * 0.25, ph: hache(c, r, 36 + k) * 6 });
-    }
-  }
-  if (nappes.length > NB) nappes = nappes.filter((_, k) => k % Math.ceil(nappes.length / NB) === 0);
+  carteVue = C; forets = [];
+  for (let i = 0; i < C.terrain.length; i++) if (TERRE(C.terrain[i]) && (C.foret?.[i] || C.arbres?.[i] > 0)) forets.push(i);
 }
 
-// ------------------------------------------------------------------ brume du matin
-const NB = 400, M_BRUME = new THREE.MeshBasicMaterial({ color: 0xf2f5f8, transparent: true, opacity: 0, depthWrite: false });
-const BRUME = inst(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), M_BRUME, NB);
-BRUME.renderOrder = 2;
-let brume = 0;
-
-// ------------------------------------------------------------------ feuilles d'automne
-const NF = 260, M_FEUILLE = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-const FEUILLES = inst(new THREE.PlaneGeometry(0.06, 0.04), M_FEUILLE, NF), feuilles = [];
-const ROUSSES = [0xd9822b, 0xc9a13a, 0xb5562a, 0xe0b040, 0xa8431f];
-function chute(f) {  // une feuille repart du haut d'un arbre d'une case boisée proche du regard
-  const R = Math.max(4, cam.d * 0.45);
+// ------------------------------------------------------------------ feuilles d'automne : les feuilles du moteur (celles que ses tempêtes arrachent), rousses
+function feuille() {  // une feuille part du haut d'un arbre d'une case boisée proche du regard
+  const P = moteur.particles, R = Math.max(4, cam.d * 0.45); if (!P?.enabled) return;
   for (let essai = 0; essai < 8; essai++) {
     const i = forets[Math.random() * forets.length | 0], q = posCase(i);
     if (Math.hypot(q.x - cam.x, q.z - cam.z) > R) continue;
-    Object.assign(f, { x: q.x + (Math.random() - 0.5) * 0.8, z: q.z + (Math.random() - 0.5) * 0.8, y: hauteur(i) + 0.25 + Math.random() * 0.3, sol: hauteur(i) + 0.01, v: 0.05 + Math.random() * 0.05, ph: Math.random() * 6, vivante: true });
+    const S = P.systems[0], k = S.next;
+    P.emit('leaf', q.x + (Math.random() - 0.5) * 0.8, hauteur(i) + 0.25 + Math.random() * 0.3 - MER, q.z + (Math.random() - 0.5) * 0.8, 0, -0.6, 0);  // (−0,6 : elle tombe au lieu de s'envoler)
+    // shortcut: emit ne prend pas de couleur, la teinte est réglée après coup dans le tableau de Particles (7 : orangé, 8 : ocre) ; à remplacer si le moteur gagne une feuille d'automne
+    S.colIdx[k] = Math.random() < 0.7 ? 7 : 8;
     return;
   }
-  f.vivante = false;
 }
-for (let k = 0; k < NF; k++) { feuilles.push({ vivante: false, c: ROUSSES[k % ROUSSES.length] }); FEUILLES.setColorAt(k, _c.setHex(ROUSSES[k % ROUSSES.length])); }
 
 // ------------------------------------------------------------------ herbes hautes des prés proches du regard, qui ondulent au vent
 const NH = 420, M_HERBE = toon(0xa8d060, { vertexColors: true }); // (les nuances des brins, teintées par la saison)
@@ -111,36 +93,8 @@ chaqueImage((dt, t) => {
   const C = carte(); if (!C) return;
   majDunes(dt, t);
   if (C !== carteVue) lieux(C);
-  // brume : elle se lève à l'aube, se dissipe dans la matinée ; elle dérive avec le vent
-  const cible = climat.phase === 'aube' && !climat.neige ? 0.9 : 0;
-  brume += (cible - brume) * Math.min(1, dt * 0.6);
-  BRUME.visible = brume > 0.02;
-  if (BRUME.visible) {
-    M_BRUME.opacity = 0.32 * brume;
-    const dx = Math.cos(climat.dir || 0) * 0.05, dz = Math.sin(climat.dir || 0) * 0.05;
-    nappes.forEach((n, k) => {
-      const d = Math.sin(t * 0.15 + n.ph), s = n.s * (0.85 + 0.15 * Math.sin(t * 0.4 + n.ph));
-      BRUME.setMatrixAt(k, _m.compose(_p.set(n.x + d * dx * 3, n.y + 0.02 * Math.sin(t * 0.3 + n.ph), n.z + d * dz * 3), _q.identity(), _s.set(s, 1, s * 0.7)));
-    });
-    BRUME.count = nappes.length; BRUME.instanceMatrix.needsUpdate = true;
-  }
-  // feuilles : seulement en automne, près des forêts que l'on regarde
-  const automne = climat.saison === 3 && !climat.neige && forets.length;
-  FEUILLES.visible = !!automne;
-  if (automne) {
-    let n = 0; const vent = Math.min(1.4, climat.vent || 0.3);
-    const nmax = NF * Math.min(1, qualite.part);
-    feuilles.forEach((f, k) => {
-      if (k >= nmax) return;
-      if (!f.vivante || f.y <= f.sol) { if (Math.random() < dt * 3) chute(f); else f.vivante = false; }
-      if (!f.vivante) return;
-      f.y -= f.v * dt; f.x += (Math.sin(t * 2 + f.ph) * 0.06 + Math.cos(climat.dir || 0) * vent * 0.05) * dt; f.z += Math.sin(climat.dir || 0) * vent * 0.05 * dt;
-      _q.setFromEuler(_e.set(Math.sin(t * 3 + f.ph) * 1.2, t + f.ph, Math.cos(t * 2.5 + f.ph)));
-      FEUILLES.setMatrixAt(n, _m.compose(_p.set(f.x, Math.max(f.y, f.sol), f.z), _q, _s.set(1, 1, 1)));
-      FEUILLES.setColorAt(n++, _c.setHex(f.c));
-    });
-    FEUILLES.count = n; FEUILLES.instanceMatrix.needsUpdate = true; if (FEUILLES.instanceColor) FEUILLES.instanceColor.needsUpdate = true;
-  }
+  // feuilles : seulement en automne, près des forêts que l'on regarde (une trentaine par seconde)
+  if (climat.saison === 3 && !climat.neige && forets.length) for (let k = dt * 30 * Math.min(1, qualite.part) + Math.random() | 0; k > 0; k--) feuille();
   // herbes : refaites quand le regard s'éloigne ; couchées par le vent, absentes sous la neige
   if (Math.hypot(cam.x - herbesX, cam.z - herbesZ) > 2.5) {
     let i = -1, best = 1e9; for (let n = 0; n < C.terrain.length; n++) { const q = posCase(n), d = (q.x - cam.x) ** 2 + (q.z - cam.z) ** 2; if (d < best) { best = d; i = n; } }
