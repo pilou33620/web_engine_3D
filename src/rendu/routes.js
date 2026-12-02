@@ -6,17 +6,15 @@
 // 4e élément de chaque route, de 0 à 1) s'élargissent, et un chemin de terre très passant devient pavé.
 import { THREE, scene, hache } from './scene.js';
 import { carte, hauteur, TERRE, bordEntre, casesBaties, passage, traceRoute, casesSimples } from './plateau.js';
-import { lot, put, fige, jeter, boite, cyl, cone, sphere, couleur } from './toon.js';
+import { lot, fige, jeter } from './toon.js';
 import { chausseeRefaite, carrefourRefait } from './refaits_voies.js';
 import { MAT_TERRE, MAT_PAVE, flaques } from './boue.js';
 import { pontRefait, arbreRefait, borneRefaite } from './refaits_divers.js';
 
-// une pièce (ponts, arbres d'alignement, bornes) ; sans contour quand le plateau est en hexagones simples (vue de loin)
-const pose = (L, g, col, x, y, z, ry, ep) => put(L, g, col, x, y, z, ry, casesSimples() ? 0 : ep);
 const groupe = new THREE.Group();
 scene.add(groupe);
 // 1 chemin de terre, 2 pavée, 3 royale (Lumières), 4 impériale (Empire), 5 empierrée au macadam (révolution industrielle)
-const COULEUR = { 1: 0xc9a874, 2: 0xb9b2a2, 3: 0x8a867e, 4: 0xd8cdb4, 5: 0x5f5d5a }, LARGE = { 1: 0.07, 2: 0.075, 3: 0.085, 4: 0.1, 5: 0.095 }, EP = 0.022;
+const LARGE = { 1: 0.07, 2: 0.075, 3: 0.085, 4: 0.1, 5: 0.095 };
 let signature = '', niveauJoueur = 1, dernieres = [];
 
 /** Le niveau des routes du joueur (etat.joueur.routes.niveau) : sert aux routes que le moteur envoie sans niveau. */
@@ -67,9 +65,7 @@ export function majRoutes(routes) {
     const niv = Math.floor(Math.max(...bords.map(b => b.n))), d0 = bords[0].M, d1 = bords[1]?.M ?? c;
     if (C.riviere[i]) {
       // un pont : planches au niveau 1, pierre ensuite, avec ses parapets
-      const dx = d1[0] - d0[0], dz = d1[1] - d0[1], l = Math.hypot(dx, dz) || 1, cap = -Math.atan2(dz, dx);
-      const pont = pontRefait(L, niv, c[0], y0, c[1], cap);
-      for (const s of pont ? [] : [-1, 1]) pose(L, boite(0.5, 0.05, 0.025), niv === 1 ? 0x6b4423 : 0x8a8478, c[0] - dz / l * s * 0.1, y0 + 0.055, c[1] + dx / l * s * 0.1, cap, 0.008);
+      pontRefait(L, niv, c[0], y0, c[1], -Math.atan2(d1[1] - d0[1], d1[0] - d0[0]));
     }
     if (niv === 3 || niv === 4) for (const b of bords) {
       // routes royale et impériale : arbres d'alignement des deux côtés (l'impériale, plus serrés : des peupliers)
@@ -77,8 +73,7 @@ export function majRoutes(routes) {
       const dx = b.M[0] - c[0], dz = b.M[1] - c[1], l = Math.hypot(dx, dz) || 1, y = hauteur(i);
       for (const s of [-1, 1]) {
         const x = c[0] + dx * 0.55 - dz / l * s * 0.2, z = c[1] + dz * 0.55 + dx / l * s * 0.2;
-        if (arbreRefait(L, niv, x, y, z, hache(i, b.v, 5 + s))) continue;
-        if (niv === 4) pose(L, cone(0.04, 0.2, 6), 0x3f7f34, x, y + 0.2, z, 0, EP); else pose(L, sphere(0.07, 0), 0x4c8f3a, x, y + 0.16, z, 0, EP);
+        arbreRefait(L, niv, x, y, z, hache(i, b.v, 5 + s));
       }
     }
     if (niv === 5) for (const b of bords) {

@@ -1,13 +1,13 @@
 // Ce que espions.js, chroniques.js, rail.js, routes.js et marine.js dessinaient avec les boîtes de web_engine, redessiné avec la
 // géométrie du moteur (Geo, figurines et montures du KIT). Chaque fonction garde le repère, les unités et l'orientation du code
-// appelant (rappelés en tête de section) : seule la forme change, pas le placement ni les trajets. Branché par outils/patchs/divers.mjs.
+// appelant (rappelés en tête de section) : seule la forme change, pas le placement ni les trajets.
 // (Ne dépend que du moteur : s'importe dans Node pour être vérifié.)
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
 import { KIT, REFAITS } from '../engine/Empire.js';
 
 const BOIS = 0x7a5236, BRUN = 0x5b3a1e, NOIR = 0x24222a, FER = 0x4a4e58, TOILE = 0xf0ead8, PEAU = 0xf0c8a0, OR = 0xd8b24a, VITRE = 0x2f3446, Q = Math.PI / 2;
-/** Le dessin (sur un Geo) ajouté à un lot de web_engine, tel quel : rend vrai (les patchs s'en servent pour court-circuiter l'ancien dessin). */
+/** Le dessin (sur un Geo) ajouté à un lot de web_engine, tel quel (rend vrai). */
 const dans = (L, dessin) => { L.g.push(geoDe(dessin)); return true; };
 /** De même, tourné de ry (comme put) et posé en (x, y, z). */
 const poseDans = (L, dessin, x, y, z, ry = 0) => { L.g.push(geoDe(dessin).rotateY(ry).translate(x, y, z)); return true; };
@@ -317,7 +317,7 @@ export function brasRefait(g, couleur) {
   g.box(0.05, 0.034, 0.034, 0x3a3a3a, { x: -0.03, y: -0.017, z: 0.03 }); g.box(0.054, 0.006, 0.038, FER, { x: -0.03, y: -0.003, z: 0.03 }); axeZ(g, 0.006, 0.056, 6, FER, 0, 0, 0.03);
   g.box(0.002, 0.022, 0.002, FER, { x: 0.33, y: -0.03, z: 0.03 }); g.cyl(0.013, 0.013, 0.003, 8, 0xd8433a, { x: 0.33, y: -0.044, z: 0.0285, rx: Q });
 }
-/** Les bâches de la nuit sur les étals du marché (etals, etalage : ETALS et ETALAGE de modeles0.js, en unités de 10) : toile en bâtière, cordes aux quatre coins, pierres qui la tiennent. */
+/** Les bâches de la nuit sur les étals du marché (etals, etalage : ETALS et ETALAGE de modeles.js, en unités de 10) : toile en bâtière, cordes aux quatre coins, pierres qui la tiennent. */
 export function bachesRefaites(g, etals, etalage) {
   const bache = (x, z, w, h, d, y) => {
     g.box(w, h, d, 0xcfc3a0, { x, y, z }); g.roof(w * 1.03, d * 1.03, h * 0.3, 0xbfb28e, { x, y: y + h, z });

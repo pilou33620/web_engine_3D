@@ -5,7 +5,7 @@
 // Aussi : la crue des rivières après une forte pluie (eau trouble qui recouvre les berges), l'eau sale (climat.eauSale,
 // posé par le jeu), l'arc-en-ciel juste après l'averse (climat.apresPluie), et les traces de boue des armées (trace()).
 import { THREE, scene, chaqueImage, hache, pres, qualite } from './scene.js';
-import { MAT, toon } from './toon.js';
+import { toon } from './toon.js';
 import { matChaussee, matFlaque, flaqueRefaite, disqueRefait } from './refaits_voies.js';
 import { climat, bouffee } from './vie.js';
 import { MAT_SOL, MAT_BERGE, teinterRivieres } from './plateau.js';

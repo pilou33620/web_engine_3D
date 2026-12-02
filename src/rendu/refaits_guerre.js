@@ -4,14 +4,12 @@
 //  - remparts, échafaudages, tranchées, gabions : unités du monde (1 = une case), comme le moteur ;
 //  - batterie (1 unité = 0,0625 case), camp (0,07), gravats (0,1) : unités du modèle en cache, à la taille des soldats de sieges.js.
 // Le long d'un mur a → b (sens du tracé Q, polygone direct) : x local suit le mur depuis a, −z local regarde dehors.
-// Ce fichier n'importe ni scene.js ni toon.js : il se charge dans Node (voir la vérification en bas de outils/patchs/guerre.mjs).
+// Ce fichier n'importe ni scene.js ni toon.js : il se charge dans Node.
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
 import { KIT } from '../engine/Empire.js';
 import { LUEUR } from '../engine/Maquette.js';
 
-/** Faux : les pièces d'origine de web_engine que ces fonctions remplacent ne sont plus dessinées (les patchs les gardent derrière ce drapeau). */
-export const ORIGINE = false;
 
 const ARDOISE = 0x5d6f80, BOIS = 0x7a5a3a, BRUN = 0x5b3a1e, PLANCHE = 0xb08a5a, FER = 0x3a3d42, NOIR = 0x2a2420, TOILE = 0xe8e2d0, TERRE = 0x9c7a4a, OSIER = 0xa8894e, BRONZE = 0xb08d57, OR = 0xe2b84a, FLAMME = 0xffa040, BRAISE = 0xffb060, BOULET = 0x3d3a44, PIERRE = 0xcfc4ac, HERBE = 0x9fb44a, EAU = 0x5fc0ee, GLACIS = 0xb4c866, SABLE = 0xc9b88a;
 const _c = new THREE.Color();

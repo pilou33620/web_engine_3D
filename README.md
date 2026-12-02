@@ -7,6 +7,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 ## Lancer
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
 - Reconstruire après modification : `npm install` puis `npm run build`.
+- Carte de test « France en archipel » : `archipel.html` (`src/archipel/main.js` → `js/archipel.js`) — douze îles-villes, leurs fleuves ; les villes y sont bâties le long de leurs rues (avenues en étoile, ponts, ruelles), chaque bâtiment relié à une chaussée.
 - Maisons : cinq variantes modernes mêlées par défaut (villa, cube, patio, duplex, monopente) ; une seule variante ou l'ancien style par `index.html?maisons=villa` (ou `cube`, `patio`, `duplex`, `pente`, `classique`), dans un jeu `e.buildings.setHouseStyle('classique')`. Immeubles : cinq variantes tirées bloc par bloc.
 - Carte de test peu montagneuse : forme « Plaine » du panneau « Carte », ou `index.html?forme=plaine` (`generateMap({ shape: 'plaine' })`).
 
@@ -128,7 +129,7 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
 - **Réécrits sur le moteur :** `scene.js` (l'objet `Engine` sur le canevas `#carte` de la page, sa caméra et ses gestes vus par l'objet `cam`
   de web_engine, `surTap`, `surClicDroit`, `solA`, qualité `leger` / `normal` / `riche` → `basse` / `moyenne` / `haute` ; `moteur` donne
   l'objet `Engine`), `plateau.js` (la carte du jeu au format de web_engine devient une grille du moteur : piliers, eau, végétation,
-  neige, gel et sécheresse du moteur ; restent dessinés à la façon de web_engine les rivières, les bras de mer, le parcellaire,
+  neige, gel et sécheresse du moteur ; rivières, bras de mer, parcellaire, gisements et chaussées sont dessinés à la manière du moteur ;
   les gisements, les pics des montagnes, les liserés et les surbrillances), `meteo.js` (les temps du jeu → les douze météos du
   moteur, le cycle du jour → l'heure de `Ambiance`), `brouillard.js` (le brouillard de guerre du moteur, avec les terres connues
   à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
@@ -138,7 +139,7 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   - `agents.js` : `maillageAgent` (galons de niveau, marche, agent caché translucide), `sceneMission` (les douze scènes du monde vivant) ;
   - `antiques.js` : `ANT`, tous les bâtiments, armées et camps gaulois et romains ;
   - `quartiers.js` : `majQuartiers` ajoute la vie des quartiers du moteur autour des bâtiments redessinés ;
-  - `marine.js` et `forts.js` (copies de web_engine, branchées par `outils/patch-rendu.mjs`) : coques, gréements et chaloupes du moteur, redoute,
+  - `marine.js` et `forts.js` (logique de web_engine) : coques, gréements et chaloupes du moteur, redoute,
     fort et citadelle du moteur ; leur logique (flottes, blocus, batailles, travaux, prise) reste celle de web_engine.
   Chaque relais réexporte le module d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`) pour tout le reste.
   - `modernes.js` : `BAT`, `QBAT`, `bFerme` — les 46 installations et quartiers modernes (`engine/InstallationsEnergie.js`,
@@ -147,9 +148,7 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
     tours, échauguettes, portes, échafaudages), ouvrages de siège (tranchées, gabions, batteries, camp, brèche), gens, bêtes, attelages
     et barques de la vie des campagnes, bivouacs, chantiers, espions, scènes des chroniques, trains et voies, ponts, arbres d'alignement et
     bornes des routes, bouées, pontons et navires (voiles ferlées au mouillage, troupes sur le pont).
-- **Encore de web_engine :** la logique (tracés, placements, états, animations) et ce qui n'est pas une forme (particules, rubans, lueurs,
-  textures, vitres). Les anciens dessins restent dans les copies, non atteints. `npm run rendu` recopie web_engine puis rejoue les patchs ;
-  un motif introuvable arrête le script en le nommant.
+- **Encore de web_engine :** la logique de jeu de ces modules (où, quand, à quelle saison) et l'interface que les jeux appellent. Tout ce qui s'affiche — objets, effets, étiquettes — passe par le moteur ; `src/rendu/` est la source (plus de recopie depuis web_engine, plus de patchs).
 - **Ce que le moteur a gagné pour eux :**
   - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;
   - `rectGrid(l, h)` (hex.js) : la grille rectangulaire des cartes de jeu (la cellule i est la case i), non centrée sur l'origine

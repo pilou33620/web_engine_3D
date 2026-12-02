@@ -1,5 +1,5 @@
-// agents.js de web_engine (agents0.js, copié tel quel) dont les figurines d'agent sont celles du moteur 3D (../engine/Empire.js).
-import * as THREE from 'three';
+// Les agents sur la carte (espion, gentilhomme, prêtre, diplomate) et les scènes courtes de mission, servis aux jeux avec l'interface de
+// web_engine : figurines du moteur 3D (../engine/Empire.js), scènes du moteur (../engine/Anciens.js).
 import { REFAITS, troupesDe } from '../engine/Empire.js';
 import { MAT } from '../engine/Maquette.js';
 import { makeRng } from '../engine/noise.js';
@@ -7,8 +7,8 @@ import { refait, vivant } from './refaits.js';
 import { posCase } from './scene.js';
 import { dessus } from './plateau.js';
 import { Anciens } from '../engine/Anciens.js';
-import { TYPES_AGENT } from './agents0.js';
-export * from './agents0.js';
+
+export const TYPES_AGENT = ['espion', 'gentilhomme', 'pretre', 'diplomate'];
 
 const FANTOME = MAT.clone(); FANTOME.transparent = true; FANTOME.opacity = 0.4; FANTOME.depthWrite = false;
 // à chaque image : l'agent en marche sautille, l'agent caché devient translucide

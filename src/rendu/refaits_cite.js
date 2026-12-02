@@ -1,12 +1,12 @@
-// Lot « cité » (troisième passe) : les dernières pièces que quartiers0.js et chroniques.js taillaient dans une boîte ou un cône de
+// Lot « cité » (troisième passe) : les dernières pièces que quartiers.js et chroniques.js taillaient dans une boîte ou un cône de
 // web_engine, redessinées avec la géométrie du moteur. Chacune garde l'encombrement de l'ancienne (les appelants la posent et
-// l'étirent par instance, sans rien savoir de sa forme). Branché par outils/patchs/cite.mjs.
+// l'étirent par instance, sans rien savoir de sa forme).
 // (Ne dépend que du moteur : s'importe dans Node pour être vérifié.)
 import * as THREE from 'three';
 import { geoDe } from '../engine/models.js';
 import { FEN, LUEUR } from '../engine/Maquette.js';
 
-/** Un volet à persiennes dans le cube unité centré (quartiers0.js l'étire à la demi-largeur de la fenêtre) : montants, traverses, lames
+/** Un volet à persiennes dans le cube unité centré (quartiers.js l'étire à la demi-largeur de la fenêtre) : montants, traverses, lames
  *  inclinées, barre et penture. La couleur vient de l'instance. */
 export const voletCite = () => geoDe(g => {
   for (const s of [-1, 1]) g.box(0.12, 1, 1, 0, { x: s * 0.44, y: -0.5 });                                   // les montants

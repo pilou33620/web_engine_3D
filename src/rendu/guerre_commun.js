@@ -1,8 +1,8 @@
-// Ce que partagent la marine, les sièges et l'espionnage (maquettes/guerre.html) : écume des sillages, éclairs des canons,
+// Ce que partagent la marine, les sièges et l'espionnage : écume des sillages, éclairs des canons,
 // gerbes des boulets (particules du moteur), langues de feu et médaillons (lueur du moteur), pavillons qui claquent au vent,
 // petits calculs de cases.
-import { THREE, scene, moteur, posCase, voisins, chaqueImage } from './scene.js';
-import { toon, degrade, MAT, CONT, lot, fusion } from './toon.js';
+import { THREE, scene, moteur, posCase, chaqueImage } from './scene.js';
+import { toon, MAT, lot, fusion } from './toon.js';
 import { LUEUR } from '../engine/Maquette.js';
 import { langues, etoffe, onduler, signe } from './refaits_guerre.js';
 import { fantassin, PALIERS } from './modeles.js';
@@ -87,7 +87,7 @@ export function pastille(genre, taille = 0.13) {
   return s;
 }
 
-/** Le fond rond d'une pastille dessinée sur un canevas 96 × 96 (agents0.js s'en sert pour les siennes). */
+/** Le fond rond d'une pastille dessinée sur un canevas 96 × 96. */
 export const rond = (g, fond) => { g.fillStyle = fond; g.beginPath(); g.arc(48, 48, 40, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#24180f'; g.stroke(); };
 
 // ------------------------------------------------------------------ pavillons : étoffes partagées par taille, ondulées une fois par image
@@ -117,8 +117,8 @@ const cacheSol = new Map();
 export function soldat(parent, roy, palier, genre = 'ligne', ech = 0.045) {
   const cle = `${roy}|${palier}|${genre}`;
   let r = cacheSol.get(cle);
-  if (!r) { const L = lot(); fantassin(L, PALIERS[palier] || PALIERS[0], 0, 0, roy, genre); r = { g: fusion(L.g), o: fusion(L.o) }; cacheSol.set(cle, r); }
-  const g = new THREE.Group(); g.add(new THREE.Mesh(r.g, MAT), new THREE.Mesh(r.o, CONT));
+  if (!r) { const L = lot(); fantassin(L, PALIERS[palier] || PALIERS[0], 0, 0, roy, genre); r = fusion(L.g); cacheSol.set(cle, r); }
+  const g = new THREE.Group(); g.add(new THREE.Mesh(r, MAT));
   g.scale.setScalar(ech); parent.add(g);
   return g;
 }

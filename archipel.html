@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>France en archipel — les 10 grandes villes</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe8f5;font-family:Georgia,"Times New Roman",serif}
+  #app{position:fixed;inset:0}
+  #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .tag{position:absolute;left:0;top:0;text-align:center;color:#1d2f5e;line-height:1.05;text-shadow:0 0 3px #e6f4fb,0 0 3px #e6f4fb,0 0 6px #e6f4fb;white-space:nowrap;transform-origin:50% 0}
+  .tag i{display:block;font-size:10px}
+  .tag b{display:block;font-size:17px;letter-spacing:.4px}
+  .tag s{display:block;font-size:10px;font-style:italic;text-decoration:none;opacity:.8}
+  #titre{position:fixed;left:18px;top:14px;color:#fff;text-shadow:0 1px 4px #0a2a4a99;pointer-events:none}
+  #titre h1{margin:0;font-weight:400;font-size:28px;line-height:1.05}
+  #titre p{margin:4px 0 0;font-size:13px;font-style:italic;opacity:.92}
+  #bar{position:fixed;left:0;right:0;bottom:10px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 8px}
+  .grp{display:flex;gap:4px;background:#ffffffb8;border-radius:10px;padding:4px;backdrop-filter:blur(4px)}
+  .grp button{border:0;background:none;font:13px Georgia,serif;color:#1d2f5e;padding:6px 10px;border-radius:7px;cursor:pointer}
+  .grp button.on{background:#1d2f5e;color:#fff}
+  #aide{position:fixed;right:14px;top:14px;color:#fff;font-size:12px;font-style:italic;text-shadow:0 1px 3px #0a2a4a99;text-align:right;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="tags"></div>
+<div id="titre"><h1>Archipel des<br>grandes villes</h1><p>France métropolitaine · rendu Hexa 3D</p></div>
+<div id="aide">glisser : déplacer · molette : zoom<br>clic droit : tourner / incliner</div>
+<div id="bar"><div class="grp"><button id="nord">🧭 Nord en haut</button></div><div class="grp" id="heures"></div><div class="grp" id="meteo"></div></div>
+<script src="js/archipel.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // Les gens, les bêtes, les attelages, les barques, les bivouacs et les chantiers que vie.js, animations.js, chantiers.js et faune.js
-// (copies de web_engine) dessinaient en boîtes, redessinés avec la géométrie du moteur (Geo, figurines et montures du KIT) dans les
+// dessinent : la géométrie du moteur (Geo, figurines et montures du KIT) dans les
 // conventions de ces modules : unités de 10 par case, un personnage ≈ 2,4 de haut, tout ce qui marche tourné vers +x. Leur logique
-// (trajets, horaires, météo, animation) n'est pas touchée : outils/patchs/vie.mjs ne change que les endroits où une forme est construite.
+// (trajets, horaires, météo, animation) reste dans ces modules ; ici, seulement les formes.
 // (Ce fichier n'importe que le moteur : il se charge aussi dans Node, pour vérifier chaque fabrique.)
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
@@ -408,8 +408,8 @@ export const ombrePoisson = () => geoDe(g => { g.cyl(1, 1, 0.002, 8, 0, { z: 0.1
 /** Le poisson qui saute (rayon 1, la tête vers +x). */
 export const poissonSaut = () => geoDe(g => { g.ball(1, 0, { sy: 0.4, sz: 0.3 }, 1); g.cone(0.45, 0.6, 4, 0, { x: -1.45, rz: -QT, sz: 0.2 }); g.box(0.5, 0.22, 0.06, 0, { x: -0.1, y: 0.3 }); });
 
-// ════════════════════════════════════════════════════════════════ deuxième passe : ce que quartiers0.js, vie.js, animations.js, chantiers.js
-// et antiques0.js construisaient encore à la main. Mêmes signatures, mêmes unités, mêmes emprises et mêmes points d'accroche que l'ancien dessin.
+// ════════════════════════════════════════════════════════════════ deuxième passe : ce que quartiers.js, vie.js, animations.js, chantiers.js
+// et antiques.js construisaient à la main. Mêmes signatures, mêmes unités, mêmes emprises et mêmes points d'accroche que l'ancien dessin.
 const NOIRH = 0x1f1f24, OR = 0xd9a43a, BRONZE = 0xb08d57, CHAUME = 0xc9a45a, CHAUME2 = 0xa8863e, TORCHIS = 0xd8c08f, POTEAU = 0x6e4a2c, FEU = 0xffa030;
 const sombre = (c, k = 0.78) => new THREE.Color(c).multiplyScalar(k).getHex();
 /** Un cylindre d'axe z (meule, rouleau, disque) centré en (x, y, z). */
@@ -425,7 +425,7 @@ function flammeG(g, s = 1, y = 0) {
   for (const k of [-1, 1]) g.cone(0.13 * s, 0.42 * s, 5, 0xff7a20, { x: k * 0.2 * s, y: y - 0.4 * s, z: k * 0.08 * s, rz: -k * 0.35 });
 }
 
-// ══ quartiers0.js : la troupe des quartiers proches du regard, dans les conventions de la table de vie.js (une entrée = une pièce du moteur).
+// ══ quartiers.js : la troupe des quartiers proches du regard, dans les conventions de la table de vie.js (une entrée = une pièce du moteur).
 // Points que le module lit sur ses modèles, gardés : la lanterne du veilleur en (0,45 ; 1,1 ; 0,38) et sa hallebarde en (0,1 ; 3,1 ; −0,42), la lanterne
 // du passeur en (0,55 ; 1,3 ; 0,3), la meule du rémouleur (sommet en 1 ; 1,72), les lanternes du fiacre en (−0,2 ; 1,7 ; ±0,62), le cerceau de rayon 0,55.
 const EPOQUES_Q = { // l'habit des bourgeois, la robe des dames, leur coiffe, la toile des parapluies
@@ -590,7 +590,7 @@ export const MODELES_QUARTIERS = {
   ...Object.fromEntries([0xf6f2ea, 0x9fc4e8, 0xf2d6d6, 0xe8dcc0].map((c, j) => [`drap${j}`, linge(c, j % 2 === 1)])),   // le linge, pendu par le haut
 };
 const marchandQ = (c, f) => g => f ? dame(g, c, 0xf2e6c8) : gens(g, { habit: c, paille: true, tablier: BLANC });
-// (les modèles que quartiers0.js n'assemble qu'à la première demande : mod(nom, …))
+// (les modèles que quartiers.js n'assemble qu'à la première demande : mod(nom, …))
 const PARESSEUX = {
   chien0: g => chien(g, 0, 0, 0x5a3a2a, 0x2a1f18), chien1: g => chien(g, 0, 0, 0xd9c8a0, 0x8a6a4a), poule0: g => poule(g, 0, 0, 0xf2eee4), poule1: g => poule(g, 0, 0, 0xb8602a),
   cerceau: g => { g.add(new THREE.TorusGeometry(0.55, 0.05, 5, 18), 0xb07a45, { y: 0.6 }); g.box(0.16, 0.13, 0.13, 0x7a5230, { y: 1.085 }); },
@@ -756,7 +756,7 @@ export const porteVoixP = P => pose(P, g => { g.cyl(0.07, 0.2, 0.4, 8, 0xf6f6f1,
 /** La rampe du gyrophare d'un fourgon (centrée ; le module la fait clignoter). */
 export const gyrophareP = P => pose(P, g => { g.box(0.44, 0.04, 0.22, NOIR, { y: -0.075 }); for (const s of [-1, 1]) g.cyl(0.08, 0.09, 0.11, 8, 0x3f8fff, { x: s * 0.12, y: -0.035 }); g.box(0.06, 0.08, 0.14, 0xdfe6ea, { y: -0.035 }); });
 
-// ══ antiques0.js : les aides des bâtiments et des bivouacs antiques (cases de 10 ; un personnage ≈ 1,9 ; tout ce qui marche vers +x)
+// ══ antiques.js : les aides des bâtiments et des bivouacs antiques (cases de 10 ; un personnage ≈ 1,9 ; tout ce qui marche vers +x)
 /** Un toit à deux pans posé en (x, y, z) : largeur w (selon x), longueur d (selon z, le faîtage), hauteur h ; la faîtière, les rives et deux liteaux plus sombres. */
 export function pignonP(L, w, d, h, col, x, y, z, ry = 0) {
   pose(L, g => {
