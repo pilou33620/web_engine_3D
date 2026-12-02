@@ -72,7 +72,7 @@ export class Liaisons {
         bloc.set(best, c); ilot.push(best);
       }
     }
-    const rues = [], servies = new Set(), coins = []; // ruelles : [case, arête, embranchement vers la route ?]
+    const rues = [], possibles = [], servies = new Set(), coins = []; // ruelles : [case, arête, embranchement vers la route ?]
     const g = new Geo(), win = new Geo();
     for (const [c, f] of F) {
       if (f.taille < 2) continue;
@@ -84,11 +84,11 @@ export class Liaisons {
         const mx = c.x + ca * 0.866, mz = c.z + sa * 0.866;
         if (lie(c, v) && i > 2) { /* arête commune déjà raccordée depuis l'autre case */ } else if (lie(c, v)) {
           n.joints++;
-          if (ville) { if (bloc.get(c) !== bloc.get(v)) rues.push([c, i, false]); } else g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+          if (ville) { possibles.push([c, i, false]); if (bloc.get(c) !== bloc.get(v)) rues.push([c, i, false]); } else g.box(R, h, large, col, { x: mx, y, z: mz, ry });
           if (f.fam === 'champ') for (const d of [-0.05, 0, 0.05]) g.box(R, 0.006, 0.014, 0x6e5230, { x: mx + ca * d, y: y + h, z: mz + sa * d, ry }); // sillons
         } else if (v && v.road && Math.abs(v.h - c.h) < 0.05) {
           // une route longe le groupe : la rue fait le tour de la case de ce côté, et un embranchement rejoint la chaussée
-          if (ville) { if (!servies.has(v)) { servies.add(v); n.acces++; rues.push([c, i, true]); } } // en ville : un seul embranchement par case de route
+          if (ville) { possibles.push([c, i, false]); if (!servies.has(v)) { servies.add(v); n.acces++; rues.push([c, i, true]); } } // en ville : un seul embranchement par case de route
           else {
             n.acces++;
             g.box(R, h, large, col, { x: mx, y, z: mz, ry });
@@ -115,10 +115,35 @@ export class Liaisons {
     // On ne garde que les ruelles reliées (par leurs coins) à un embranchement : pas de bout de rue isolé qui ne mène nulle part
     const chef = new Map(), racine = (k) => { while (chef.has(k) && chef.get(k) !== k) k = chef.get(k); return k; };
     const bouts = ([c, i]) => [i, (i + 1) % 6].map(j => cle(c.x + CORNERS[j][0], c.z + CORNERS[j][1]));
-    for (const r of rues) { const [a, b] = bouts(r).map(racine); if (a !== b) chef.set(a, b); else chef.set(a, a); }
-    const relie = new Set(rues.filter(r => r[2]).map(r => racine(bouts(r)[0])));
-    for (const r of rues) if (!relie.has(racine(bouts(r)[0]))) r.length = 0;
-    for (const [c, i, branche] of rues) {
+    // Chaque bout en impasse est raccordé au reste du réseau par le plus court chemin (4 arêtes au plus, entre cases de ville ou le long d'une route)
+    const ek = r => bouts(r).sort().join('|'), choisies = new Map(rues.map(r => [ek(r), r])), parCoin = new Map();
+    for (const r of possibles) for (const k of bouts(r)) { if (!parCoin.has(k)) parCoin.set(k, []); parCoin.get(k).push(r); }
+    const deg = k => (parCoin.get(k) || []).filter(r => choisies.has(ek(r))).length;
+    for (let passe = 0; passe < 2; passe++) for (const k of parCoin.keys()) {
+      if (deg(k) !== 1) continue;
+      const prev = new Map([[k, null]]); let file = [k], but = null;
+      for (let d = 0; d < 4 && !but && file.length; d++) {
+        const suiv = [];
+        for (const q of file) {
+          for (const r of parCoin.get(q)) {
+            if (choisies.has(ek(r))) continue;
+            const [a, b] = bouts(r), o = a === q ? b : a;
+            if (prev.has(o)) continue;
+            prev.set(o, [q, r]);
+            if (deg(o) > 0) { but = o; break; }
+            suiv.push(o);
+          }
+          if (but) break;
+        }
+        file = suiv;
+      }
+      for (let o = but; o && prev.get(o); o = prev.get(o)[0]) { const r = prev.get(o)[1]; choisies.set(ek(r), r); }
+    }
+    const reseau = [...choisies.values()];
+    for (const r of reseau) { const [a, b] = bouts(r).map(racine); if (a !== b) chef.set(a, b); else chef.set(a, a); }
+    const relie = new Set(reseau.filter(r => r[2]).map(r => racine(bouts(r)[0])));
+    for (const r of reseau) if (!relie.has(racine(bouts(r)[0]))) r.length = 0;
+    for (const [c, i, branche] of reseau) {
       if (!c) continue;
       const f = F.get(c), moderne = f.ep === 'moderne', col = sol('ville', f.ep), y = c.h, h = 0.02, W = st.W;
       const a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), mx = c.x + ca * 0.866, mz = c.z + sa * 0.866, sens = (c.i + i) % 2 ? 1 : -1;
@@ -140,6 +165,7 @@ export class Liaisons {
       for (const o of st.lampes === 2 ? [-bord, bord] : [bord * sens]) { const [x, z] = P(0.5, o); lampe(g, win, x, y, z, moderne); }
       if (branche) { // embranchement vers la route, depuis le milieu de l'arête
         const v = c.n[i]; g.box(0.75, 0.011, W, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a });
+        if (moderne) for (let d = 0.14; d < 0.6; d += 0.2) g.box(0.09, 0.004, 0.012, 0xf4f1ea, { x: mx + ca * d, y: v.h + 0.013, z: mz + sa * d, ry: -a }); // pointillés jusqu'à la grande route
       }
     }
     for (const [x, y, z, k, f, grand, moderne] of coins) if (!pris.has(cle(x, z))) decor(g, win, f, x, y + 0.02, z, k, grand, moderne); // au cœur des îlots : un jardin
