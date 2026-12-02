@@ -7,7 +7,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 ## Lancer
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
 - Reconstruire après modification : `npm install` puis `npm run build`.
-- Carte de test « France en archipel » : `archipel.html` (`src/archipel/main.js` → `js/archipel.js`) — douze îles-villes, leurs fleuves ; les villes y sont bâties le long de leurs rues (avenues en étoile, ponts, ruelles), chaque bâtiment relié à une chaussée.
+- Carte de test « France en archipel » : `index.html?carte=archipel` (ou `archipel.html`) — douze îles-villes et leurs fleuves (`src/archipel/carte.js`) ; les villes y sont bâties le long de leurs rues (avenues en étoile, ponts, ruelles). Même interface que la démo (ambiance, météo, réglages, i/s), en lecture seule : ni construction ni routes.
 - Maisons : cinq variantes modernes mêlées par défaut (villa, cube, patio, duplex, monopente) ; une seule variante ou l'ancien style par `index.html?maisons=villa` (ou `cube`, `patio`, `duplex`, `pente`, `classique`), dans un jeu `e.buildings.setHouseStyle('classique')`. Immeubles : cinq variantes tirées bloc par bloc.
 - Carte de test peu montagneuse : forme « Plaine » du panneau « Carte », ou `index.html?forme=plaine` (`generateMap({ shape: 'plaine' })`).
 

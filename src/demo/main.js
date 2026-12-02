@@ -27,6 +27,8 @@ import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.j
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
+import { Rivers } from '../engine/Rivers.js';
+import { carteArchipel, villesArchipel, nomsArchipel } from '../archipel/carte.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -68,6 +70,9 @@ e.buildings.setHouseStyle(new URLSearchParams(location.search).get('maisons') ||
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
 let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
+// ?carte=archipel : la carte de test « France en archipel », en lecture seule (réglages et i/s, sans outils de construction)
+const ARCHIPEL = new URLSearchParams(location.search).get('carte') === 'archipel';
+if (ARCHIPEL) { document.body.classList.add('lecture'); e.rivers = e.add(new Rivers(e)); e.rig.maxDist = 520; nomsArchipel(e); }
 const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: new URLSearchParams(location.search).get('forme') || store.get('shape', 'ile'), populate: true }; // ?forme=plaine : carte de test peu montagneuse
 
 function newMap() {
@@ -75,7 +80,7 @@ function newMap() {
   $('#info').classList.remove('on');
   setTimeout(() => {
     e.bridge = null; e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
-    const grid = generateMap(opts);
+    const grid = ARCHIPEL ? carteArchipel() : generateMap(opts);
     const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
     STYLE.roads = passe ? 'terre' : 'goudron';
     $('#ere').textContent = `${ere.an} · ${ere.nom}`;
@@ -83,7 +88,8 @@ function newMap() {
     e.terrain.build(grid);
     e.liaisons.dirty = true;
     let info = { towns: [] };
-    if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
+    if (ARCHIPEL) { e.rivers.build(grid.chains); info = villesArchipel(e, grid); }
+    else if (opts.populate) info = passe ? populateEpoque(e, makeRng(opts.seed + ':' + epoque), epoque) : populateDemo(e, makeRng(opts.seed + ':demo'));
     else e.roads.rebuild();
     e.vegetation.populate(grid, opts.seed);
     e.clouds.layout(grid, opts.seed);
@@ -94,10 +100,10 @@ function newMap() {
     for (const c of grid.cells) if (c.road || c.rail) e.fow.reveal(c, 2);
     for (const t of info.towns) e.fow.reveal(t, 6);
     if (!opts.populate) e.fow.reveal(grid.cells[Math.floor(grid.cells.length / 2)], 8);
-    e.fow.setOn(store.get('fow', true));
+    e.fow.setOn(!ARCHIPEL && store.get('fow', true));
     e.rig.bounds = grid.extent * 0.85;
     const f = info.towns[0] || grid.cells[0];
-    if (passe) e.rig.focus(f.x, f.z + 1, 20); else e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
+    if (ARCHIPEL) e.rig.focus(f.x, f.z + 2, 60); else if (passe) e.rig.focus(f.x, f.z + 1, 20); else e.rig.focus(f.x * 0.6, f.z * 0.6 + 4, 40);
     tool.undoStack = [];
     updateStats();
     $('#splash').classList.remove('on');
@@ -172,6 +178,7 @@ function buildModebar() {
 
 let currentCat = 'energie', currentType = 'eolienne';
 function setMode(mode) {
+  if (ARCHIPEL) mode = 'explore';
   $$('#modebar [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   $('#tray').classList.toggle('on', mode === 'build');
   tool.setMode(mode, mode === 'build' ? currentType : null);
@@ -311,7 +318,7 @@ seg($('#plotstyle'), [['goudron', 'Goudron (nuit)'], ['herbe', 'Herbe (jour)']],
   setTimeout(() => buildTray(thumbnails()), 30);
 });
 $('#opt-tags').addEventListener('change', (ev) => { e.labels.visible = ev.target.checked; });
-$('#opt-fow').checked = store.get('fow', true);
+$('#opt-fow').checked = !ARCHIPEL && store.get('fow', true);
 $('#opt-fow').addEventListener('change', (ev) => { e.fow.setOn(ev.target.checked); store.set('fow', ev.target.checked); });
 $('#opt-reveal').addEventListener('click', () => { e.fow.revealAll(); toast('Toute la carte est explorée'); });
 $('#opt-life').addEventListener('change', (ev) => { e.ambient.enabled = ev.target.checked; });
@@ -394,7 +401,7 @@ e.on('frame', (dt) => {
 // Clavier
 window.addEventListener('keydown', (ev) => {
   if (ev.target.closest('input,select,textarea')) return;
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); tool.undo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (!ARCHIPEL) tool.undo(); return; }
   const map = { '1': 'explore', '2': 'build', '3': 'road', '4': 'raise', '5': 'lower', '6': 'trees', '7': 'bulldoze' };
   if (map[ev.key]) setMode(map[ev.key]);
   if (ev.key === 'Escape') { closePanels(); $('#info').classList.remove('on'); setMode('explore'); document.body.classList.remove('photo'); }

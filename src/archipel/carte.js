@@ -2,44 +2,14 @@
 //  Carte de test « France en archipel » : douze îles-villes à leur place sur la carte de France, leurs fleuves, la Corse.
 //  Les villes sont bâties le long d'un réseau de rues : étoile depuis le centre, boulevard en anneau, et chaque bâtiment
 //  est relié à une chaussée (directement ou par ses voisins : les ruelles de Liaisons).
+//  S'ouvre dans la démo par index.html?carte=archipel (interface de réglages, sans outils de construction).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { Engine } from '../engine/Engine.js';
 import { HexGrid, hexDistance } from '../engine/hex.js';
-import { Terrain } from '../engine/Terrain.js';
-import { Vegetation } from '../engine/Vegetation.js';
-import { Buildings, Roads, Rails, PowerLines } from '../engine/Buildings.js';
-import { Ambiance } from '../engine/Ambiance.js';
-import { Weather } from '../engine/Weather.js';
-import { Particles } from '../engine/Particles.js';
-import { Clouds } from '../engine/Clouds.js';
-import { Vehicles } from '../engine/Vehicles.js';
-import { LightPools } from '../engine/Lights.js';
-import { Volcano } from '../engine/Volcano.js';
-import { Rivers } from '../engine/Rivers.js';
-import { Liaisons } from '../engine/Liaisons.js';
 import { Geo } from '../engine/models.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from '../engine/noise.js';
 
-const $ = (s) => document.querySelector(s), GRAINE = 'archipel-france';
-const e = new Engine($('#app'), { quality: 'moyenne' });
-e.weather = e.add(new Weather(e));
-e.ambiance = e.add(new Ambiance(e)); e.ambiance.setShadowSize(e.q.shadow);
-e.volcano = e.add(new Volcano(e));
-e.terrain = e.add(new Terrain(e));
-e.vegetation = new Vegetation(e);
-e.buildings = e.add(new Buildings(e));
-e.roads = new Roads(e, e.buildings.neonMat, e.buildings.winMat);
-e.rails = new Rails(e);
-e.power = e.add(new PowerLines(e, e.buildings.bodyMat));
-e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
-e.particles = e.add(new Particles(e));
-e.clouds = e.add(new Clouds(e));
-e.props = new THREE.Group(); e.scene.add(e.props);
-e.lights = e.add(new LightPools(e));
-e.rivers = e.add(new Rivers(e));
-e.liaisons = e.add(new Liaisons(e));
-window.hexa = e;
+const GRAINE = 'archipel-france';
 
 // ── Les villes : [nom, longitude, latitude, population (M), rotation de l'île, aspect, massifs [dx, dz, rayon, hauteur, neige]]
 const ECH = 21, COS = Math.cos(46.2 * Math.PI / 180), LON0 = 1.8, LAT0 = 46.2;
@@ -88,7 +58,8 @@ for (let k = 0; k < 200; k++) {
   for (const v of ILES) { v.x += (v.x0 - v.x) * 0.015; v.z += (v.z0 - v.z) * 0.015; }
 }
 
-function carte() {
+/** La grille de l'archipel, les assises des villes posées (à donner à Terrain.build ; `chains` = les fleuves pour Rivers.build). */
+export function carteArchipel() {
   const rng = makeRng(GRAINE), bruitE = makeNoise2D(GRAINE + ':e'), bruitM = makeNoise2D(GRAINE + ':m'), bruitX = makeNoise2D(GRAINE + ':x');
   const g = new HexGrid(88); g.seed = GRAINE; g.volcano = null;
   const tourne = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
@@ -157,6 +128,7 @@ function carte() {
   });
   for (const c of g.cells) c.coast = c.h >= 0 && c.n.some(n => n && n.h < 0 && n.biome !== 'marsh');
   g.chains = chaines;
+  assises(g);
   return g;
 }
 
@@ -176,7 +148,7 @@ function assises(g) {
 }
 
 /** Un pont de route par-dessus le fleuve : tablier, parapets et deux piles, dans l'axe a de la chaussée. */
-function pont(c, a) {
+function pont(e, c, a) {
   const g = new Geo(), t = { ry: -a };
   g.box(1.74, 0.012, 0.36, 0x807b76, { ...t, y: 0.008 });
   for (const s of [-1, 1]) {
@@ -186,8 +158,8 @@ function pont(c, a) {
   const m = new THREE.Mesh(g.build(), e.buildings.bodyMat); m.position.set(c.x, c.h, c.z); m.castShadow = m.receiveShadow = true; e.props.add(m);
 }
 
-/** Les villes : un réseau de rues d'abord, puis seulement les bâtiments qu'il dessert. */
-function villes(g) {
+/** Les villes : un réseau de rues d'abord, puis seulement les bâtiments qu'il dessert (après Terrain.build et Rivers.build). Rend les centres. */
+export function villesArchipel(e, g) {
   const rng = makeRng(GRAINE + ':villes'), B = e.buildings, bilan = [];
   const terre = (c) => c && c.h >= 0 && c.h <= 0.5, sol = (c) => terre(c) && !c.river;
   for (const v of ILES) {
@@ -199,7 +171,7 @@ function villes(g) {
       let c = centre;
       for (let k = 0; k < R + 2; k++) {
         const n = c.n[d]; if (!terre(n) || n.coast || Math.abs(n.h - c.h) > 0.3) break; // (l'avenue s'arrête avant la plage)
-        if (n.river) { if (!sol(n.n[d]) || Math.abs(n.n[d].h - n.h) > 0.3) break; pont(n, d * Math.PI / 3); ponts++; }
+        if (n.river) { if (!sol(n.n[d]) || Math.abs(n.n[d].h - n.h) > 0.3) break; pont(e, n, d * Math.PI / 3); ponts++; }
         n.road = true; c = n;
       }
     }
@@ -221,48 +193,25 @@ function villes(g) {
     bilan.push({ ville: v.nom, batiments: poses, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
   }
   e.roads.rebuild();
-  return bilan;
+  return { bilan, towns: ILES.filter(v => v.cell).map(v => v.cell) };
 }
 
-const grille = carte();
-assises(grille);
-e.grid = grille;
-e.terrain.build(grille);
-e.rivers.build(grille.chains);
-window.bilan = villes(grille);
-e.vegetation.populate(grille, GRAINE);
-e.clouds.layout(grille, GRAINE);
-e.ambiance.setHour(13);
-e.rig.bounds = grille.extent * 0.8; e.rig.maxDist = 520;
-const LOIN = 400, MILIEU = [0, 22];
-const nord = () => { e.rig.yaw = e.rig.goalYaw = 0; e.rig.tilt = e.rig.goalTilt = 0; e.rig.focus(MILIEU[0], MILIEU[1], LOIN); };
-e.rig.yaw = e.rig.goalYaw = 0; e.rig.focus(MILIEU[0], MILIEU[1], LOIN);
-e.start();
-
-// ── Étiquettes des îles, suivies à chaque image
-const tags = $('#tags'), P = new THREE.Vector3();
-for (const v of ILES) {
-  const el = document.createElement('div'); el.className = 'tag' + (v.decor ? ' decor' : '');
-  el.innerHTML = `<i>île de</i><b>${v.nom}</b>` + (v.decor ? '' : `<s>${v.pop.toFixed(2).replace('.', ',')} M hab.</s>`);
-  tags.appendChild(el); v.el = el;
-}
-e.on('frame', () => {
-  const w = innerWidth, h = innerHeight, k = clamp(230 / e.rig.dist, 0.7, 1.6);
+/** Les noms des îles, dans un calque à part, suivis à chaque image. */
+export function nomsArchipel(e) {
+  const calque = document.createElement('div'); calque.id = 'iles'; document.body.appendChild(calque);
+  const P = new THREE.Vector3();
   for (const v of ILES) {
-    P.set(v.x, 0.2, v.z + v.rad * v.asp[1] * (v.rot > 1 ? 1.5 : 1.15) + 1.8).project(e.camera);
-    const vue = P.z < 1 && Math.abs(P.x) < 1.1 && Math.abs(P.y) < 1.1;
-    v.el.style.display = vue ? '' : 'none';
-    v.el.style.transform = `translate(-50%,0) translate(${(P.x * 0.5 + 0.5) * w}px,${(-P.y * 0.5 + 0.5) * h}px) scale(${k})`;
+    v.el = document.createElement('div');
+    v.el.innerHTML = `<i>île de</i><b>${v.nom}</b>` + (v.decor ? '' : `<s>${v.pop.toFixed(2).replace('.', ',')} M hab.</s>`);
+    calque.appendChild(v.el);
   }
-});
-
-// ── Barre : heure, météo, retour au nord
-const boutons = (boite, liste, action) => liste.forEach(([v, nom]) => {
-  const b = document.createElement('button'); b.textContent = nom;
-  b.onclick = () => { action(v); [...boite.children].forEach(o => o.classList.toggle('on', o === b)); };
-  boite.appendChild(b);
-});
-boutons($('#heures'), [[10, 'Matin'], [13, 'Midi'], [17.3, 'Doré'], [19.2, 'Coucher'], [0.5, 'Nuit']], h => e.ambiance.setHour(h));
-boutons($('#meteo'), [['clair', 'Clair'], ['nuageux', 'Nuageux'], ['brume', 'Brume'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['neige', 'Neige']], m => e.weather.set(m));
-$('#nord').onclick = nord;
-$('#heures').children[1].classList.add('on'); $('#meteo').children[0].classList.add('on');
+  e.on('frame', () => {
+    const w = innerWidth, h = innerHeight, k = clamp(230 / e.rig.dist, 0.7, 1.6);
+    for (const v of ILES) {
+      P.set(v.x, 0.2, v.z + v.rad * v.asp[1] * (v.rot > 1 ? 1.5 : 1.15) + 1.8).project(e.camera);
+      const vue = P.z < 1 && Math.abs(P.x) < 1.1 && Math.abs(P.y) < 1.1;
+      v.el.style.display = vue ? '' : 'none';
+      v.el.style.transform = `translate(-50%,0) translate(${(P.x * 0.5 + 0.5) * w}px,${(-P.y * 0.5 + 0.5) * h}px) scale(${k})`;
+    }
+  });
+}
