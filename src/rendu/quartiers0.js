@@ -13,6 +13,7 @@ import { caseVisible } from './brouillard.js';
 import { lueur } from './nuit.js';
 import { toon, boite, cyl, cone, sphere } from './toon.js';
 import { piecesMarche, casesMarelle, ETALS, ROND, QUARTIER } from './modeles.js';
+import { MODELES_QUARTIERS, modeleQuartier } from './refaits_vie.js';
 
 const ECH = 0.04, ECH_BAT = 0.1, DALLE = 0.025;
 const RAYON = 2.6, MAX_BATS = 10, D_MAX = 30; // le voisinage du regard : bâtiments à moins de RAYON du centre, les MAX_BATS plus proches, caméra à moins de D_MAX
@@ -291,7 +292,8 @@ const CERCEAU = [[new THREE.TorusGeometry(0.55, 0.06, 4, 18), 0, 0.6, 0, 0xb07a4
 const BALLON = [[sphere(0.28, 1), 0, 0, 0, 0xd9322a], [boite(0.58, 0.08, 0.58), 0, 0, 0, 0xf6f2ea]];
 const CORDE = [[boite(0.26, 0.26, 4.4), 0, 1.25, 0, 0xf6f0d8], [boite(0.26, 1.25, 0.26), 0, 0.62, 2.2, 0xf6f0d8], [boite(0.26, 1.25, 0.26), 0, 0.62, -2.2, 0xf6f0d8]];
 /** Un modèle nommé, assemblé à la première demande (seules les tenues de l'époque affichée sont assemblées). */
-const mod = (nom, f) => { if (!MODELES[nom]) MODELES[nom] = f(); return nom; };
+const mod = (nom, f) => { if (!MODELES[nom]) MODELES[nom] = modeleQuartier(nom) || f(); return nom; }; // (le modèle du moteur s'il en existe un sous ce nom, sinon celui d'ici)
+Object.assign(MODELES, MODELES_QUARTIERS); // les gens, les bêtes et les objets du moteur, sous les mêmes noms
 const TROUPE = troupe(MODELES, MAX_PERSOS, false); // sans ombre portée : à cette taille, elle coûterait une passe de plus par modèle pour presque rien
 
 // ------------------------------------------------------------------ les animations : un acteur, son mouvement, sa condition

@@ -113,6 +113,8 @@ fort ou camp de siège sur un bâtiment ; flotte ou balise à terre ; cargo sur 
 voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests/audit.mjs [graines] [époques] [forme]`.
 
 ## Performances
+- **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 16 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
+- **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
@@ -145,9 +147,8 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
     tours, échauguettes, portes, échafaudages), ouvrages de siège (tranchées, gabions, batteries, camp, brèche), gens, bêtes, attelages
     et barques de la vie des campagnes, bivouacs, chantiers, espions, scènes des chroniques, trains et voies, ponts, arbres d'alignement et
     bornes des routes, bouées, pontons et navires (voiles ferlées au mouillage, troupes sur le pont).
-- **Encore de web_engine :** le corps extrudé des courtines et des bastions (tracé sur le contour réel de la ville, brèches), la vie
-  des quartiers d'origine (`quartiers0.js`, qui ne s'accroche plus qu'aux bâtiments non redessinés), quelques accessoires d'une ou deux
-  boîtes, et tout ce qui n'est pas une forme (particules, rubans, lueurs, textures). `npm run rendu` recopie web_engine puis rejoue les patchs ;
+- **Encore de web_engine :** la logique (tracés, placements, états, animations) et ce qui n'est pas une forme (particules, rubans, lueurs,
+  textures, vitres). Les anciens dessins restent dans les copies, non atteints. `npm run rendu` recopie web_engine puis rejoue les patchs ;
   un motif introuvable arrête le script en le nommant.
 - **Ce que le moteur a gagné pour eux :**
   - `new Engine(parent, { canvas })` : un canevas déjà dans la page, dont la taille est suivie ; l'événement `rightclick` (clic droit bref) ;

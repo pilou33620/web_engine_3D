@@ -25,12 +25,47 @@ export default {
     ['c = cyl(0.008, 0.012, 0.07, 6); c.rotateZ(-Math.PI / 2); putR(L, c,', 'c = cyl(0.008, 0.012, 0.07, 6); canonRempart(L, px, yh, pz, bi[0], bi[1], indus); ' + O + 'putR(L, c.rotateZ(-Math.PI / 2),'],
     // portes
     ['    if (niveau === 1) { // deux poteaux', '    if (niveau === 1) { porteBois(L, cx, y, cz, ry, g, H, st, EPOQUE); if (!ORIGINE) continue; // deux poteaux'],
-    ['    if (niveau === 2) { // châtelet', '    if (niveau === 2) { porte(L, cx, y, cz, ry, g, w, H, st, niveau, EPOQUE); if (!ORIGINE) continue; // châtelet'],
+    ['    if (niveau === 2) { // châtelet', '    if (niveau === 2) { porte(L, cx, y, cz, ry, g, w, H, st, niveau, EPOQUE, [o.s - g / 2 - (libre(j, 0.075) ? 0.062 : 0), U[j].l - o.s - g / 2 - (libre((j + 1) % n, 0.075) ? 0.062 : 0)]); if (!ORIGINE) continue; // châtelet'],
     ['    putR(L, boite(gw, gh, gd), indus ? st.pierre : st.haut,', '    porte(L, cx, y, cz, ry, g, w, H, st, niveau, EPOQUE);\n    ' + O + 'putR(L, boite(gw, gh, gd), indus ? st.pierre : st.haut,'],
     ['    putR(L, boite(g * 0.7, H * 0.65, 0.01),', '    ' + O + 'putR(L, boite(g * 0.7, H * 0.65, 0.01),'],
     ['    if (!indus) putR(L, cyl(0.06, 0.06, gw * 0.9, 3)', '    if (ORIGINE && !indus) putR(L, cyl(0.06, 0.06, gw * 0.9, 3)'],
     // échafaudages
     ['y = solEn((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);\n    for (let s = 0.03;', 'y = solEn((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);\n    echafaudage(L, a, b, y, H, j); if (!ORIGINE) continue;\n    for (let s = 0.03;'],
+    // ──── deuxième passe : le corps des murs, leur dessus, les dehors (fossé, glacis, ponts), les passages d'eau, les flammes, la couleur du royaume
+    ['const SQ3 = Math.sqrt(3), MER = -0.15;', "import { mur, dessus, parapet, rails, levee, banquette, plateforme, estacade, arche, fossePalissade, douve, fosse, flammes } from './refaits_guerre.js';\nimport { couleurDe } from './monde.js';\nconst SQ3 = Math.sqrt(3), MER = -0.15;"],
+    // (st.roy : la couleur du royaume, pour l'oriflamme des portes)
+    ["export function enceinte(parent, groupe, niveau, passages, EPOQUE, breche = null) {\n  const indus = EPOQUE === 'industrie', st = STYLE_REMP[EPOQUE] || STYLE_REMP.ancien;", "export function enceinte(parent, groupe, niveau, passages, EPOQUE, breche = null, roy = null) {\n  const indus = EPOQUE === 'industrie', st = { ...(STYLE_REMP[EPOQUE] || STYLE_REMP.ancien), roy };"],
+    ['export function remparts(parent, mairie, groupe, niveau, pass, epoque, breche = null) {', 'export function remparts(parent, mairie, groupe, niveau, pass, epoque, breche = null, roy = null) {'],
+    ['enceinte(g, niveau >= 3 ? groupe : [mairie], niveau, pass, epoque, breche);', 'enceinte(g, niveau >= 3 ? groupe : [mairie], niveau, pass, epoque, breche, roy);'],
+    ['enceinte(g, [mairie], 2, pass, epoque);', 'enceinte(g, [mairie], 2, pass, epoque, null, roy);'],
+    ['const cle = [v.fortif, travaux ? 1 : 0, ep,', 'const roy = couleurDe(v.proprio), cle = [roy, v.fortif, travaux ? 1 : 0, ep,'],
+    ['remparts(groupe, v.case, intra, v.fortif, pass, ep, camp ? camp.cible : null);', 'remparts(groupe, v.case, intra, v.fortif, pass, ep, camp ? camp.cible : null, roy);'],
+    ['remparts(groupe, v.case, groupeNeuf, v.fortif + 1, pass, ep);', 'remparts(groupe, v.case, groupeNeuf, v.fortif + 1, pass, ep, null, roy);'],
+    // palissade : levée et banquette de terre en talus, lisses de fer
+    ["if (EPOQUE === 'empire') dalle(L, [[o0[0] + nx * 0.03,", "if (EPOQUE === 'empire') (ORIGINE ? dalle : levee)(L, [[o0[0] + nx * 0.03,"],
+    ["if (EPOQUE === 'lumieres') dalle(L, [i0, i1,", "if (EPOQUE === 'lumieres') (ORIGINE ? dalle : banquette)(L, [i0, i1,"],
+    ['      if (indus) for (const hh of [0.022, 0.05]) dalle(', '      if (indus) rails(L, o0, o1, yb);\n      if (ORIGINE && indus) for (const hh of [0.022, 0.05]) dalle('],
+    // courtines : le mur du moteur sur le même quadrilatère (parement dehors, coupes aux deux bouts, parement droit côté ville), son dessus, son parapet
+    ['dalle(L, [o0, o1, i1, i0], yBas(j), y1(j), st.pierre, 0.013);', 'mur(L, [o0, o1, i1, i0], yBas(j), y1(j), st, [1, 0, 2, 0]); ' + O + 'dalle(L, [o0, o1, i1, i0], yBas(j), y1(j), st.pierre, 0.013);'],
+    ['p1 = [o1[0] - nx * pw, o1[1] - nz * pw];\n    dalle(L, [p0', 'p1 = [o1[0] - nx * pw, o1[1] - nz * pw];\n    dessus(L, o0, o1, i1, i0, y1(j), pw, st, niveau);\n    ' + O + 'dalle(L, [p0'],
+    ['dalle(L, [o0, o1, p1, p0], y1(j), y1(j) + 0.012, st.haut, 0.005);', O + 'dalle(L, [o0, o1, p1, p0], y1(j), y1(j) + 0.012, st.haut, 0.005);'],
+    ['} else dalle(L, [o0, o1, p1, p0], y1(j), y1(j) + (indus ? 0.02 : 0.018), indus ? HERBE : st.haut, 0.006);', '} else { parapet(L, o0, o1, y1(j), pw, st, EPOQUE); ' + O + 'dalle(L, [o0, o1, p1, p0], y1(j), y1(j) + (indus ? 0.02 : 0.018), indus ? HERBE : st.haut, 0.006); }'],
+    // bastions : corps (quatre parements, gorge côté ville, deux coupes sur les courtines), terre-plein, parapet et banquette des faces
+    ['dalle(L, poly, yb, yh, st.pierre, 0.013);', 'mur(L, poly, yb, yh, st, [1, 1, 1, 1, 0, 2, 2, 0]); ' + O + 'dalle(L, poly, yb, yh, st.pierre, 0.013);'],
+    ['dalle(L, decale(poly, -0.024), yh, yh + 0.004, cap, 0);', 'plateforme(L, decale(poly, -0.024), yh, cap); ' + O + 'dalle(L, decale(poly, -0.024), yh, yh + 0.004, cap, 0);'],
+    ['|| 1; dalle(L, [A, B, [B[0] + ix * sg,', '|| 1; parapet(L, A, B, yh, 0.022, st, EPOQUE, true); ' + O + 'dalle(L, [A, B, [B[0] + ix * sg,'],
+    // rivières : estacade ou arches
+    ['      if (niveau === 1) { for (const s of [-1, 1]) putR(L, boite(0.02, H + 0.03, 0.02), st.bois,', '      if (!ORIGINE) { (niveau === 1 ? estacade : arche)(L, c, U[j], y, g, w, H, st, niveau, EPOQUE); continue; }\n      if (niveau === 1) { for (const s of [-1, 1]) putR(L, boite(0.02, H + 0.03, 0.02), st.bois,'],
+    // dehors : fossé de la palissade ; fossé, chemin couvert, glacis et ponts des remparts bastionnés (fosse, appelé quand les demi-lunes sont connues)
+    ['const pl = niveau === 4 ? 0.15 : 0.12; putR(Ls,', 'const pl = niveau === 4 ? 0.15 : 0.12; ' + O + 'putR(Ls,'],
+    ['  if (niveau === 1) dalle(Ls, decale(Q, 0.055),', '  if (niveau === 1 && !ORIGINE) fossePalissade(Ls, Q, ymin); else if (niveau === 1) dalle(Ls, decale(Q, 0.055),'],
+    ['Gl = decale(ENV, dm + dg, 1.6);\n    dalle(Ls, M, ymin + 0.004,', 'Gl = decale(ENV, dm + dg, 1.6), PS = ouv.flatMap((os, j) => os.map(o => [...O(j, o.s), U[j].ux, U[j].uz, o.g, o.eau, yIn(j)]));\n    ' + O + 'dalle(Ls, M, ymin + 0.004,'],
+    ['    dalle(Ls, Gl, ymin + 0.002,', '    ' + O + 'dalle(Ls, Gl, ymin + 0.002,'],
+    ['    dalle(Ls, decale(Gl, 0.012),', '    ' + O + 'dalle(Ls, decale(Gl, 0.012),'],
+    // demi-lunes : bassin, corps (deux parements, gorge), terre-plein, parapets (le triangle tourne en sens indirect : faces prises à rebours)
+    ['      dalle(Ls, decale(tri, 0.04), ymin + 0.004, ymin + 0.0085, EAU_F, 0);\n      dalle(L, tri, ymin - 0.02,', '      douve(Ls, tri, ymin, st); PS.push([q[0] + b[0] * 0.07, q[1] + b[1] * 0.07, p[0], p[1], 0.44, true, ymin]);\n      mur(L, tri, ymin - 0.02, ymin + H * 0.62, st, [1, 1, 2]); plateforme(L, decale(tri, -0.02), ymin + H * 0.62, cap); parapet(L, tri[1], tri[0], ymin + H * 0.62, 0.02, st, EPOQUE); parapet(L, tri[2], tri[1], ymin + H * 0.62, 0.02, st, EPOQUE);\n      ' + O + 'dalle(Ls, decale(tri, 0.04), ymin + 0.004, ymin + 0.0085, EAU_F, 0);\n      if (ORIGINE) { dalle(L, tri, ymin - 0.02,'],
+    ['ymin + H * 0.62 + 0.004, cap, 0);\n      pointes.push(', 'ymin + H * 0.62 + 0.004, cap, 0); }\n      pointes.push('],
+    ['    });\n  }\n  fige(L, murs); fige(Ls, solG);', '    });\n    fosse(Ls, ENV, FULL, ymin, dm, dg, niveau, st, PS, H, indus);\n  }\n  fige(L, murs); flammes(L, murs); fige(Ls, solG);'],
   ],
   'sieges.js': [
     ["import { couleurDe, palierRoyaume } from './monde.js';", "import { couleurDe, palierRoyaume } from './monde.js';\nimport { ORIGINE, tranchee, gabion, canonFer, batterieRefaite, gravats, campRefait } from './refaits_guerre.js';"],
@@ -42,6 +77,9 @@ export default {
     ['    let i = 0;\n    for (const [lx, lz] of [[-5, -3],', '    let i = 0; campRefait(Lc, roy);\n    ' + O + 'for (const [lx, lz] of [[-5, -3],'],
     ['    put(Lc, boite(0.16, 5.4, 0.16),', '    ' + O + 'put(Lc, boite(0.16, 5.4, 0.16),'],
     ['    for (const a of [0, 1.2, 2.4]) put(Lc, boite(1.4, 0.18, 0.18),', '    ' + O + 'for (const a of [0, 1.2, 2.4]) put(Lc, boite(1.4, 0.18, 0.18),'],
+    // deuxième passe : la pièce posée sur les postes des défenseurs en 1700 est le canon de rempart du moteur
+    ['const SQ3 = Math.sqrt(3), ECH_GENS = 0.045;', "import { canonRempart } from './refaits_guerre.js';\nconst SQ3 = Math.sqrt(3), ECH_GENS = 0.045;"],
+    ['{ const b = cyl(0.009, 0.013, 0.075, 6); b.rotateZ(-Math.PI / 2); putR(Lc, b, BRONZE,', '{ canonRempart(Lc, p.x + p.nx * 0.01 - p.nz * 0.03, p.y, p.z + p.nz * 0.01 + p.nx * 0.03, p.nx, p.nz); if (!ORIGINE) continue; const b = cyl(0.009, 0.013, 0.075, 6); b.rotateZ(-Math.PI / 2); putR(Lc, b, BRONZE,'],
   ],
   // les gerbes des boulets : le matériau du moteur à la place de l'ombrage en trois tons
   'guerre_commun.js': [['new THREE.MeshToonMaterial({ color: 0xf2fbff, gradientMap: degrade })', 'toon(0xf2fbff)']],

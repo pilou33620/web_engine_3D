@@ -5,6 +5,7 @@ import { put, boite, cyl, sphere } from './toon.js';
 import { piece } from './modernes.js';
 import { ouvrier, porteur2, echafaudageP, chevreP, chargeLeveeP, matGrueP, flecheGrueP, fourgon } from './refaits_vie.js';
 
+import { massetteP, banderoleGreveP, pancarteP, braseroP, flammeBraseroP, pancarteSoleilP, grilleP, banderolePorteeP, porteVoixP, gyrophareP } from './refaits_vie.js';
 const PEAU = 0xf0c9a0, BOIS = 0x8a6a42, PLANCHE = 0xb08a58;
 // un ouvrier debout (face à +z) : casque jaune et gilet orange (moderne), ou bonnet et blouse (ancien)
 function ouvrier0(P, ancien, porte = false) { // (d'origine, plus appelé : ouvrier vient de refaits_vie.js)
@@ -27,13 +28,13 @@ export function chantierVivant(av = 0, { w = 7, d = 6, haut = 5, ancien = false 
     // ouvriers : l'un va et vient sur le plancher, un maçon frappe, un porteur fait la navette entre le tas et l'échafaudage
     const y1 = Math.min(h, 1.6);
     piece(L, ex, P => ouvrier(P, ancien), 0, y1 + 0.05, d / 2 + 0.25, 'glisse', 'x', w * 0.35, 0.35);
-    piece(L, ex, P => { ouvrier(P, ancien); put(P, boite(0.08, 0.6, 0.08), BOIS, 0.35, 1.2, 0.2, 0, 0.02); }, w / 2 + 0.25, y1 + 0.05, -d * 0.2, 'oscille', 'x', 0.25, 6);
+    piece(L, ex, P => { ouvrier(P, ancien); massetteP(P); }, w / 2 + 0.25, y1 + 0.05, -d * 0.2, 'oscille', 'x', 0.25, 6);
     piece(L, ex, P => ouvrier(P, ancien, true), 0, 0, 0, 'chemin', [[-w / 2 - 1.2, 0, d / 2 + 1.6, 1], [w / 2 + 0.8, 0, d / 2 + 1.2, 1]], 1, 0.12);
     // levage : le mât monte avec les travaux, la flèche tourne et la charge descend et remonte
     const mat = ancien ? 1.6 + av * haut * 0.6 : 4 + av * haut * 2, gx = -w / 2 - 0.5, gz = -d / 2 - 0.5;
     if (ancien) {  // chèvre : trois perches en faisceau, une poulie et une corde
       chevreP(L, gx, gz, mat);
-      piece(L, ex, P => { put(P, boite(0.03, 1.2, 0.03), 0x3a3a3a, 0, -0.6, 0, 0, 0); put(P, boite(0.5, 0.35, 0.5), 0xcdbb8e, 0, -1.3, 0, 0, 0.03); }, gx, mat, gz, 'glisse', 'y', 0.6, 0.5);
+      piece(L, ex, P => chargeLeveeP(P), gx, mat, gz, 'glisse', 'y', 0.6, 0.5);
     } else {
       matGrueP(L, gx, gz, mat);
       piece(L, ex, P => {
@@ -47,15 +48,13 @@ export function chantierVivant(av = 0, { w = 7, d = 6, haut = 5, ancien = false 
  *  entre deux d'entre eux, un brasero dont la flamme danse ; les grévistes piétinent sur place. Dessin (L, ex). */
 export function piquetGreve() {
   return (L, ex) => {
-    put(L, boite(3.2, 0.9, 0.05), 0xf2efe6, 0, 1.5, 6.6, 0, 0.03);  // banderole
-    put(L, boite(0.9, 0.18, 0.06), 0xd9573b, -0.7, 1.75, 6.57, 0, 0); put(L, boite(1.1, 0.18, 0.06), 0xd9573b, 0.7, 1.5, 6.57, 0, 0);
-    for (const x of [-1.6, 1.6]) put(L, boite(0.08, 2, 0.08), BOIS, x, 1, 6.6, 0, 0.02);
+    banderoleGreveP(L);  // banderole, slogans et piquets
     [-2.6, -1.6, 1.6, 2.6, 3.4].forEach((x, k) => piece(L, ex, P => {
       ouvrier(P, false);
-      if (k !== 1 && k !== 2) { put(P, boite(0.06, 1.4, 0.06), BOIS, 0.3, 1.5, 0.15, 0, 0.02); put(P, boite(0.7, 0.5, 0.05), [0xf2c94c, 0xffffff, 0xd9573b][k % 3], 0.3, 2.3, 0.15, 0, 0.03); }
+      if (k !== 1 && k !== 2) { pancarteP(P, [0xf2c94c, 0xffffff, 0xd9573b][k % 3]); }
     }, x, 0, 6.9 + (k % 2) * 0.5, 'glisse', 'x', 0.12, 1.2, k));
-    put(L, cyl(0.35, 0.3, 0.6, 8), 0x3a3a3a, -3.8, 0.3, 7.6, 0, 0.03);  // brasero
-    piece(L, ex, P => put(P, cyl(0.02, 0.28, 0.6, 6), 0xff8a2a, 0, 0.3, 0, 0, 0), -3.8, 0.6, 7.6, 'pulse', 'y', 0.25, 9);
+    braseroP(L, -3.8, 7.6);  // brasero
+    piece(L, ex, P => flammeBraseroP(P), -3.8, 0.6, 7.6, 'pulse', 'y', 0.25, 9);
   };
 }
 
@@ -63,22 +62,21 @@ export function piquetGreve() {
  *  la grille, pancartes jaunes au soleil rouge, une banderole portée à deux, un porte-voix ; des fourgons de police à l'écart. Dessin (L, ex). */
 export function manifAntinucleaire() {
   return (L, ex) => {
-    const SOLEIL = P => { put(P, boite(0.06, 1.5, 0.06), BOIS, 0.3, 1.5, 0.15, 0, 0.02); put(P, cyl(0.42, 0.42, 0.05, 12).rotateX(Math.PI / 2), 0xf2c94c, 0.3, 2.4, 0.15, 0, 0.03); put(P, cyl(0.2, 0.2, 0.06, 10).rotateX(Math.PI / 2), 0xd9322a, 0.3, 2.4, 0.15, 0, 0); };
+    const SOLEIL = pancarteSoleilP;
     // la grille de la centrale
-    for (let x = -4; x <= 4; x += 1) put(L, boite(0.06, 1.3, 0.06), 0x8d96a0, x, 0.65, 6, 0, 0);
-    put(L, boite(8.1, 0.06, 0.06), 0x8d96a0, 0, 1.25, 6, 0, 0);
+    grilleP(L);
     // le cortège : chacun suit la même boucle devant la grille, décalé dans le temps
     const boucle = [[-4.5, 0, 7, 1], [4.5, 0, 7, 1], [4.5, 0, 8.2, 1], [-4.5, 0, 8.2, 1]];
     for (let k = 0; k < 8; k++) piece(L, ex, P => { ouvrier(P, true); if (k % 3 !== 2) SOLEIL(P); }, 0, 0, 0, 'chemin', boucle, 1, 0.05, k / 8);
     piece(L, ex, P => {  // la banderole, portée à deux
       ouvrier(P, true); porteur2(P);
-      put(P, boite(2.2, 0.7, 0.05), 0xf2efe6, 1.1, 1.7, 0.2, 0, 0.03); put(P, boite(1.4, 0.2, 0.06), 0xd9322a, 1.1, 1.75, 0.18, 0, 0);
+      banderolePorteeP(P);
     }, 0, 0, 0, 'chemin', boucle, 1, 0.05, 0.56);
     // le porte-voix, immobile, qui s'agite
-    piece(L, ex, P => { ouvrier(P, true); put(P, cyl(0.08, 0.2, 0.4, 8).rotateZ(Math.PI / 2), 0xf6f6f1, 0.4, 1.55, 0.2, 0, 0.02); }, -5.6, 0, 7.6, 'oscille', 'y', 0.4, 2);
+    piece(L, ex, P => { ouvrier(P, true); porteVoixP(P); }, -5.6, 0, 7.6, 'oscille', 'y', 0.4, 2);
     // deux fourgons de police
     for (const x of [5.8, 7.3]) fourgon(L, x, 9);
-    piece(L, ex, P => put(P, boite(0.4, 0.15, 0.2), 0x3f8fff, 0, 0, 0, 0, 0), 5.8, 1.4, 9, 'clignote', 'y', 1, 4);
+    piece(L, ex, P => gyrophareP(P), 5.8, 1.4, 9, 'clignote', 'y', 1, 4);
   };
 }
 // le second porteur de la banderole, 2,2 plus loin

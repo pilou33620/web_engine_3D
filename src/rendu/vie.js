@@ -13,6 +13,7 @@ import { MODELES_VIE, bivouacVie, tambourVie, cordeVie } from './refaits_vie.js'
 export const climat = { genre: 'soleil', froid: true, vent: 0.3, dir: 0, nuages: 3, gris: 0, oiseaux: true, pluie: false, neige: false, gel: 0, saison: 2, heure: 'jour', jour: 1, aube: 0, nuit: 0, arc: false,
   // effets posés par meteo.js (sec, poudre, pluieForte), boue.js (apresPluie) ou par le jeu (pollution, eauSale : web_power), de 0 à 1
   sec: 0, poudre: 1, pluieForte: false, apresPluie: false, pollution: 0, eauSale: 0, famine: false };
+import { guirlandeVie, clochetonVie, clocheVie, fleurVie, bonhommeVie, traverseVie, railVie, drapVie, epiVie, flammeVie } from './refaits_vie.js';
 const ECH = 0.04, ECH_BAT = 0.1, DALLE = 0.025, MER = -0.15;
 const JOUR = () => climat.heure !== 'nuit';
 const PLUIE = () => climat.pluie;
@@ -180,7 +181,7 @@ function points(n, taille, couleur) {
 const FENETRES = points(4000, 0.32), LUCIOLES = points(300, 0.07, 0xdfff7a), LUEURS = points(400, 0.3);
 let lucioles = [], lampes = [];
 let BLE = null, bles = [];
-const BLE_GEO = new THREE.ConeGeometry(0.012, 0.06, 4).translate(0, 0.03, 0), BLE_MAT = toon(0xffffff);
+const BLE_GEO = epiVie(), BLE_MAT = toon(0xffffff);
 
 // ------------------------------------------------------------------ chemins
 /** Lisse un tracé (Chaikin) ; renvoie la position et le cap à une distance donnée. */
@@ -227,7 +228,7 @@ function parcellesRepli(i, C, bati, foret) {
 
 // ------------------------------------------------------------------ fêtes, arc-en-ciel : ce qui dépend du mois précédent
 /** Une corde à linge entre deux piquets ; les draps se soulèvent sous le vent. */
-const DRAPS = [0xf6f2ea, 0x9fc4e8, 0xf2d6d6, 0xf6f2ea, 0xe8d38a].map(c => toon(c, { side: THREE.DoubleSide })), DRAP = new THREE.PlaneGeometry(0.045, 0.05).translate(0, -0.025, 0);
+const DRAPS = [0xf6f2ea, 0x9fc4e8, 0xf2d6d6, 0xf6f2ea, 0xe8d38a].map(c => toon(c, { side: THREE.DoubleSide })), DRAP = drapVie();
 function cordeLinge(x, y, z, cap, quand) {
   const L = lot(); L.g.push(cordeVie());
   const linge = fige(L, VIE); linge.position.set(x, y, z); linge.rotation.y = cap;
@@ -511,7 +512,7 @@ function reconstruire(etat, C, fetes, train) {
             const cs = [0xd9322a, 0xf2d040, 0x3a6ad9, 0xf6f2ea, 0x3fa04a];
             for (const [ax, az, bx, bz] of [[-5, -3, 4, 4], [-6, 0.5, 5.5, -0.5], [-1.5, -5.6, -0.5, 5.5]]) {
               const n = Math.round(Math.hypot(bx - ax, bz - az) / 0.6);
-              for (let i = 0; i <= n; i++) { const f = i / n, y = 5.6 - Math.sin(f * Math.PI) * 1.1; put(L, cone(0.22, 0.4, 3), cs[i % cs.length], ax + (bx - ax) * f, y - 0.2, az + (bz - az) * f, 0, 0); }
+              guirlandeVie(L, ax, az, bx, bz, cs);
             }
           });
           ['danseuse', 'danseur', 'danseuse2', 'danseur', 'danseuse', 'danseur'].forEach((nom, i) => ronde(nom, ECH, -2.3, 2.9, 1, 0.7, i * Math.PI / 3, { tourne: true }, () => !PLUIE()));
@@ -520,8 +521,8 @@ function reconstruire(etat, C, fetes, train) {
         break;
       }
       case 'eglise': { // la cloche sonne dans son clocheton, les pigeons s'envolent du clocher
-        decorBat(R, L => { for (const x of [-0.5, 0.5]) put(L, boite(0.15, 1.2, 0.15), 0xefe3c6, x, 6.4, 3.5, 0, 0.1); put(L, cone(0.8, 0.6, 4), 0x5d6f80, 0, 7.3, 3.5, Math.PI / 4, 0.1); });
-        const Lc = lot(); put(Lc, new THREE.ConeGeometry(0.32, 0.5, 10).translate(0, -0.45, 0), 0xb08d57, 0, 0, 0, 0, 0.06); put(Lc, sphere(0.12, 0), 0x6a5030, 0, -0.75, 0, 0, 0);
+        decorBat(R, clochetonVie);
+        const Lc = lot(); clocheVie(Lc);
         const cloche = fige(Lc, VIE), p = posB(R, 0, 3.5), ph = hache(b.id, 5) * 22; cloche.scale.setScalar(ECH_BAT); cloche.position.set(p.x, R.y + 7 * ECH_BAT, p.z); cloche.rotation.order = 'YXZ'; cloche.rotation.y = R.th;
         ajoute(cloche, t => { const cy = (t + ph) % 22; cloche.rotation.x = cy < 6 ? Math.sin(cy * 3) * 0.6 * (1 - cy / 6) : 0; });
         const cl = posB(R, 0, -2.4);
@@ -623,13 +624,12 @@ function reconstruire(etat, C, fetes, train) {
 
   // ---- fleurs et papillons au printemps, bonshommes de neige l'hiver
   const FLEURS = lot(), NEIGE = lot();
-  pres.slice(0, 40).forEach(i => { const k = posCase(i), y = P.dessus(i); for (let n = 0; n < 9; n++) { const a = hache(i, n, 61) * 6.28, l = Math.sqrt(hache(i, n, 62)) * 0.6; put(FLEURS, sphere(0.014, 0), [0xff7ab8, 0xffd34d, 0xffffff, 0xb57bff][n % 4], k.x + Math.cos(a) * l, y + 0.012, k.z + Math.sin(a) * l, 0, 0); } });
+  pres.slice(0, 40).forEach(i => { const k = posCase(i), y = P.dessus(i); for (let n = 0; n < 9; n++) { const a = hache(i, n, 61) * 6.28, l = Math.sqrt(hache(i, n, 62)) * 0.6; fleurVie(FLEURS, [0xff7ab8, 0xffd34d, 0xffffff, 0xb57bff][n % 4], k.x + Math.cos(a) * l, y + 0.014, k.z + Math.sin(a) * l); } });
   pres.slice(0, 12).forEach((i, n) => { const k = posCase(i), y = P.dessus(i); [0, 1].forEach(j => { const ph = n * 1.3 + j * 2.7; ajoute(A(`papillon${(n + j) % 4}`, 0.03), (t, dt, o) => { const u = t * 0.5 + ph; o.position.set(k.x + Math.sin(u) * 0.3 + Math.sin(u * 2.3) * 0.05, y + 0.06 + Math.sin(u * 3.1) * 0.03, k.z + Math.cos(u * 0.8) * 0.25); o.rotation.y = -u; o.scale.set(0.03, 0.03, 0.03 * (0.2 + Math.abs(Math.sin(t * 16 + ph * 5)))); }, () => (climat.saison === 1 || climat.saison === 2) && dehors()); }); });
   for (const v of etat.villes.slice(0, 16)) {
     const i = voisins(v.case).find(n => terre(n) && !bati.has(n) && !foret[n] && C.terrain[n] <= 5); if (i == null) continue;
     const k = posCase(i), x = k.x + 0.2, z = k.z - 0.15, y = P.dessus(i);
-    put(NEIGE, sphere(0.036, 1), 0xf6f8fb, x, y + 0.018, z, 0, 0.003); put(NEIGE, sphere(0.026, 1), 0xf6f8fb, x, y + 0.046, z, 0, 0.003); put(NEIGE, sphere(0.018, 1), 0xf6f8fb, x, y + 0.068, z, 0, 0.003);
-    put(NEIGE, new THREE.CylinderGeometry(0.012, 0.014, 0.02, 8), 0x1f1f1f, x, y + 0.088, z, 0, 0.002); put(NEIGE, new THREE.ConeGeometry(0.004, 0.016, 5).rotateZ(-Math.PI / 2), 0xf08a30, x + 0.012, y + 0.07, z, 0, 0);
+    bonhommeVie(NEIGE, x, y, z);
   }
   if (FLEURS.g.length) { const g = fige(FLEURS, VIE); ajoute(g, null, () => climat.saison === 1); }
   if (NEIGE.g.length) { const g = fige(NEIGE, VIE); ajoute(g, null, () => climat.saison === 0); }
@@ -671,12 +671,12 @@ function poserVoie(ch, Rg) {
   const n = pts.length - 1; pts[n] = [pts[n][0] + (pts[n - 1][0] - pts[n][0]) * 0.3, pts[n][1] + (pts[n - 1][1] - pts[n][1]) * 0.3];
   RAIL = cheminLisse(pts, 3, 0.02);
   const L = lot();
-  put(L, ruban(RAIL.pts, RAIL.ys, 0.065, 0), 0x9a948a, 0, 0, 0, 0, 0); // ballast
-  for (let sd = 0.02; sd < RAIL.long; sd += 0.045) { const p = RAIL.en(sd); put(L, new THREE.BoxGeometry(0.026, 0.008, 0.13), 0x5b3a1e, p.x, p.y + 0.002, p.z, p.cap, 0); } // traverses
+  put(L, ruban(RAIL.pts, RAIL.ys, 0.076, -0.006), 0x857f74, 0, 0, 0, 0, 0); put(L, ruban(RAIL.pts, RAIL.ys, 0.058, 0), 0xa39d92, 0, 0, 0, 0, 0); // ballast : le talus, plus sombre, sous le lit de pierres
+  for (let sd = 0.02; sd < RAIL.long; sd += 0.045) { const p = RAIL.en(sd); traverseVie(L, p.x, p.y + 0.002, p.z, p.cap); } // traverses
   for (let i = 0; i < RAIL.pts.length - 1; i++) { // deux rails
     const [ax, az] = RAIL.pts[i], [bx, bz] = RAIL.pts[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < 1e-5) continue;
     const cp = -Math.atan2(bz - az, bx - ax), px = -(bz - az) / l, pz = (bx - ax) / l, y = (RAIL.ys[i] + RAIL.ys[i + 1]) / 2 + 0.01;
-    for (const o of [-0.032, 0.032]) put(L, new THREE.BoxGeometry(l + 0.004, 0.01, 0.008), 0x8a8f96, (ax + bx) / 2 + px * o, y, (az + bz) / 2 + pz * o, cp, 0);
+    for (const o of [-0.032, 0.032]) railVie(L, l + 0.004, (ax + bx) / 2 + px * o, y, (az + bz) / 2 + pz * o, cp);
   }
   fige(L, VIE);
   // navette : la locomotive tire à l'aller et pousse au retour ; arrêts aux deux bouts
@@ -697,7 +697,7 @@ function creerBivouac(coul) {
   for (const a of [0, 2.1, 4.2]) put(L, boite(0.07, 2, 0.07).rotateZ(0.25), 0x5b3a1e, 4.4 + Math.cos(a) * 0.25, 0.95, 1.2 + Math.sin(a) * 0.25, a, 0); // faisceau de fusils
   { const x = -4.6, z = 0.4; put(L, boite(0.24, 0.9, 0.3), 0xf2efe6, x, 0.45, z, 0, 0.05); put(L, boite(0.75, 1, 0.5), r, x, 1.4, z, 0, 0.07); put(L, sphere(0.28, 1), 0xf0c9a0, x, 2.1, z, 0, 0.05); put(L, boite(0.09, 2.2, 0.09), 0x5b3a1e, x + 0.42, 1.6, z, 0, 0); } // sentinelle
   L.g = [bivouacVie(r)]; const biv = fige(L, scene); biv.matrixAutoUpdate = false; // (le bivouac du moteur à la place des pièces ci-dessus)
-  const flamme = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.1, 6).translate(0, 0.55, 0), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); flamme.position.set(1.6, 0.15, 1.6); biv.add(flamme);
+  const flamme = new THREE.Mesh(flammeVie(), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); flamme.position.set(1.6, 0.15, 1.6); biv.add(flamme);
   const Lt = lot();
   for (const [g, x, y, z, c] of [[boite(0.24, 0.9, 0.3), 0, 0.45, 0.16, 0xf2efe6], [boite(0.24, 0.9, 0.3), 0, 0.45, -0.16, 0xf2efe6], [boite(0.5, 0.95, 0.75), 0, 1.35, 0, r], [sphere(0.28, 1), 0.02, 2.1, 0, 0xf0c9a0], [cone(0.55, 0.3, 3), 0, 2.4, 0, 0x1f1f1f], [cyl(0.36, 0.36, 0.45, 10).rotateX(Math.PI / 2), 0.45, 1.1, 0, 0xf2efe6], [cyl(0.38, 0.38, 0.08, 10).rotateX(Math.PI / 2), 0.45, 1.1, 0.24, 0xb8322a]]) put(Lt, g, c, x, y, z, 0, 0.09);
   Lt.g = [tambourVie(r)]; const tambour = fige(Lt, scene); tambour.scale.setScalar(ECH);
