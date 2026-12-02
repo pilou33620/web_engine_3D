@@ -99,7 +99,7 @@ export function populateEpoque(engine, rng, epoque) {
   for (const c of grid.cells) {
     if (!plat(c)) continue;
     const w = grid.within(c, 5), vert = n => /grass|meadow|forest|jungle/.test(n.biome); // (une ville sur l'herbe, comme les quartiers modernes : sur le sable, ses couleurs s'éteignent)
-    const s = w.filter(plat).length - 2 * w.filter(n => n.h >= 0.5).length + (w.some(n => n.coast && plat(n)) ? 12 : 0) + 1.5 * w.filter(n => plat(n) && vert(n)).length + rng();
+    const s = w.filter(plat).length - 2 * w.filter(n => n.h >= 0.5).length + (w.some(n => n.coast && plat(n)) ? 12 : 0) + 1.5 * w.filter(n => plat(n) && vert(n)).length + 2 * grid.within(c, 2).filter(n => plat(n) && Math.abs(n.h - c.h) < 0.01).length + rng(); // (et de plain-pied autour de la place : les cases voisines se raccordent)
     if (s > mieux) { mieux = s; T = c; }
   }
   if (!T) return { towns: [] };
