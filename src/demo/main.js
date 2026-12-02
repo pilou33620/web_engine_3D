@@ -25,7 +25,7 @@ import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
 import { Anciens } from '../engine/Anciens.js';
-import { Liaisons } from '../engine/Liaisons.js';
+import { Liaisons, RUELLES } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
 import { Rivers } from '../engine/Rivers.js';
 import { carteArchipel, villesArchipel, nomsArchipel } from '../archipel/carte.js';
@@ -319,6 +319,8 @@ seg($('#plotstyle'), [['goudron', 'Goudron (nuit)'], ['herbe', 'Herbe (jour)']],
   store.set('plots', v); e.buildings.setPlotStyle(v); e.roads.rebuild(); e.lights?.rebuild?.();
   setTimeout(() => buildTray(thumbnails()), 30);
 });
+STYLE.ruelles = new URLSearchParams(location.search).get('ruelles') || store.get('ruelles', 'hexagone');
+if ($('#ruelles')) seg($('#ruelles'), Object.entries(RUELLES).map(([id, r]) => [id, r.nom]), STYLE.ruelles, (v) => { store.set('ruelles', v); STYLE.ruelles = v; e.liaisons.dirty = true; });
 $('#opt-tags').addEventListener('change', (ev) => { e.labels.visible = ev.target.checked; });
 $('#opt-fow').checked = !ARCHIPEL && store.get('fow', true);
 $('#opt-fow').addEventListener('change', (ev) => { e.fow.setOn(ev.target.checked); store.set('fow', ev.target.checked); });

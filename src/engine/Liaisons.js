@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────
 //  Liaisons : des cases voisines de même famille (ville, champs, industrie, champ solaire) sont raccordées en un seul ensemble,
 //  à toutes les époques. Les effets s'ajoutent avec la taille du groupe :
-//   2 cases et plus : le sol est raccordé le long de chaque arête commune (rue pavée, terre labourée, dalle), et un embranchement
+//   2 cases et plus : le sol est raccordé le long des arêtes communes (en ville : ruelles entre îlots de 3 ou 6 cases, bordées d'arbres
+//                     et de lampadaires, voir RUELLES ; ailleurs terre labourée, dalle), et un embranchement
 //                     rejoint chaque route qui longe le groupe ;
 //   3 cases et plus : une placette à chaque angle commun à trois cases (arbre, meule, cuve…) et une bordure autour du groupe
 //                     (trottoir, haie, clôture), ouverte du côté des routes ;
@@ -24,6 +25,13 @@ for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'min
 const PAVE = { gaulois: 0xb39a72, romain: 0xcdbf9e, ancien: 0xc9b488, lumieres: 0xcfbd92, empire: 0xc4b596, industrie: 0xb0a690 }; // rues en terre claire, pas en pavé blanc
 const sol = (fam, ep) => fam === 'champ' ? 0x8a6a3a : fam === 'solaire' ? 0x6a6e78
   : ep === 'moderne' ? (STYLE.plots === 'herbe' ? 0x807b76 /* le gris des chaussées : les ruelles sont de la même famille que les routes */ : PAL.asph) : fam === 'industrie' ? 0xb3ad9e : PAVE[ep];
+
+/** Les propositions de ruelles (STYLE.ruelles) : taille des îlots, largeur, ondulation, arbres (positions le long de l'arête, des deux côtés), lampadaires (1 ou 2 par arête). */
+export const RUELLES = {
+  hexagone: { nom: 'Hexagone', bloc: 3, W: 0.11, amp: 0, arbres: [0.22, 0.78], lampes: 1 },
+  avenues: { nom: 'Allées plantées', bloc: 6, W: 0.15, amp: 0, arbres: [0.12, 0.31, 0.69, 0.88], lampes: 2 },
+  courbes: { nom: 'Courbes', bloc: 3, W: 0.11, amp: 0.035, arbres: [0.22, 0.78], lampes: 1 },
+};
 
 export class Liaisons {
   constructor(engine) {
@@ -52,35 +60,40 @@ export class Liaisons {
       for (let k = 0; k < groupe.length; k++) for (const v of groupe[k].n) if (lie(groupe[k], v) && !F.get(v).taille) { F.get(v).taille = -1; groupe.push(v); }
       for (const x of groupe) F.get(x).taille = groupe.length;
     }
+    // En ville, les cases sont groupées en îlots (3 ou 6 cases serrées) : les ruelles ne passent qu'entre les îlots, pas autour de chaque case
+    const st = RUELLES[STYLE.ruelles] || RUELLES.hexagone, bloc = new Map();
+    for (const [c, f] of F) {
+      if (f.fam !== 'ville' || f.taille < 2 || bloc.has(c)) continue;
+      const ilot = [c]; bloc.set(c, c);
+      while (ilot.length < st.bloc) {
+        let best = null, nb = 0; // la case libre qui touche le plus de cases de l'îlot : un îlot compact
+        for (const x of ilot) for (const v of x.n) if (v && !bloc.has(v) && lie(x, v)) { const k = ilot.filter(y => y.n.includes(v)).length; if (k > nb) { nb = k; best = v; } }
+        if (!best) break;
+        bloc.set(best, c); ilot.push(best);
+      }
+    }
+    const rues = [], servies = new Set(), coins = []; // ruelles : [case, arête, embranchement vers la route ?]
     const g = new Geo(), win = new Geo();
     for (const [c, f] of F) {
       if (f.taille < 2) continue;
       const moderne = f.ep === 'moderne', R = moderne ? 0.84 : 0.9, col = sol(f.fam, f.ep);
       const y = c.h + (moderne ? (STYLE.plots === 'herbe' ? 0 : 0.012) : 0.002), h = 0.02; // juste sous le dessus des dalles
-      const ville = f.fam === 'ville', large = ville ? 0.13 : 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6; // en ville : une allée fine le long de l'arête, pas une dalle
-      // en ville : une allée qui serpente d'un angle à l'autre (les bouts restent aux angles, où les allées se rejoignent)
-      const allee = (mx, mz, ca, sa, sens) => {
-        let px, pz;
-        for (let k = 0; k <= 6; k++) {
-          const s = k / 6 - 0.5, o = Math.sin(k / 6 * Math.PI * 2) * 0.05 * sens, x = mx - sa * s + ca * o, z = mz + ca * s + sa * o;
-          g.cyl(large / 2, large / 2, h, 8, col, { x, y, z });
-          if (k) g.box(Math.hypot(x - px, z - pz), h, large, col, { x: (x + px) / 2, y, z: (z + pz) / 2, ry: -Math.atan2(z - pz, x - px) });
-          px = x; pz = z;
-        }
-      };
+      const ville = f.fam === 'ville', large = 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6;
       for (let i = 0; i < 6; i++) {
         const v = c.n[i], a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), ry = -(a + Math.PI / 2);
         const mx = c.x + ca * 0.866, mz = c.z + sa * 0.866;
         if (lie(c, v) && i > 2) { /* arête commune déjà raccordée depuis l'autre case */ } else if (lie(c, v)) {
           n.joints++;
-          ville ? allee(mx, mz, ca, sa, (c.i + i) % 2 ? 1 : -1) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+          if (ville) { if (bloc.get(c) !== bloc.get(v)) rues.push([c, i, false]); } else g.box(R, h, large, col, { x: mx, y, z: mz, ry });
           if (f.fam === 'champ') for (const d of [-0.05, 0, 0.05]) g.box(R, 0.006, 0.014, 0x6e5230, { x: mx + ca * d, y: y + h, z: mz + sa * d, ry }); // sillons
-          if (grand && f.fam === 'ville') lampe(g, win, mx - sa * R * 0.3, y + h, mz + ca * R * 0.3, moderne);
         } else if (v && v.road && Math.abs(v.h - c.h) < 0.05) {
           // une route longe le groupe : la rue fait le tour de la case de ce côté, et un embranchement rejoint la chaussée
-          n.acces++;
-          ville ? allee(mx, mz, ca, sa, (c.i + i) % 2 ? 1 : -1) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
-          g.box(0.75, 0.011, ville ? 0.13 : 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
+          if (ville) { if (!servies.has(v)) { servies.add(v); n.acces++; rues.push([c, i, true]); } } // en ville : un seul embranchement par case de route
+          else {
+            n.acces++;
+            g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+            g.box(0.75, 0.011, 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
+          }
         } else if (f.taille >= 3 && !(v && (v.road || v.rail))) { // bordure du groupe, ouverte vers les routes
           n.bordures++;
           const d = R * 0.866 + 0.035, t = { x: c.x + ca * d, y: c.h, z: c.z + sa * d, ry };
@@ -93,11 +106,43 @@ export class Liaisons {
         if (f.taille >= 3 && lie(c, u) && lie(c, v) && c.i < u.i && c.i < v.i) {
           n.places++;
           const [kx, kz] = CORNERS[i], x = c.x + kx, z = c.z + kz, k = (c.i * 7 + i) % 5;
-          ville ? g.cyl(0.15, 0.15, h, 14, col, { x, y, z }) : g.cyl((1 - R) * 1.7, (1 - R) * 1.7, h, 6, col, { x, y, z }); // (en ville : un rond-point de jardin)
-          decor(g, win, f, x, y + h, z, k, grand, moderne);
+          if (ville) coins.push([x, y, z, k, f, grand, moderne]); // décor posé plus bas, seulement si aucune ruelle n'y passe
+          else { g.cyl((1 - R) * 1.7, (1 - R) * 1.7, h, 6, col, { x, y, z }); decor(g, win, f, x, y + h, z, k, grand, moderne); }
         }
       }
     }
+    const pris = new Set(), cle = (x, z) => `${Math.round(x * 50)},${Math.round(z * 50)}`;
+    // On ne garde que les ruelles reliées (par leurs coins) à un embranchement : pas de bout de rue isolé qui ne mène nulle part
+    const chef = new Map(), racine = (k) => { while (chef.has(k) && chef.get(k) !== k) k = chef.get(k); return k; };
+    const bouts = ([c, i]) => [i, (i + 1) % 6].map(j => cle(c.x + CORNERS[j][0], c.z + CORNERS[j][1]));
+    for (const r of rues) { const [a, b] = bouts(r).map(racine); if (a !== b) chef.set(a, b); else chef.set(a, a); }
+    const relie = new Set(rues.filter(r => r[2]).map(r => racine(bouts(r)[0])));
+    for (const r of rues) if (!relie.has(racine(bouts(r)[0]))) r.length = 0;
+    for (const [c, i, branche] of rues) {
+      if (!c) continue;
+      const f = F.get(c), moderne = f.ep === 'moderne', col = sol('ville', f.ep), y = c.h, h = 0.02, W = st.W;
+      const a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), mx = c.x + ca * 0.866, mz = c.z + sa * 0.866, sens = (c.i + i) % 2 ? 1 : -1;
+      // point de la ruelle à t (0 → 1, d'un coin à l'autre de l'arête) ; en style « courbes » elle ondule doucement
+      const P = (t, o = 0) => { const s = t - 0.5, w = Math.sin(t * Math.PI * 2) * st.amp * sens + o; return [mx - sa * s + ca * w, mz + ca * s + sa * w]; };
+      const N = st.amp ? 8 : 1;
+      for (let k = 1; k <= N; k++) {
+        const [x0, z0] = P((k - 1) / N), [x1, z1] = P(k / N);
+        g.box(Math.hypot(x1 - x0, z1 - z0), h, W, col, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, ry: -Math.atan2(z1 - z0, x1 - x0) });
+        if (k < N) g.cyl(W / 2, W / 2, h, 10, col, { x: x1, y, z: z1 });
+      }
+      for (const t of [0, 1]) { const [x, z] = P(t), q = cle(x, z); pris.add(q); g.cyl(W / 2, W / 2, h, 12, col, { x, y, z }); } // coins arrondis où les ruelles se rejoignent
+      if (moderne) for (let t = 0.17; t < 0.9; t += 0.22) { // pointillés au centre
+        const [x0, z0] = P(t - 0.045), [x1, z1] = P(t + 0.045);
+        g.box(Math.hypot(x1 - x0, z1 - z0), 0.004, 0.012, 0xf4f1ea, { x: (x0 + x1) / 2, y: y + h, z: (z0 + z1) / 2, ry: -Math.atan2(z1 - z0, x1 - x0) });
+      }
+      const bord = W / 2 + 0.045;
+      for (const t of st.arbres) for (const o of [-bord, bord]) { const [x, z] = P(t, o); arbre(g, x, y, z, (c.i + i + (o > 0)) % 3 ? 0x6aa548 : 0x8fbf4a, 0.7); }
+      for (const o of st.lampes === 2 ? [-bord, bord] : [bord * sens]) { const [x, z] = P(0.5, o); lampe(g, win, x, y, z, moderne); }
+      if (branche) { // embranchement vers la route, depuis le milieu de l'arête
+        const v = c.n[i]; g.box(0.75, 0.011, W, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a });
+      }
+    }
+    for (const [x, y, z, k, f, grand, moderne] of coins) if (!pris.has(cle(x, z))) decor(g, win, f, x, y + 0.02, z, k, grand, moderne); // au cœur des îlots : un jardin
     if (!g.empty) { const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; this.group.add(m); }
     if (!win.empty) this.group.add(new THREE.Mesh(win.build(), B.winMat));
   }
@@ -111,7 +156,7 @@ function lampe(g, win, x, y, z, moderne) {
   win.box(0.032, 0.03, 0.032, 0xfff0c0, { x, y: y + 0.2, z });
   if (!moderne) g.cone(0.028, 0.025, 4, 0x2b2b30, { x, y: y + 0.23, z, ry: Math.PI / 4 });
 }
-const arbre = (g, x, y, z, vert = 0x6aa548) => { g.cyl(0.008, 0.012, 0.07, 5, 0x7a5236, { x, y, z }); g.ball(0.055, vert, { x, y: y + 0.11, z }); };
+const arbre = (g, x, y, z, vert = 0x6aa548, k = 1) => { g.cyl(0.008 * k, 0.012 * k, 0.07 * k, 5, 0x7a5236, { x, y, z }); g.ball(0.055 * k, vert, { x, y: y + 0.11 * k, z }); };
 /** Ce qui se dresse sur une placette, selon la famille, le hasard k (0 à 4) et la taille du groupe. */
 function decor(g, win, f, x, y, z, k, grand, moderne) {
   if (f.fam === 'ville') {
