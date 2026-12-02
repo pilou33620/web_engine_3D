@@ -6,7 +6,7 @@ import { maillageBatiment, maillageChantier, maillageArmee, maillageGarde, palie
 import { dessus, solEn, hauteurEn, carte, degager } from './plateau.js';
 import { toon, lot, put, fige, MAT } from './toon.js';
 import { ailesRefaites, etoffeRefaite } from './refaits_voies.js';
-import { etiquette, balayer, banniere, effet, deplacer, masquer } from './etiquettes.js';
+import { etiquette, balayer, banniere, effet, deplacer, masquer, BOUCLIER } from './etiquettes.js';
 import { bouffee, climat, MONDE } from './vie.js';
 import { trace, humidite } from './boue.js';
 import { toitsDe } from './ambiance.js';
@@ -279,7 +279,7 @@ function placerGarnisons(etat) {
   }
 }
 function etiquetteArmee(id, v) {
-  const html = `<div class="arm ${selArmee === id ? 'sel' : ''} ${v.marche ? 'marche' : ''}" style="--c:${couleurs[v.proprio]}">🛡 ${v.n}</div>`;
+  const html = `<div class="arm ${selArmee === id ? 'sel' : ''} ${v.marche ? 'marche' : ''}" style="--c:${couleurs[v.proprio]}">${BOUCLIER}${v.n}</div>`;
   etiquette('a' + id, html, v.x, 0.95, v.z, { dy: -6, loin: 75 });
 }
 export function selectionnerArmee(id) {

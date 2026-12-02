@@ -2,7 +2,8 @@
 // travaux des champs, métiers des bâtiments, fêtes, armées (exercice, tambour, bivouac), train, fenêtres et lanternes la nuit.
 // Tout est décor : rien ici ne touche aux règles. Les personnages sont de petits modèles en boîtes (unités de web_power,
 // réduits par ECH), regroupés par modèle en InstancedMesh ; ils ne sont reconstruits que quand l'état change (majVie).
-import { THREE, scene, posCase, chaqueImage, hache, cam, voisins, qualite } from './scene.js';
+import { THREE, scene, posCase, chaqueImage, hache, cam, camera, voisins, qualite, moteur } from './scene.js';
+import { LUEUR } from '../engine/Maquette.js';
 import * as P from './plateau.js';
 // ce que monde.js (bâtiments et armées de web_royaumes) prête à la vie ; il s'y inscrit lui-même : sans lui (web_power), rien
 export const MONDE = {};
@@ -13,7 +14,7 @@ import { MODELES_VIE, bivouacVie, tambourVie, cordeVie } from './refaits_vie.js'
 export const climat = { genre: 'soleil', froid: true, vent: 0.3, dir: 0, nuages: 3, gris: 0, oiseaux: true, pluie: false, neige: false, gel: 0, saison: 2, heure: 'jour', jour: 1, aube: 0, nuit: 0, arc: false,
   // effets posés par meteo.js (sec, poudre, pluieForte), boue.js (apresPluie) ou par le jeu (pollution, eauSale : web_power), de 0 à 1
   sec: 0, poudre: 1, pluieForte: false, apresPluie: false, pollution: 0, eauSale: 0, famine: false };
-import { guirlandeVie, clochetonVie, clocheVie, fleurVie, bonhommeVie, traverseVie, railVie, drapVie, epiVie, flammeVie } from './refaits_vie.js';
+import { guirlandeVie, clochetonVie, clocheVie, fleurVie, bonhommeVie, traverseVie, railVie, ballastVie, drapVie, epiVie, flammeVie } from './refaits_vie.js';
 const ECH = 0.04, ECH_BAT = 0.1, DALLE = 0.025, MER = -0.15;
 const JOUR = () => climat.heure !== 'nuit';
 const PLUIE = () => climat.pluie;
@@ -21,31 +22,71 @@ const dehors = () => JOUR() && !PLUIE();
 // le marché se tient le matin : on remballe dans l'après-midi (le jour du cycle dure 300 s, meteo.js)
 const MATIN = () => climat.phase === 'aube' || (climat.phase === 'jour' && (climat.p || 0) < 170);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
-const tache = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.35, 'rgba(255,255,255,.6)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+// ------------------------------------------------------------------ les effets du moteur, dans le repère des modules (y − MER)
+// Fumées, poussières, étincelles, feuilles, confettis… : tout passe par les particules du moteur (Particles.js), qui les éclaire selon
+// l'heure, les pousse au vent et les fond dans la brume. Les autres modules (quartiers, chroniques) se servent ici.
+const PART = moteur.particles, TEINTES_P = new Map(), ECLAIREES = [];
+/** Le rang d'une teinte de plus pour les particules du moteur ; eclairee : elle s'assombrit la nuit comme ses feuilles et son écume
+ *  (faux : une teinte de braise, pour le système additif). */
+export function teinteParticule(hex, eclairee = true) {
+  const cle = hex * 2 + (eclairee ? 1 : 0); let i = TEINTES_P.get(cle);
+  if (i === undefined) {
+    if (PART.cols.length >= 255) return PART.cols.length - 1; // (le rang tient sur un octet)
+    i = PART.cols.push(new THREE.Color(hex)) - 1; TEINTES_P.set(cle, i);
+    if (eclairee) ECLAIREES.push([i, new THREE.Color(hex)]);
+  }
+  return i;
+}
+/** Une particule du moteur en (x, y, z) du repère des modules. T : le nom d'un type du moteur ('smoke', 'steam', 'fire', 'ember',
+ *  'splash', 'foam', 'dust', 'spark'…), ou un type sur mesure dans les mêmes termes : { sys (0 : boules éclairées, 1 : braises additives),
+ *  life [min, max], size [début, fin], alpha, col (rang de teinte), rise, spread, gravity, drift (prise au vent), heat }.
+ *  Rend le rang de la particule dans son système (−1 : particules coupées). */
+export function particule(T, x, y, z, vx = 0, vy = 0, vz = 0) {
+  if (!PART.enabled) return -1;
+  const nom = typeof T === 'string', s = PART.systems[nom ? (T === 'ember' || T === 'fire' || T === 'spark' || T === 'bomb' ? 1 : 0) : T.sys], i = s.next;
+  PART.emit(nom ? T : T.sys ? 'ember' : 'smoke', x, y - MER, z, vx, vy, vz);
+  if (nom) return i;
+  // shortcut: emit ne connaît que les types de Particles.js ; un type sur mesure est écrit après coup dans ses tableaux (comme l'écume
+  // de refaits_voies.js) ; à remplacer si le moteur apprend à enregistrer des types.
+  const sp = T.spread || 0, r = () => 0.8 + Math.random() * 0.4;
+  s.type[i] = T; s.colIdx[i] = T.col;
+  s.vel[i * 3] = (Math.random() - 0.5) * sp + vx; s.vel[i * 3 + 1] = (T.rise || 0) * (0.7 + Math.random() * 0.6) + vy; s.vel[i * 3 + 2] = (Math.random() - 0.5) * sp + vz;
+  s.life[i] = T.life[0] + Math.random() * (T.life[1] - T.life[0]); s.s0[i] = T.size[0] * r(); s.s1[i] = T.size[1] * r();
+  return i;
+}
+/** n points lumineux reposés à chaque image (lanternes, fenêtres, braises, yeux) : le rendu des braises du moteur (cœur chaud et halo,
+ *  additif, fondu dans la brume). o.mettre(p, couleur, force) puis o.fin() une fois par image. taille : diamètre dans le monde ;
+ *  avance : un point n'a qu'une profondeur, on l'avance vers la caméra pour que le mur qui le porte ne le coupe pas. */
+export function lueurs(n, taille, avance = 0) {
+  const g = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), col = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
+  g.setAttribute('position', pos); g.setAttribute('aColor', col); g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(n).fill(taille), 1));
+  g.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setDrawRange(0, 0);
+  const o = new THREE.Points(g, PART.systems[1].pts.material); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); o.nb = 0;
+  o.mettre = (p, c, k = 1) => {
+    if (o.nb >= n) return;
+    if (avance) _v.set(camera.position.x, camera.position.y + MER, camera.position.z).sub(p).setLength(avance).add(p); else _v.copy(p);
+    k *= 0.6; // (le cœur d'une braise du moteur est plus vif que son halo)
+    pos.setXYZ(o.nb, _v.x, _v.y, _v.z); col.setXYZ(o.nb++, c.r * k, c.g * k, c.b * k);
+  };
+  o.fin = () => { g.setDrawRange(0, o.nb); pos.needsUpdate = col.needsUpdate = true; o.visible = o.nb > 0; o.nb = 0; };
+  return o;
+}
 
-// ------------------------------------------------------------------ fumées : boules toon qui montent et grossissent
-const NFUM = 700;
-const FUM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 0), toon(0xffffff, { transparent: true, opacity: 0.8, depthWrite: false }), NFUM);
-FUM.count = 0; FUM.frustumCulled = false; FUM.setColorAt(0, _c.set(0xffffff)); scene.add(FUM);
-const bouffees = [];
-const TEINTE = { blanche: new THREE.Color(0xf6f4ee), noire: new THREE.Color(0x55504a), poudre: new THREE.Color(0xf4f1ea), poussiere: new THREE.Color(0xb59a74) };
-/** Une bouffée de fumée : genre 'blanche', 'noire', 'poudre' ou 'poussiere' (travaux, impacts) ; k : taille (salves de l'armée). */
+// ------------------------------------------------------------------ fumées : celles du moteur (smoke, dark, steam, dust), à l'échelle des cheminées des quartiers
+const FUMEES = {
+  blanche: { sys: 0, life: [2.6, 3.6], size: [0.1, 0.5], rise: 0.2, spread: 0.04, alpha: 0.55, col: 1 },
+  noire: { sys: 0, life: [2.6, 3.6], size: [0.1, 0.5], rise: 0.2, spread: 0.05, alpha: 0.6, col: 2 },
+  poudre: { sys: 0, life: [1.8, 2.6], size: [0.1, 0.5], rise: 0.12, spread: 0.08, alpha: 0.6, col: 0 },
+  poussiere: { sys: 0, life: [2.2, 3.2], size: [0.1, 0.5], rise: 0.1, spread: 0.1, alpha: 0.4, col: 8 },
+};
+const EST_FUMEE = new Set(Object.values(FUMEES));
 /** Efface toutes les fumées en cours (une vitrine qui change ce qu'elle montre). */
-export function viderFumees() { bouffees.length = 0; }
+export function viderFumees() { const s = PART.systems[0]; for (let i = 0; i < s.n; i++) if (EST_FUMEE.has(s.type[i])) s.age[i] = 99; }
+/** Une bouffée de fumée : genre 'blanche', 'noire', 'poudre' ou 'poussiere' (travaux, impacts) ; k : taille (salves de l'armée). */
 export function bouffee(x, y, z, genre = 'blanche', k) {
   if (qualite.part < 1 && genre !== 'poudre' && Math.random() > qualite.part) return;  // qualité légère : moins de fumées
-  if (bouffees.length >= NFUM) bouffees.shift();
-  bouffees.push({ x, y, z, age: 0, c: TEINTE[genre] || TEINTE.blanche, k: k ?? (genre === 'poudre' ? 2.6 : 1), vie: genre === 'poudre' ? 2.2 : 3 });
-}
-function majFumees(dt) {
-  const vx = Math.cos(climat.dir) * climat.vent * 0.12 + 0.03, vz = Math.sin(climat.dir) * climat.vent * 0.12;
-  let n = 0;
-  for (let i = bouffees.length - 1; i >= 0; i--) { const b = bouffees[i]; b.age += dt; if (b.age > b.vie) { bouffees.splice(i, 1); continue; } b.y += dt * 0.18; b.x += vx * dt; b.z += vz * dt; }
-  for (const b of bouffees) {
-    const u = b.age / b.vie, s = (0.6 + b.age * 0.7) * b.k * (u > 0.75 ? (1 - u) / 0.25 : 1);
-    _m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(s, s, s)); FUM.setMatrixAt(n, _m); FUM.setColorAt(n++, b.c);
-  }
-  FUM.count = n; FUM.instanceMatrix.needsUpdate = true; FUM.instanceColor.needsUpdate = true;
+  const i = particule(FUMEES[genre] || FUMEES.blanche, x, y, z); if (i < 0) return;
+  const s = PART.systems[0]; k ??= genre === 'poudre' ? 2.6 : 1; s.s0[i] *= k; s.s1[i] *= k;
 }
 
 // ------------------------------------------------------------------ modèles (unités de web_power : cases de 10)
@@ -117,21 +158,14 @@ const capB = (R, dx, dz) => R.th - Math.atan2(dz, dx); // cap d'un modèle (face
 function groupeBat(L, R, parent) { const g = fige(L, parent); g.scale.setScalar(ECH_BAT); g.position.set(R.x, R.y, R.z); g.rotation.y = R.th; return g; }
 
 // ------------------------------------------------------------------ particules et points lumineux
-const ETINC = new THREE.InstancedMesh(new THREE.BoxGeometry(0.008, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0xffb43a }), 160);
-ETINC.count = 0; ETINC.frustumCulled = false; scene.add(ETINC);
-const etincelles = [];
-const FEUILLES = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.004, 0.016), toon(0xffffff), 200);
-FEUILLES.count = 0; FEUILLES.frustumCulled = false; FEUILLES.setColorAt(0, _c); scene.add(FEUILLES);
-const feuilles = Array.from({ length: 200 }, (_, i) => ({ age: 4 + i * 0.02, ph: 0, x: 0, z: 0, y: 0, col: i % 4 }));
-const COUL_FEUILLES = [0xd9822b, 0xc9a13a, 0xb5562a, 0xe0b040].map(c => new THREE.Color(c));
-function points(n, taille, couleur) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setDrawRange(0, 0);
-  const o = new THREE.Points(g, new THREE.PointsMaterial({ map: tache, size: taille, vertexColors: !couleur, color: couleur || 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  o.frustumCulled = false; scene.add(o); return o;
-}
-const FENETRES = points(4000, 0.32), LUCIOLES = points(300, 0.07, 0xdfff7a), LUEURS = points(400, 0.3);
-let lucioles = [], lampes = [];
+// étincelles de la forge : les braises du moteur, à la taille de l'enclume
+const ETINCELLE = { sys: 1, life: [0.5, 0.8], size: [0.03, 0.012], rise: 0.5, spread: 0.5, alpha: 1, col: 3, gravity: 1.6, heat: true, drift: 0.3 };
+// feuilles mortes : les feuilles du moteur (leaf), aux teintes de l'automne, qui tombent sans tempête
+const FEUILLES = [0xd9822b, 0xc9a13a, 0xb5562a, 0xe0b040].map(c => ({ sys: 0, life: [3.2, 4.2], size: [0.045, 0.035], rise: -0.08, spread: 0.1, alpha: 1.5, col: teinteParticule(c), gravity: 0.02, drift: 0.3 }));
+let feuillesDues = 0;
+// lanternes de la ville industrielle, feux des bivouacs
+const LUEURS = lueurs(400, 0.12), C_LANTERNE = new THREE.Color(1, 0.85, 0.5);
+let lampes = [];
 let BLE = null, bles = [];
 const BLE_GEO = epiVie(), BLE_MAT = toon(0xffffff);
 
