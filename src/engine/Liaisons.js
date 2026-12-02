@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { Geo, STYLE, PAL } from './models.js';
 import { CATALOG } from './Buildings.js';
-import { CORNERS } from './hex.js';
+import { CORNERS, routeLiee } from './hex.js';
+import { clamp } from './noise.js';
 import { surfaceMaterial } from './shared.js';
 
 const PAR_CAT = { ville: 'ville', habitat: 'ville', commerce: 'ville', services: 'ville', artisanat: 'ville', admin: 'ville', batiments: 'ville', agri: 'champ', industrie: 'industrie' };
@@ -164,8 +165,21 @@ export class Liaisons {
       for (const t of st.arbres) for (const o of [-bord, bord]) { const [x, z] = P(t, o); arbre(g, x, y, z, (c.i + i + (o > 0)) % 3 ? 0x6aa548 : 0x8fbf4a, 0.7); }
       for (const o of st.lampes === 2 ? [-bord, bord] : [bord * sens]) { const [x, z] = P(0.5, o); lampe(g, win, x, y, z, moderne); }
       if (branche) { // embranchement vers la route, depuis le milieu de l'arête
-        const v = c.n[i]; g.box(0.75, 0.011, W, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a });
-        if (moderne) for (let d = 0.14; d < 0.6; d += 0.2) g.box(0.09, 0.004, 0.012, 0xf4f1ea, { x: mx + ca * d, y: v.h + 0.013, z: mz + sa * d, ry: -a }); // pointillés jusqu'à la grande route
+        const v = c.n[i], [L, tx, tz] = bordRoute(v, c), yr = v.h + 0.002;
+        g.box(L + 0.06, 0.011, W, col, { x: mx + ca * (L + 0.06) / 2, y: yr, z: mz + sa * (L + 0.06) / 2, ry: -a }); // (le bout passe sous la route, qui le recouvre)
+        // Bouche évasée : deux arrondis raccordent la ruelle au bord de la grande route, comme un vrai carrefour
+        // (repère de la ruelle : x en travers, y vers la route ; le bord de la route y passe en biais, selon sa direction (ex, ey))
+        let ex = tx * -sa + tz * ca, ey = tx * ca + tz * sa; if (ex < 0) { ex = -ex; ey = -ey; }
+        if (ex < 0.5) { ex = 1; ey = 0; } // (bord trop en long de la ruelle : on garde une bouche droite)
+        const r = 0.09, w = W / 2, k = ey / ex, f = new THREE.Shape();
+        f.moveTo(-w, -w * k - r); f.quadraticCurveTo(-w, -w * k, -w - r * ex, -w * k - r * ey);
+        f.lineTo(-w - r * ex, -w * k - r * ey + 0.04); f.lineTo(w + r * ex, w * k + r * ey + 0.04); f.lineTo(w + r * ex, w * k + r * ey);
+        f.quadraticCurveTo(w, w * k, w, w * k - r); f.closePath();
+        g.add(new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2), col, { x: mx + ca * L, y: yr + 0.009, z: mz + sa * L, ry: Math.atan2(-ca, -sa) });
+        if (moderne) {
+          for (let d = 0.14; d < L - 0.2; d += 0.2) g.box(0.09, 0.004, 0.012, 0xf4f1ea, { x: mx + ca * d, y: yr + 0.011, z: mz + sa * d, ry: -a }); // pointillés jusqu'à la ligne d'arrêt
+          g.box(W * 0.9 / ex, 0.004, 0.018, 0xf4f1ea, { x: mx + ca * (L - 0.07), y: yr + 0.011, z: mz + sa * (L - 0.07), ry: -Math.atan2(tz, tx) }); // ligne « cédez le passage », le long de la route
+        }
       }
     }
     for (const [x, y, z, k, f, grand, moderne] of coins) if (!pris.has(cle(x, z))) decor(g, win, f, x, y + 0.02, z, k, grand, moderne); // au cœur des îlots : un jardin
@@ -174,6 +188,24 @@ export class Liaisons {
   }
 
   update() { if (this.dirty) this.rebuild(); }
+}
+
+/** Distance, depuis le milieu de l'arête entre la case de ville c et la case de route v, jusqu'au bord de la chaussée de v (voir Roads.rebuild :
+ *  branches du centre vers les arêtes, disque de 0,24 aux carrefours, virage en courbe de Bézier quand il y a deux branches non opposées),
+ *  et la direction du bord de la route à cet endroit. */
+function bordRoute(v, c) {
+  const W = STYLE.plots === 'herbe' ? 0.135 : 0.17, j = v.n.indexOf(c), con = [];
+  v.n.forEach((nb, k) => { if (routeLiee(v, nb)) con.push(k); });
+  const dir = (k) => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)];
+  let m = 0, e = W / Math.sin(Math.PI / 3), t = con.length === 2 ? dir(con[0]) : [-Math.sin(j * Math.PI / 3), Math.cos(j * Math.PI / 3)]; // la chaussée coupe la ruelle à 60° : bord à W / sin 60° du milieu
+  if (con.length >= 3) e = Math.max(e, 0.24);
+  else if (con.length === 2 && (con[1] - con[0]) % 3) { // virage : il s'approche (ou s'écarte) de la ruelle ; au milieu, sa tangente va de A vers B
+    m = 0.25 * 0.866 * con.reduce((s, k) => s + Math.cos((k - j) * Math.PI / 3), 0);
+    const [a, b] = con.map(dir); t = [b[0] - a[0], b[1] - a[1]];
+  }
+  else if (con.length <= 1) e = W;
+  const n = Math.hypot(t[0], t[1]) || 1;
+  return [clamp(0.866 - m - e, 0.3, 1.2), t[0] / n, t[1] / n]; // (avec la direction du bord de la route au raccord)
 }
 
 /** Réverbère (moderne) ou lanterne sur son poteau : la tête s'allume la nuit. */
