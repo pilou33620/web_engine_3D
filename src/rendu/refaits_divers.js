@@ -278,7 +278,7 @@ export function greementEtTroupes(r, type, epoque, roy, ferle = false, troupes =
         y += sh + 0.08;
       }
       if (T.auriques || (i === 0 && T.voiles)) {                                                                                                               // voile aurique (brigantine à l'artimon) : corne et bôme
-        const l = T.auriques ? 1.7 : 1.3, h = mh * (T.auriques ? 0.55 : 0.36), yb = H + 0.65 + mh * (T.auriques ? 0.28 : 0.2) - h / 2;
+        const l = Math.min(T.auriques ? 1.7 : 1.3, mx + Lg / 2 + 0.35), h = mh * (T.auriques ? 0.55 : 0.36), yb = H + 0.65 + mh * (T.auriques ? 0.28 : 0.2) - h / 2;
         g.seg([mx - 0.05, yb, 0], [mx - l - 0.1, yb + 0.05, 0], 0.045, BRUN); g.seg([mx - 0.05, yb + h, 0], [mx - l * 0.85, yb + h + l * 0.3, 0], 0.04, BRUN);
         if (ferle) g.seg([mx - 0.12, yb + 0.12, 0], [mx - l, yb + 0.16, 0], 0.09, TOILE, 6); else { g.box(l, h, 0.06, TOILE, { x: mx - 0.08 - l / 2, y: yb + 0.04 }); g.box(l * 0.7, l * 0.2, 0.06, TOILE, { x: mx - 0.08 - l * 0.4, y: yb + h, rz: -0.34 }); }
       }

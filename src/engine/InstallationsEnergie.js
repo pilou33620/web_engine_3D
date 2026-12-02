@@ -4,8 +4,8 @@
 //  Les clés sont celles de l'ancien rendu (BAT, QBAT, bFerme de src/rendu/modernes.js).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { MODELS, PAL, STYLE, nouveauModele as M, animer as A, geoDe, passant, trajet, tour6, monte, balance, helice, rot,
-  plot, windows, immeuble, lamp, crate, barrels, car, treeS, hedge, railing, ladder, fenceHex, parking, bench, planter, floodlight, hazard, cabinet, bikes,
+import { MODELS, PAL, nouveauModele as M, animer as A, geoDe, passant, trajet, tour6, monte, balance, helice, rot,
+  plot, windows, immeuble, lamp, crate, barrels, car, treeS, hedge, railing, ladder, fenceHex, parking, bench, planter, floodlight, hazard, cabinet,
   auto, camion, gyro, ventilo, METAL, DARKM, WOOD } from './models.js';
 
 const BETON = 0xd9d5c9, CHARBON = 0x2a2730, GRAVIER = 0xbdb6a6, EAU = 0x4f9fd0, ROUGE = 0xff3b3b, ISOL = 0x8a5a3a;
@@ -149,7 +149,7 @@ export const ENERGIE = {
     for (const z of [-0.2, -0.065, 0.065, 0.2]) m.body.box(0.3, 0.012, 0.02, BETON, { x: 0.08, y: y + 0.26, z, rz: -1.1 });                                   // bajoyers
     for (let k = 0; k < 4; k++) m.body.ball(0.04, 0xf4fbff, { x: 0.27 + (k % 2) * 0.04, y: y + 0.02, z: -0.15 + k * 0.1 }, 1);
     for (const z of [-0.36, 0.36]) { m.body.cyl(0.05, 0.055, 0.3, 8, 0xc9c4b6, { x: -0.2, y: y + 0.42, z }); m.body.cone(0.06, 0.05, 8, 0x5c6f82, { x: -0.2, y: y + 0.72, z }); m.win.box(0.03, 0.03, 0.105, 0xffe2a8, { x: -0.2, y: y + 0.63, z }); } // tours de prise d'eau
-    for (const [s, r] of [[-1, 0.2], [1, 0.22]]) for (let k = 0; k < 3; k++) m.body.add(new THREE.DodecahedronGeometry(r - k * 0.04), k % 2 ? 0x8f8478 : 0x7a6f66, { x: -0.3 + k * 0.28, y: y + 0.28 - k * 0.08, z: s * (0.62 - k * 0.02), sy: 1.5 - k * 0.3, ry: rng() * 3 }); // versants de la vallée
+    for (const [s, r] of [[-1, 0.2], [1, 0.22]]) for (let k = 0; k < 3; k++) m.body.add(new THREE.DodecahedronGeometry(r - k * 0.04), k % 2 ? 0x8f8478 : 0x7a6f66, { x: -0.3 + k * 0.28, y: y + 0.28 - k * 0.08, z: s * (0.57 - k * 0.02), sy: 1.5 - k * 0.3, ry: rng() * 3 }); // versants de la vallée
     halle(m, 0.42, 0.44, y, 0.26, 0.17, 0.22, 0xc9c4b6, 0x5c6f82, 2, 1); m.body.roof(0.28, 0.24, 0.06, 0x5c6f82, { x: 0.42, y: y + 0.17, z: 0.44 });        // usine hydroélectrique
     m.body.pipe([[0.0, y + 0.3, 0.44], [0.16, y + 0.12, 0.44], [0.3, y + 0.06, 0.44]], 0.022, 0x8a8f99);                                                       // conduite forcée
     transfo(m, 0.6, 0.26, y, 0.6); m.body.cyl(0.005, 0.008, 0.32, 4, METAL, { x: 0.68, y, z: 0.4 }); m.body.box(0.012, 0.008, 0.14, METAL, { x: 0.68, y: y + 0.29, z: 0.4 });
@@ -217,7 +217,7 @@ export const ENERGIE = {
     for (const [i, z] of [-0.2, 0.2].entries()) {
       m.body.box(0.5, 0.13, 0.16, 0xe9e6dd, { x: -0.1, y: y + 0.02, z }); m.body.box(0.51, 0.02, 0.165, bande, { x: -0.1, y: y + 0.12, z }); for (const x of [-0.3, 0.1]) m.body.box(0.04, 0.02, 0.17, 0x8a8f99, { x, y, z }); // capotage sur longrines
       for (let k = 0; k < 4; k++) m.body.box(0.05, 0.08, 0.004, 0xb8bcc6, { x: -0.28 + k * 0.12, y: y + 0.03, z: z + 0.082 });                                // portes de visite
-      m.body.box(0.2, 0.16, 0.2, 0xd4d8de, { x: -0.44, y: y + 0.17, z }); for (let k = 0; k < 5; k++) m.body.box(0.006, 0.12, 0.19, 0x9aa3ad, { x: -0.545, y: y + 0.19, z, rz: 0 }); // filtres d'entrée d'air (surélevés)
+      m.body.box(0.2, 0.16, 0.2, 0xd4d8de, { x: -0.44, y: y + 0.17, z }); m.body.box(0.006, 0.12, 0.19, 0x9aa3ad, { x: -0.545, y: y + 0.19, z }); // filtres d'entrée d'air (surélevés)
       for (let k = 0; k < 4; k++) m.body.box(0.008, 0.008, 0.2, 0x8a8f99, { x: -0.546, y: y + 0.2 + k * 0.03, z }); for (const sx of [-1, 1]) m.body.box(0.008, 0.17, 0.008, METAL, { x: -0.44 + sx * 0.09, y, z: z + 0.09 });
       m.body.box(0.12, 0.3, 0.14, 0xa9adb3, { x: 0.24, y, z }); m.body.cyl(0.07, 0.055, 0.34, 4, 0x8e929c, { x: 0.24, y: y + 0.3, z, ry: Math.PI / 4 }); m.body.cyl(0.075, 0.075, 0.015, 4, DARKM, { x: 0.24, y: y + 0.64, z, ry: Math.PI / 4 }); // échappement évasé
       m.emitters.push({ x: 0.24, y: y + 0.68, z, type: 'exhaust', rate: 3 }); voyant(m, 'marche' + i, 0.01, y + 0.15, z + 0.085, 0x5aff8a, 1.5, i * 2);
@@ -264,7 +264,7 @@ export const ENERGIE = {
     m.body.ball(0.09, 0xf4f3ee, { x: 0.52, y: y + 0.12, z: -0.42 }, 1); for (let k = 0; k < 4; k++) m.body.cyl(0.006, 0.006, 0.1, 4, METAL, { x: 0.52 + Math.cos(k * 1.57) * 0.07, y, z: -0.42 + Math.sin(k * 1.57) * 0.07 }); // sphère de gaz
     m.body.pipe([[0.74, y + 0.03, -0.3], [0.6, y + 0.03, -0.3], [0.5, y + 0.03, -0.28], [0.2, y + 0.03, -0.02], [0.08, y + 0.03, 0.06]], 0.012, PAL.yellow); m.body.box(0.03, 0.03, 0.03, PAL.red, { x: 0.64, y: y + 0.03, z: -0.3 }); // gazoduc jaune, vanne
     A(m, 'vanne', geoDe(g => { g.box(0.04, 0.005, 0.005, PAL.red); g.box(0.005, 0.005, 0.04, PAL.red); }), { pivot: [0.64, y + 0.075, -0.3], speed: 0.8 });
-    transfo(m, -0.44, 0.54, y, 0.75); transfo(m, -0.16, 0.56, y, 0.75); portique(m, -0.6, 0.68, 0.0, 0.68, y, 0.26);
+    transfo(m, -0.44, 0.54, y, 0.75); transfo(m, -0.16, 0.56, y, 0.75); portique(m, -0.52, 0.66, -0.04, 0.66, y, 0.26);
     fenceHex(m.body, 0.83, y, 0xb8bcc6, 5, 0.04); floodlight(m, 0.3, 0.6, y, 0.4); personne(m, 'technicien', PAL.orange, [[0.3, 0.46], [0.5, 0.3], [0.7, 0.2]], y); A(m, 'utilitaire', camion(0xf2f0ea), trajet([[0.2, 0.56], [0.5, 0.56], [0.74, 0.3]], 0.04, y, { flip: false }));
     m.height = 1.0; return m;
   },
@@ -386,12 +386,12 @@ export const ENERGIE = {
       voyant(m, 'etat' + i + j, x - s * 0.19, y + 0.19, z, 0x5aff8a, 1 + i * 0.4, j * 2 + i);
       m.body.box(0.012, 0.012, 0.1, 0x6b6f75, { x: x - s * 0.1, y, z: z + 0.13 });                                                                             // chemin de câbles
     }
-    for (const z of [-0.28, 0.02]) for (const k of [-1, 1]) m.body.box(0.05, 0.1, 0.06, 0xe8ecf2, { x: k * 0.0 + 0.0, y, z: z + k * 0.0 + 0.03 });             // onduleurs dans l'allée
+    for (const z of [-0.25, 0.05]) m.body.box(0.05, 0.1, 0.06, 0xe8ecf2, { x: 0, y, z });             // onduleurs dans l'allée
     transfo(m, -0.22, 0.52, y, 0.8); halle(m, 0.22, 0.54, y, 0.22, 0.13, 0.16, 0xf1efe6, lis, 2, 1); portique(m, -0.44, 0.66, 0.0, 0.66, y, 0.24);
     hazard(m, 0, 0.36, y, 0.5); m.body.box(0.04, 0.05, 0.02, PAL.red, { x: 0.44, y, z: 0.5 });                                                                 // armoire incendie
     fenceHex(m.body, 0.82, y, 0xb8bcc6, 1, 0.045); floodlight(m, 0.62, -0.42, y, 0.35); floodlight(m, -0.62, 0.36, y, 0.35);
     personne(m, 'technicienne', PAL.orange, [[0.0, -0.5], [0.0, 0.3], [0.2, 0.42]], y); A(m, 'utilitaire', auto(0xf2f0ea), trajet([[0.5, 0.62], [0.7, 0.3]], 0.03, y));
-    m.height = 0.35; return m;
+    m.height = 0.4; return m;
   },
   poste(rng) { // poste 225/63 kV : portique d'arrivée, jeux de barres, disjoncteurs, deux transformateurs dans leurs murs pare-feu, bâtiment de commande
     const m = M(); const y = plot(m);
@@ -408,7 +408,7 @@ export const ENERGIE = {
     }
     halle(m, 0.0, 0.6, y, 0.26, 0.14, 0.16, 0xf1efe6, 0x3f7fb5, 3, 1); m.body.box(0.05, 0.08, 0.008, 0x5a5664, { x: -0.08, y, z: 0.684 }); cabinet(m, 0.26, 0.62, y); // bâtiment de commande
     m.body.cyl(0.004, 0.006, 0.3, 4, METAL, { x: 0.13, y: y + 0.14, z: 0.6 }); m.body.box(0.05, 0.04, 0.004, 0xe8ecf2, { x: 0.13, y: y + 0.38, z: 0.6 });  // faisceau hertzien
-    fenceHex(m.body, 0.83, y, 0xb8bcc6, 1, 0.05); for (let k = 0; k < 3; k++) m.body.box(0.03, 0.03, 0.002, PAL.yellow, { x: -0.5 + k * 0.5, y: y + 0.02, z: 0.72 });
+    fenceHex(m.body, 0.83, y, 0xb8bcc6, 1, 0.05); for (let k = 0; k < 3; k++) m.body.box(0.03, 0.03, 0.002, PAL.yellow, { x: -0.4 + k * 0.4, y: y + 0.02, z: 0.7 });
     floodlight(m, -0.66, 0.2, y, 0.36); floodlight(m, 0.66, 0.2, y, 0.36); personne(m, 'agent', 0x3a6fd8, [[-0.2, 0.52], [-0.6, 0.3], [-0.62, -0.1]], y); A(m, 'utilitaire', auto(0x3a6fd8), trajet([[0.3, 0.72], [0.62, 0.42]], 0.03, y));
     m.height = 0.65; return m;
   },
@@ -426,7 +426,7 @@ export const ENERGIE = {
     for (const k of [-1, 0, 1]) { m.body.seg([-0.26 + k * 0.12, y + 0.26, 0.05], [-0.26 + k * 0.12, y + 0.2, 0.2], 0.012, ISOL, 6); m.body.cyl(0.006, 0.008, 0.2, 5, 0x9aa3ad, { x: -0.26 + k * 0.12, y, z: 0.2 }); } // traversées murales
     barres(m, -0.48, 0.0, 0.34, y, 0.14); transfo(m, -0.28, 0.54, y, 0.9);
     for (const x of [0.12, 0.24, 0.36]) { m.body.cyl(0.03, 0.03, 0.14, 8, 0xc8ccd4, { x, y: y + 0.06, z: 0.24 }); m.body.cyl(0.008, 0.01, 0.06, 5, ISOL, { x, y, z: 0.24 }); m.body.cyl(0.034, 0.034, 0.01, 8, 0x8a8f99, { x, y: y + 0.2, z: 0.24 }); } // bobines de filtrage
-    m.body.seg([px, y + h * 0.66 - 0.06, pz], [0.0, y + 0.14, 0.34], 0.0025, 0x3d3a44); m.body.seg([px + 0.28, y + h * 0.66 - 0.06, pz], [0.74, y + h * 0.5, pz - 0.3], 0.0025, 0x3d3a44); // conducteurs vers le poste, vers la région voisine
+    m.body.seg([px, y + h * 0.66 - 0.06, pz], [0.0, y + 0.14, 0.34], 0.0025, 0x3d3a44); m.body.seg([px + 0.28, y + h * 0.66 - 0.06, pz], [0.7, y + h * 0.5, pz - 0.14], 0.0025, 0x3d3a44); // conducteurs vers le poste, vers la région voisine
     halle(m, 0.34, 0.54, y, 0.22, 0.12, 0.14, 0xf1efe6, 0xc3b0ea, 2, 1);
     m.body.cyl(0.005, 0.007, 0.16, 4, METAL, { x: 0.66, y, z: 0.14 }); m.body.box(0.004, 0.06, 0.12, 0xffc94d, { x: 0.66, y: y + 0.12, z: 0.14 }); m.body.box(0.006, 0.02, 0.1, 0x3d3a44, { x: 0.66, y: y + 0.14, z: 0.14 }); // panneau de limite de région
     A(m, 'drapeau', geoDe(g => g.box(0.07, 0.04, 0.003, rng.pick([0x3a6fd8, 0x3fa86b, 0xb48ce0]), { x: 0.035 })), balance(0.7, y + 0.32, 0.3, 0.35, 3, 'z')); m.body.cyl(0.004, 0.005, 0.36, 4, METAL, { x: 0.7, y, z: 0.3 });
@@ -477,7 +477,7 @@ export const ENERGIE = {
     m.body.box(0.2, 0.004, 0.14, 0xe9f2f6, { x: -0.62, y, z: -0.02 }); m.body.box(0.05, 0.05, 0.05, PAL.roofR, { x: -0.62, y: y + 0.03, z: -0.02, ry: 0.6, rz: 0.5 }); // parvis, sculpture
     A(m, 'navette', geoDe(g => { g.box(0.045, 0.04, 0.11, PAL.white, { y: 0.008 }); g.box(0.047, 0.016, 0.09, 0x2f3446, { y: 0.028 }); }), trajet(tour6(0.8), 0.07, y, { loop: true }));
     personne(m, 'cadre', 0x2f3446, [[-0.7, 0.1], [-0.56, -0.1], [-0.6, -0.36]], y); personne(m, 'coursier', PAL.teal, [[0.5, 0.36], [0.7, 0.2], [0.72, -0.2]], y, 0.05);
-    m.height = 3.0; return m;
+    m.height = 3.4; return m;
   },
   industriel(rng) { // zone industrielle : trois ateliers à sheds, quais de chargement, cheminée de brique, cuve, parc de conteneurs, chariot élévateur
     const m = M(); const y = plot(m);
