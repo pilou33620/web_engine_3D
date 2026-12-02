@@ -73,6 +73,7 @@ let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
 // ?carte=archipel (ou le choix « Archipel » du panneau Carte) : la carte de test « France en archipel », en lecture seule (réglages et i/s, sans outils de construction)
 const carteVoulue = new URLSearchParams(location.search).get('carte') || store.get('carte', 'ile'), ARCHIPEL = carteVoulue === 'archipel'; // (?carte=… dans l'adresse, sinon le dernier choix du panneau « Carte »)
 if (ARCHIPEL) { document.body.classList.add('lecture'); e.rivers = e.add(new Rivers(e)); e.rig.maxDist = 520; nomsArchipel(e); }
+e.rig.bulle(); // bulle d'orientation : tourner / incliner au doigt
 const opts = { seed: store.get('seed', 'pilou'), radius: store.get('radius', 30), shape: new URLSearchParams(location.search).get('forme') || store.get('shape', 'ile'), populate: true }; // ?forme=plaine : carte de test peu montagneuse
 
 function newMap() {
