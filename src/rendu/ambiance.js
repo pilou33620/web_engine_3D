@@ -4,7 +4,8 @@
 // givre sur les toits quand il gèle sans neige au sol (d'après les toits relevés par modeles.js ; monde.js donne ses bâtiments par toitsDe()).
 import { THREE, scene, chaqueImage, hache, cam, posCase, voisins, qualite, moteur, MER } from './scene.js';
 import { carte, hauteur, solEn, TERRE, casesBaties, casesBiome } from './plateau.js';
-import { cyl, toon, MAT } from './toon.js';
+import { toon, MAT } from './toon.js';
+import { geoDe } from '../engine/models.js';
 import { touffeRefaite, duneRefaite } from './refaits_divers.js';
 import { climat, bouffee } from './vie.js';
 
@@ -49,7 +50,7 @@ function semerHerbes(C) {  // autour du regard, sur les prés et plaines sans b�
 let autour = [];  // la case du regard et ses voisines sur 4 rangs : on y cherche la case de chaque brin
 
 // ------------------------------------------------------------------ givre sur les toits
-const PRISME = cyl(1, 1, 1, 3).rotateX(Math.PI / 2).rotateZ(Math.PI).scale(1 / Math.sqrt(3), 1 / 1.5, 1).translate(0, 1 / 6, 0);
+const PRISME = geoDe(g => g.roof(1, 1, 1, 0xffffff, { ry: Math.PI / 2, y: -1 / 6 })); // (le toit à deux pans du moteur, faîtage selon z, un peu enfoncé pour couvrir le toit)
 const M_GIVRE = toon(0xeef5ff, { transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 let GIVRE = null, givreT = 0;
 var batisPoses;  // var : monde.js peut s'inscrire avant que ce module ait fini de se charger (imports circulaires)
