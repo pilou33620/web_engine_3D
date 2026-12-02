@@ -58,19 +58,28 @@ export class Liaisons {
       const moderne = f.ep === 'moderne', R = moderne ? 0.84 : 0.9, col = sol(f.fam, f.ep);
       const y = c.h + (moderne ? (STYLE.plots === 'herbe' ? 0 : 0.012) : 0.002), h = 0.02; // juste sous le dessus des dalles
       const ville = f.fam === 'ville', large = ville ? 0.1 : 2 * (0.866 - R * 0.866) + 0.05, grand = f.taille >= 6; // en ville : une allée fine le long de l'arête, pas une dalle
-      const allee = (mx, mz, ca, sa, ry) => { g.box(1, h, large, col, { x: mx, y, z: mz, ry }); for (const s of [-0.5, 0.5]) g.cyl(large / 2, large / 2, h, 8, col, { x: mx - sa * s, y, z: mz + ca * s }); }; // (bouts arrondis : les allées se rejoignent aux angles)
+      // en ville : une allée qui serpente d'un angle à l'autre (les bouts restent aux angles, où les allées se rejoignent)
+      const allee = (mx, mz, ca, sa, sens) => {
+        let px, pz;
+        for (let k = 0; k <= 6; k++) {
+          const s = k / 6 - 0.5, o = Math.sin(k / 6 * Math.PI * 2) * 0.05 * sens, x = mx - sa * s + ca * o, z = mz + ca * s + sa * o;
+          g.cyl(large / 2, large / 2, h, 8, col, { x, y, z });
+          if (k) g.box(Math.hypot(x - px, z - pz), h, large, col, { x: (x + px) / 2, y, z: (z + pz) / 2, ry: -Math.atan2(z - pz, x - px) });
+          px = x; pz = z;
+        }
+      };
       for (let i = 0; i < 6; i++) {
         const v = c.n[i], a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), ry = -(a + Math.PI / 2);
         const mx = c.x + ca * 0.866, mz = c.z + sa * 0.866;
         if (lie(c, v) && i > 2) { /* arête commune déjà raccordée depuis l'autre case */ } else if (lie(c, v)) {
           n.joints++;
-          ville ? allee(mx, mz, ca, sa, ry) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+          ville ? allee(mx, mz, ca, sa, (c.i + i) % 2 ? 1 : -1) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
           if (f.fam === 'champ') for (const d of [-0.05, 0, 0.05]) g.box(R, 0.006, 0.014, 0x6e5230, { x: mx + ca * d, y: y + h, z: mz + sa * d, ry }); // sillons
           if (grand && f.fam === 'ville') lampe(g, win, mx - sa * R * 0.3, y + h, mz + ca * R * 0.3, moderne);
         } else if (v && v.road && Math.abs(v.h - c.h) < 0.05) {
           // une route longe le groupe : la rue fait le tour de la case de ce côté, et un embranchement rejoint la chaussée
           n.acces++;
-          ville ? allee(mx, mz, ca, sa, ry) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
+          ville ? allee(mx, mz, ca, sa, (c.i + i) % 2 ? 1 : -1) : g.box(R, h, large, col, { x: mx, y, z: mz, ry });
           g.box(0.75, 0.011, ville ? 0.1 : 0.3, col, { x: mx + ca * 0.375, y: v.h + 0.002, z: mz + sa * 0.375, ry: -a }); // (juste sous le dessus de la route, qui le recouvre au raccord)
         } else if (f.taille >= 3 && !(v && (v.road || v.rail))) { // bordure du groupe, ouverte vers les routes
           n.bordures++;
