@@ -70,9 +70,9 @@ function modeleDe(cle, ep, rng, k, couleur) {
 
 /** Les bâtiments modernes à l'échelle de la démo ('n:immeuble', 'n:maison', 'n:gratteciel') : dessinés en place, pas en miniature
  *  (les gratte-ciel moins hauts que ceux de la démo, pour ne pas écraser les autres quartiers). */
-function natif(m, nom, x, z, ry, rng, k) {
+function natif(m, nom, x, z, ry, rng, k, grand) {
   if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5);
-  if (nom === 'gratteciel') return x || z ? gratte(m, x, z, Y0, 0.2, 1.1, rng) : gratte(m, x, z, Y0, 0.24, 1.6, rng);
+  if (nom === 'gratteciel') return grand ? gratte(m, x, z, Y0, 0.22, 1.6, rng) : gratte(m, x, z, Y0, 0.2, 1.1, rng);
   if (nom !== 'maison') throw new Error(`Quartiers : modèle natif inconnu ${nom}`);
   const tx = Math.cos(ry) * 0.13, tz = -Math.sin(ry) * 0.13; // deux maisons côte à côte, le long de la rue
   house(m, x + tx, z + tz, ry, rng, Y0); house(m, x - tx, z - tz, ry, rng, Y0);
@@ -177,6 +177,7 @@ function nageurs(m, bassins, n) {
 const ROY = '#2f5fa8', NATIONS = ['#c0392b', '#2a8a4a', '#e0b020', '#6a3aa8', '#f2f2f2', '#2a2a2a'];
 
 /** Les décors propres à un quartier (dessinés avant les bâtiments). */
+const CENTRAUX = ['bibliotheque', 'basilique', 'gradinsBois', 'assemblee', 'arene']; // les décors qui occupaient le milieu de la case
 const DECOR = {
   riviere,
   menhirs: (m, ep) => menhirs(m, ep, 0, 0.5, 0.14, 6),
@@ -409,25 +410,27 @@ function construire(q, s, ep, rng) {
     const b = ep === 'moderne' ? geoDe(g => { g.box(0.06, 0.03, 0.2, 0xf0ece4); g.box(0.05, 0.04, 0.06, 0x3a6fd8, { y: 0.03, z: -0.04 }); }) : (kitStyle(ep), taille(KIT.navire('chaloupe'), 1.2));
     anime(m, b, [[-0.65, 0.76], [0.65, 0.76]], 0.03, {}, 5, Y0 - 0.006);
   }
-  for (const d of [].concat(s.d || [])) DECOR[d](m, ep, rng);
+  const centre = s.c === '-' && s.r?.length ? [].concat(s.d || []).find(d => CENTRAUX.includes(d)) : null; // un monument du milieu de la place : posé dans un secteur, comme les autres
+  for (const d of [].concat(s.d || [])) if (d !== centre) DECOR[d](m, ep, rng);
   let k = 0;
-  const poser = (e, x, z, sc, ry) => {
+  const poser = (e, x, z, sc, ry, grand) => {
     if (e === '-') return;
     if (e === null) return garnir(m, x, z, ep, rng);
-    if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++);
+    if (typeof e === 'string' && e.startsWith('d:')) { const t = M(); DECOR[e.slice(2)](t, ep, rng); return incruster(m, t, x, z, sc, ry); }
+    if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++, grand);
     const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col);
     incruster(m, src, x, z, sc, ry, Y0 - (src.usesPlot ? 0.035 * sc : 0));
   };
   // les rues : en étoile entre les bâtiments autour d'une place, ou d'un bâtiment à l'autre et vers le bord de la case
   const voies = [];
+  const jx = (rng() - 0.5) * 0.16, jz = (rng() - 0.5) * 0.16; // le carrefour : un peu à côté du milieu, sans place ni monument
   if (s.rues !== false && (s.c || s.r?.length)) {
-    const r0 = s.c === '-' ? 0.4 : 0.2;
-    for (let k = 0; k < 6; k++) { // le bout de chaque rue reste au milieu du bord (pour se raccorder aux routes voisines) ; elle tourne un peu en chemin
-      const a = (k + 0.5) * Math.PI / 3, b = a + (rng() - 0.5) * 0.25, rm = 0.5 + (rng() - 0.5) * 0.1;
-      const pts = [[Math.sin(b) * r0, Math.cos(b) * r0], [Math.sin(b) * rm, Math.cos(b) * rm], [Math.sin(a) * 0.88, Math.cos(a) * 0.88]];
+    for (let k = 0; k < 6; k++) { // de ce carrefour au milieu de chaque bord (pour se raccorder aux routes voisines) ; elle tourne un peu en chemin
+      const a = (k + 0.5) * Math.PI / 3, b = a + (rng() - 0.5) * 0.25, rm = 0.45 + (rng() - 0.5) * 0.1;
+      const pts = [[jx, jz], [Math.sin(b) * rm, Math.cos(b) * rm], [Math.sin(a) * 0.88, Math.cos(a) * 0.88]];
       for (let i = 1; i < 3; i++) { rue(m, ep, ...pts[i - 1], ...pts[i]); voies.push([pts[i - 1], pts[i]]); }
     }
-    if (s.c !== '-') m.body.hexp(0.24, 0.006, rueDe(ep).c, { y: Y0 });
+    m.body.hexp(0.06, 0.006, rueDe(ep).c, { x: jx, y: Y0, z: jz });
     for (let k = 0; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3, d = 0.07; garnirRue(m, ep, Math.sin(a) * 0.7 + Math.cos(a) * d, Math.cos(a) * 0.7 - Math.sin(a) * d); }
   } else if (s.rues !== false && s.p?.length) {
     const pts = s.p.filter(([, , z]) => !(q.cote && z > 0.2)).map(([, x, z]) => [x, z]);
@@ -436,9 +439,26 @@ function construire(q, s, ep, rng) {
   }
   if (s.p) for (const [cle, x, z, sc, ry = 0] of s.p) poser(cle, x, z, sc, ry);
   const J = (d) => (rng() - 0.5) * d; // un peu de désordre : rien n'est aligné au cordeau
-  if (s.c) poser(s.c, J(0.05), J(0.05), (s.cs || 0.42) * (0.95 + J(0.1)), J(0.5));
-  const R = s.R || 0.55;
-  (s.r || []).forEach((e, i) => { const a = i * Math.PI / 3 + J(e === null ? 0.5 : 0.14), r = R + J(e === null ? 0.16 : 0.08); poser(e, Math.sin(a) * r, Math.cos(a) * r, (s.rs || 0.32) * (0.9 + J(0.2)), a + Math.PI + J(0.6)); }); // façades à peu près tournées vers le centre
+  // pas de bâtiment au milieu : le principal (s.c, ou le monument central) prend un des six secteurs entre les rues, de préférence
+  // celui d'un jardin ou d'un vide ; s'il n'y en a pas, il partage un secteur (devant, l'autre derrière, plus petit)
+  const r = [...(s.r || [])], R = s.R || 0.55, princ = s.c && s.c !== '-' ? s.c : centre ? 'd:' + centre : null;
+  let ip = -1, seul = false;
+  if (princ && r.length) {
+    const libres = r.map((e, i) => i).filter(i => r[i] === null || r[i] === '-');
+    seul = libres.length > 0; ip = seul ? libres[Math.floor(rng() * libres.length)] : Math.floor(rng() * r.length);
+  }
+  if (centre) r.forEach((e, i) => { if (e === '-') r[i] = null; }); // (les vides gardés devant le monument deviennent des jardins)
+  r.forEach((e, i) => {
+    const a = i * Math.PI / 3 + J(e === null ? 0.5 : 0.14);
+    if (i === ip) {
+      const sc = Math.min(s.cs || 0.42, centre ? 0.62 : 0.4) * (seul ? 1 : 0.8), rp = seul ? R : 0.42;
+      poser(princ, Math.sin(a) * rp, Math.cos(a) * rp, sc, a + Math.PI + J(0.3), true);
+      if (seul) return;
+      poser(e, Math.sin(a) * 0.72, Math.cos(a) * 0.72, (s.rs || 0.32) * 0.75, a + Math.PI + J(0.6)); return;
+    }
+    const d = R + J(e === null ? 0.16 : 0.08); poser(e, Math.sin(a) * d, Math.cos(a) * d, (s.rs || 0.32) * (0.9 + J(0.2)), a + Math.PI + J(0.6)); // façades à peu près tournées vers le carrefour
+  });
+  if (princ && !r.length) poser(princ, J(0.05), J(0.05), s.cs || 0.42, J(0.5), true); // (un quartier sans couronne : son seul bâtiment)
   if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
   const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
   circulation(m, ep, voies, rng, ...vif);
