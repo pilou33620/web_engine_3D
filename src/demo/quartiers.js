@@ -69,6 +69,7 @@ EPOQUES.forEach((ep, j) => { const b = document.createElement('button'); b.textC
 const tout = document.createElement('button'); tout.textContent = 'Tout'; tout.onclick = () => e.rig.focus(grid.cx, grid.cz, 95); barre.prepend(tout);
 let nuit = false; $('#nuit').onclick = () => { nuit = !nuit; e.ambiance.setHour?.(nuit ? 22 : 11); $('#nuit').textContent = nuit ? 'Jour' : 'Nuit'; };
 e.ambiance.setHour?.(11);
+e.rig.bulle(); // bulle d'orientation : tourner / incliner, toucher pour la vue de haut
 e.rig.maxDist = 140; e.rig.bounds = grid.extent;
 const ere = Number(new URLSearchParams(location.search).get('ere'));
 if (Number.isInteger(ere) && ere >= 0 && ere < EPOQUES.length && new URLSearchParams(location.search).has('ere')) viser(ere); else e.rig.focus(grid.cx, grid.cz, 95);
