@@ -4,7 +4,7 @@
 //  avec ce que le quartier a en propre (canal, barrage, piste, stade, bassins, gradins…). Inscrits au catalogue : `${époque}_q_${quartier}`.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6 } from './models.js';
+import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6, immeuble, house, gratte, roofProps } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
@@ -66,6 +66,16 @@ function modeleDe(cle, ep, rng, k, couleur) {
   if (!MODELS[id]) throw new Error(`Quartiers : modèle inconnu ${id}`);
   const v = k % (CATALOG[id]?.variants || 1);
   return couleur && REFAITS[pre]?.[nom] ? REFAITS[pre][nom](rng, v, couleur) : MODELS[id](rng, v);
+}
+
+/** Les bâtiments modernes à l'échelle de la démo ('n:immeuble', 'n:maison', 'n:gratteciel') : dessinés en place, pas en miniature
+ *  (les gratte-ciel moins hauts que ceux de la démo, pour ne pas écraser les autres quartiers). */
+function natif(m, nom, x, z, ry, rng, k) {
+  if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5);
+  if (nom === 'gratteciel') return x || z ? gratte(m, x, z, Y0, 0.2, 1.1, rng) : gratte(m, x, z, Y0, 0.24, 1.6, rng);
+  if (nom !== 'maison') throw new Error(`Quartiers : modèle natif inconnu ${nom}`);
+  const tx = Math.cos(ry) * 0.13, tz = -Math.sin(ry) * 0.13; // deux maisons côte à côte, le long de la rue
+  house(m, x + tx, z + tz, ry, rng, Y0); house(m, x - tx, z - tz, ry, rng, Y0);
 }
 
 // ── Petits décors dessinés ici ───────────────────────────────
@@ -283,7 +293,7 @@ export const QUARTIERS = [
     romain: { n: 'Forum de la cité', c: { k: 'forum', v: 4 }, cs: 0.46, r: ['domus', 'insula', 'macellum', 'domus', 'pistrinum', 'insula'] },
     xviii: { c: { k: 'hotel', v: 4 }, r: ['maison_pierre', 'maison', 'marche', 'fontaine', 'maison_pierre', 'puits'] },
     industrie: { c: { k: 'hotel', v: 4 }, r: ['immeuble', 'maison_pierre', 'marche', 'fontaine', 'immeuble', 'banque'] },
-    moderne: { c: 'm:gratteciel', r: ['m:immeubles', 'm:tours', 'm:immeubles', 'm:tours', 'm:immeubles', 'm:maisons'] } } },
+    moderne: { c: 'n:gratteciel', r: ['n:immeuble', 'n:immeuble', 'n:gratteciel', 'n:immeuble', 'n:immeuble', 'n:gratteciel'] } } },
   { id: 'campus', nom: 'Campus', couleur: 0x4a8fd8, par: {
     gaulois: { n: 'École des druides', c: 'sanctuaire', r: ['-', 'hutte', null, 'longue', null, 'hutte'], d: 'menhirs' },
     romain: { n: 'Bibliothèque et écoles', c: '-', d: 'bibliotheque', r: ['-', 'domus', null, 'insula', null, 'domus'] },
@@ -293,17 +303,17 @@ export const QUARTIERS = [
     gaulois: { n: 'Nemeton (sanctuaire)', c: 'sanctuaire', r: ['-', null, 'hutte', null, 'hutte', null], d: 'menhirs' },
     romain: { n: 'Quartier des temples', c: 'temple', r: ['-', 'domus', null, 'temple', null, 'domus'], d: 'autel' },
     xviii: { n: 'Quartier de la cathédrale', c: 'cathedrale', r: ['eglise', null, 'seminaire', null, 'fontaine', null] },
-    moderne: { c: 'industrie:cathedrale', r: ['industrie:eglise', null, 'm:immeubles', null, 'm:maisons', null] } } },
+    moderne: { c: 'industrie:cathedrale', r: ['industrie:eglise', null, 'n:immeuble', null, 'n:maison', null] } } },
   { id: 'theatre', nom: 'Place du théâtre', couleur: 0x9a5ad0, par: {
     gaulois: { n: 'Place des bardes', c: '-', d: 'gradinsBois', r: ['-', null, 'hutte', 'longue', 'hutte', null] },
     romain: { n: 'Théâtre romain', c: 'theatre', cs: 0.46, r: ['domus', null, 'insula', null, 'domus', null] },
     xviii: { c: 'theatre', r: ['academie', 'statue', 'hotel_particulier', 'jardin', 'fontaine', null] },
-    moderne: { n: 'Quartier culturel', c: 'industrie:theatre', r: ['m:immeubles', 'industrie:statue', 'm:tours', null, 'm:antennes', null] } } },
+    moderne: { n: 'Quartier culturel', c: 'industrie:theatre', r: ['n:immeuble', 'industrie:statue', 'n:gratteciel', null, 'm:antennes', null] } } },
   { id: 'commerce', nom: 'Zone commerciale', couleur: 0xe8c53a, par: {
     gaulois: { n: 'Marché de l’oppidum', etals: true, c: 'marcheG', r: ['grenier', 'potier', 'taverne', 'hutte', 'grenier', null] },
     romain: { n: 'Quartier marchand', etals: true, c: 'macellum', r: ['pistrinum', 'insula', 'domus', 'insula', null, 'pistrinum'] },
     xviii: { n: 'Quartier de la bourse', etals: true, c: 'banque', r: ['marche', 'comptoir', 'entrepot', 'douane', 'grenier', null] },
-    moderne: { c: 'e:affaires', cs: 0.5, r: ['-', 'm:tours', null, '-', null, 'm:gratteciel'], d: 'parking' } } },
+    moderne: { c: 'n:gratteciel', r: ['-', 'n:gratteciel', null, '-', null, 'n:gratteciel'], d: 'parking' } } },
   { id: 'industrie', nom: 'Zone industrielle', couleur: 0xe0842e, par: {
     gaulois: { n: 'Quartier des artisans', c: 'forge', r: ['potier', 'grenier', 'forge', 'longue', null, 'potier'] },
     romain: { n: 'Quartier des ateliers', c: 'moulin', r: ['pistrinum', '-', 'insula', null, 'pistrinum', '-'], d: 'fourTuiles' },
@@ -320,7 +330,7 @@ export const QUARTIERS = [
     gaulois: { n: 'Port de pêche', p: [['pecheurs', 0, 0.28, 0.5], ['hutte', -0.45, -0.3, 0.32], ['grenier', 0.45, -0.3, 0.32], ['hutte', 0, -0.6, 0.3]] },
     romain: { n: 'Port fluvial', d: 'quaiRomain', p: [['macellum', -0.42, -0.4, 0.32], ['insula', 0.42, -0.4, 0.32]] },
     xviii: { p: [['port', 0, 0.28, 0.5], ['entrepot', -0.45, -0.3, 0.32], ['comptoir', 0.45, -0.3, 0.32], ['douane', 0, -0.6, 0.3]] },
-    moderne: { p: [['m:port', 0, 0.28, 0.5], ['m:phare', 0.55, 0.35, 0.28], ['m:usine', -0.45, -0.3, 0.32], ['m:immeubles', 0.45, -0.3, 0.32]] } } },
+    moderne: { p: [['m:port', 0, 0.28, 0.5], ['m:phare', 0.55, 0.35, 0.28], ['m:usine', -0.45, -0.3, 0.32], ['n:immeuble', 0.45, -0.3]] } } },
   { id: 'camp', nom: 'Camp militaire', couleur: 0xc83a3a, par: {
     gaulois: { n: 'Camp des guerriers', c: 'tour', r: ['bivouacG', 'archersG', 'phalange', 'cavalerieG', null, 'retranchementG'], R: 0.52, rs: 0.3, d: 'palissade' },
     romain: { n: 'Castrum', c: 'castrum', cs: 0.5, R: 0.66, rs: 0.26, r: ['legion', null, 'onagre', null, 'bivouacR', null] },
@@ -330,7 +340,7 @@ export const QUARTIERS = [
   { id: 'aerodrome', nom: 'Aérodrome', couleur: 0x8a9aa8, par: {
     empire: { n: 'Parc d’aérostation', d: 'aerostation', p: [['caserne', 0, -0.58, 0.3]] }, // (les aérostiers de 1794)
     industrie: { n: 'Parc d’aérostation', d: 'aerostation', p: [['caserne', 0, -0.58, 0.3]] },
-    moderne: { rues: 'acces', d: 'aeroport', p: [['m:immeubles', 0.5, -0.45, 0.26]] } } },
+    moderne: { rues: 'acces', d: 'aeroport', p: [['n:immeuble', 0.5, -0.45]] } } },
   { id: 'spatioport', nom: 'Spatioport', couleur: 0x3a3a5a, par: {
     moderne: { rues: 'acces', d: 'fuseeSurPas', p: [['m:fusee', 0, 0.15, 0.6], ['m:dome', -0.5, -0.42, 0.28], ['m:antennes', 0.5, -0.42, 0.28]] } } },
   { id: 'aqueduc', nom: 'Aqueduc', couleur: 0x3ac0c8, par: {
@@ -343,22 +353,22 @@ export const QUARTIERS = [
     romain: { n: 'Quartier d’insulae', c: 'insula', r: ['domus', 'domus', 'insula', 'villa', 'domus', 'insula'] },
     xviii: { c: 'hotel_particulier', r: ['maison_pierre', 'maison', 'cabane', 'maison', 'maison_pierre', 'maison'] },
     industrie: { c: 'immeuble', r: ['immeuble', 'maison_pierre', 'immeuble', 'maison', 'immeuble', 'maison_pierre'] },
-    moderne: { c: 'm:immeubles', r: ['m:maisons', 'm:maisons', 'm:maisons', 'm:maisons', 'm:maisons', 'm:maisons'] } } },
+    moderne: { c: 'n:immeuble', r: ['n:maison', 'n:maison', 'n:maison', 'n:maison', 'n:maison', 'n:maison'] } } },
   { id: 'gouvernement', nom: 'Place du gouvernement', couleur: 0xb07a3a, par: {
     gaulois: { n: 'Place du chef', c: { k: 'chef', v: 4 }, r: ['-', 'tour', null, 'sanctuaire', null, 'longue'], d: 'drapeaux' },
     romain: { n: 'Forum du gouverneur', c: { k: 'forum', v: 4 }, cs: 0.46, R: 0.62, rs: 0.28, r: ['-', 'temple', null, 'domus', null, 'domus'] },
     xviii: { n: 'Place royale', c: 'palais', r: ['-', 'statue', 'jardin', 'fontaine', 'hotel_particulier', 'hotel'], d: 'gardes' },
     empire: { c: 'palais', r: ['-', 'statue', 'jardin', 'fontaine', 'hotel_particulier', 'hotel'], d: 'gardes' },
-    moderne: { c: 'industrie:palais', r: ['-', 'industrie:hotel', 'm:immeubles', 'industrie:jardin', 'm:tours', null], d: 'drapeaux' } } },
+    moderne: { c: 'industrie:palais', r: ['-', 'industrie:hotel', 'n:immeuble', 'industrie:jardin', 'n:gratteciel', null], d: 'drapeaux' } } },
   { id: 'diplomatique', nom: 'Quartier diplomatique', couleur: 0x4ab0a0, par: {
     gaulois: { n: 'Assemblée des tribus', c: '-', d: 'assemblee', r: ['-', null, 'chef', '-', 'hutte', null] },
     romain: { n: 'Basilique des ambassades', c: '-', d: 'basilique', r: ['-', null, 'domus', null, 'villa', null] },
     xviii: { n: 'Quartier des ambassades', c: 'jardin', r: [{ k: 'hotel_particulier', col: '#c0392b' }, 'fontaine', { k: 'hotel_particulier', col: '#2a8a4a' }, null, { k: 'hotel_particulier', col: '#e0b020' }, null] },
-    moderne: { c: 'm:tours', r: ['m:immeubles', null, 'm:immeubles', null, 'm:immeubles', null], d: 'mats' } } },
+    moderne: { c: 'n:gratteciel', r: ['n:immeuble', null, 'n:immeuble', null, 'n:immeuble', null], d: 'mats' } } },
   { id: 'canal', nom: 'Canal', couleur: 0x3a9ad0, par: {
     romain: { n: 'Fossa (canal romain)', rues: 'acces', d: 'canal', p: [['domus', -0.45, -0.45, 0.3], ['insula', 0.45, 0.45, 0.3], ['macellum', 0.45, -0.45, 0.3]] },
     xviii: { n: 'Canal à écluse', rues: 'acces', d: 'canal', p: [['entrepot', -0.45, -0.45, 0.3], ['taverne', 0.45, 0.45, 0.3], ['maison_pierre', 0.45, -0.45, 0.28]] },
-    moderne: { rues: 'acces', d: 'canal', p: [['m:immeubles', -0.45, -0.45, 0.3], ['m:usine', 0.45, -0.45, 0.3], ['m:immeubles', 0.45, 0.45, 0.3]] } } },
+    moderne: { rues: 'acces', d: 'canal', p: [['n:immeuble', -0.45, -0.45], ['m:usine', 0.45, -0.45, 0.3], ['n:immeuble', 0.45, 0.45]] } } },
   { id: 'barrage', nom: 'Barrage', couleur: 0x6a8aa0, par: {
     romain: { n: 'Barrage romain', rues: 'acces', d: 'barrage', p: [['moulin', 0.48, 0.4, 0.32]] },
     xviii: { n: 'Barrage et moulins', rues: 'acces', d: 'barrage', p: [['scierie', 0.48, 0.4, 0.3], ['forge', -0.48, 0.4, 0.3]] },
@@ -371,7 +381,7 @@ export const QUARTIERS = [
   { id: 'parc', nom: 'Parc aquatique', couleur: 0x3ad0e0, par: {
     romain: { n: 'Thermes et bassins', d: 'bassinThermes', p: [['thermes', 0, -0.25, 0.48]] },
     xviii: { n: 'Bains publics', d: 'bains', p: [['taverne', -0.45, -0.4, 0.3], ['fontaine', 0.45, -0.4, 0.28]] },
-    moderne: { d: 'aquapark', p: [['m:immeubles', -0.55, -0.5, 0.24]] } } },
+    moderne: { d: 'aquapark', p: [['n:immeuble', -0.55, -0.5]] } } },
 ];
 
 /** Assemble le quartier q (une ligne de QUARTIERS) à l'époque ep. */
@@ -389,6 +399,7 @@ function construire(q, s, ep, rng) {
   const poser = (e, x, z, sc, ry) => {
     if (e === '-') return;
     if (e === null) return garnir(m, x, z, ep, rng);
+    if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++);
     const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col);
     incruster(m, src, x, z, sc, ry, Y0 - (src.usesPlot ? 0.035 * sc : 0));
   };
@@ -411,6 +422,8 @@ function construire(q, s, ep, rng) {
   if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
   const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
   circulation(m, ep, voies, rng, ...vif);
+  for (const rf of m.roofs) roofProps(m, rf, rng); // les toits des bâtiments natifs : clims, antennes, comme dans la démo
+  m.height = Math.max(m.height, ...m.roofs.map(rf => rf.y));
   return m;
 }
 
