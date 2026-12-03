@@ -100,6 +100,11 @@ Dix-neuf quartiers, chacun dans le style de son époque (de la Gaule à l'époqu
 en miniature, des bâtiments déjà dessinés par le moteur (`incruster(m, modèle, x, z, échelle, rot)` : corps, fenêtres, pièces animées, fumées),
 sur un sol bordé de la couleur du quartier, avec ce qu'il a en propre (canal à écluse, barrage, piste et avions, stade, bassins et toboggans,
 gradins, arcades d'aqueduc, ballons des aérostiers, fusée sur son pas de tir…).
+Des rues relient les bâtiments (en étoile autour d'une place, ou d'un bâtiment à l'autre et vers le bord de la case), dans le revêtement
+de l'époque (terre, dalles, pavés, chaussée à trottoirs et ligne pointillée), avec torches, lanternes ou réverbères. Tout vit : passants
+habillés selon l'époque, charrettes, carrosses, voitures et camions sur les rues, étals les jours de marché, barques devant les ports,
+bateau qui passe l'écluse, avion qui roule sur la piste, joueurs au stade, nageurs dans les bassins, manège qui tourne, rondes de soldats,
+relève de la garde, cerfs dans les réserves.
 
 - **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
   port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,

@@ -4,7 +4,7 @@
 //  avec ce que le quartier a en propre (canal, barrage, piste, stade, bassins, gradins…). Inscrits au catalogue : `${époque}_q_${quartier}`.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight } from './models.js';
+import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6 } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
@@ -77,6 +77,11 @@ function arbre(m, x, z, ep, rng, s = 1) {
   m.body.cyl(0.007 * s, 0.01 * s, 0.06 * s, 4, 0x7a5236, { x, y: Y0, z });
   m.body.ball(0.055 * s, rng.pick ? rng.pick([P.feuille, 0x7fa83c, 0x5a8a36]) : P.feuille, { x, y: Y0 + 0.09 * s, z });
 }
+/** Le long d'une rue : une lumière de l'époque et un arbre. */
+function garnirRue(m, ep, x, z) {
+  if (ep === 'moderne') lamp(m, x, z, Y0, 0.16);
+  else { kitStyle(ep); if (ep === 'gaulois' || ep === 'romain') KIT.torche(m, x, z, 0.09); else KIT.lanterne(m, x, z, 0.13); }
+}
 /** Un emplacement libre : arbre et lumière de l'époque. */
 function garnir(m, x, z, ep, rng) {
   arbre(m, x - 0.05, z, ep, rng, 1.3);
@@ -113,7 +118,7 @@ function canal(m, ep) {
   if (ep !== 'romain') for (const x of [-0.25, 0.25]) { box(m, 0.02, 0.04, 0.27, ep === 'moderne' ? 0x8a9aaa : 0x8a6a48, x, 0, Y0 - 0.004); box(m, 0.05, 0.012, 0.36, P.pave, x, 0, Y0 + 0.056); } // écluse : portes et passerelles
   const bateau = ep === 'moderne' ? geoDe(g => { g.box(0.09, 0.03, 0.4, 0x2a3a5a); g.box(0.08, 0.04, 0.07, 0xf0ece4, { y: 0.03, z: -0.15 }); g.box(0.08, 0.02, 0.24, 0xc8442e, { y: 0.03, z: 0.04 }); })
     : (kitStyle(ep), KIT.navire(ep === 'romain' ? 'galere' : 'chaloupe'));
-  incruster(m, { body: bateau }, -0.55, 0, ep === 'moderne' ? 1 : 0.7, Math.PI / 2, Y0 - 0.004);
+  anime(m, taille(bateau, ep === 'moderne' ? 1 : 0.7), [[-0.72, 0.03], [0.72, 0.03]], 0.04, {}, 0, Y0 - 0.004); // le bateau passe l'écluse
   if (ep !== 'moderne') for (let k = 0; k < 5; k++) arbre(m, -0.7 + k * 0.35, 0.22, ep, () => 0.9, 0.9); // arbres de halage
 }
 function barrage(m, ep) {
@@ -130,15 +135,21 @@ function stade(m) {
     for (let r = 0; r < 3; r++) m.body.box(0.12, 0.03 + r * 0.03, 0.05, r % 2 ? 0xd8d4cc : [0x3a6fd8, 0xd8433a, 0xf2c94c][k % 3], { x: x * (1 + r * 0.08), y: Y0, z: z * (1 + r * 0.1), ry: -a + Math.PI / 2 }); }
   for (const [x, z] of [[-0.62, -0.42], [0.62, -0.42], [-0.62, 0.42], [0.62, 0.42]]) floodlight(m, x, z, Y0, 0.4);
 }
-function avion(m, x, z, ry, s = 1) {
-  incruster(m, { body: geoDe(g => {
+const avionGeo = () => geoDe(g => {
     g.cyl(0.03, 0.03, 0.42, 8, 0xf2f2f4, { rx: Math.PI / 2 }); g.cone(0.03, 0.06, 8, 0xf2f2f4, { z: 0.21, rx: Math.PI / 2 });
     g.box(0.5, 0.008, 0.08, 0xdcdce4, { y: 0, z: 0.02 }); g.box(0.16, 0.006, 0.05, 0xdcdce4, { y: 0.01, z: -0.19 }); g.box(0.006, 0.07, 0.06, 0x2f5fa8, { y: 0.03, z: -0.19 });
     for (const sx of [-1, 1]) g.cyl(0.014, 0.014, 0.06, 8, 0x8a8f99, { x: sx * 0.12, y: -0.02, z: 0.04, rx: Math.PI / 2 });
-  }) }, x, z, s, ry, Y0 + 0.04);
-}
+});
+function avion(m, x, z, ry, s = 1) { incruster(m, { body: avionGeo() }, x, z, s, ry, Y0 + 0.04); }
 function hangar(m, x, z, w, d, c = 0xb8bcc6) { arc(m, w / 2, w / 2, d, -Math.PI / 2, Math.PI, c, { x, y: Y0, z, rz: 0, rx: Math.PI / 2 }); box(m, w, 0.004, d, 0x6a6e78, x, z); }
 function drapeaux(m, ep, pts, couleurs) { kitStyle(ep); pts.forEach(([x, z], k) => KIT.drapeau(m, x, Y0, z, couleurs[k % couleurs.length], 0.2)); }
+/** Des nageurs qui vont et viennent dans des bassins [x, z, demi-largeur, demi-profondeur]. */
+/** Des soldats qui font la ronde. */
+function patrouille(m, ep, r, n = 4) { for (let k = 0; k < n; k++) anime(m, soldatDe(ep), tour6(r), 0.03, { loop: true }, k * 4.5); }
+function nageurs(m, bassins, n) {
+  for (let k = 0; k < n; k++) { const [x, z, w, d] = bassins[k % bassins.length], f = 0.4 + k * 0.13, ph = k * 1.7;
+    m.parts.push({ id: 'nageur' + k, geo: NAGEUR([0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]), pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o) => o.makeRotationY(Math.cos(t * f + ph) > 0 ? Math.PI / 2 : -Math.PI / 2).setPosition(x + Math.sin(t * f + ph) * w * 0.8, Y0 + 0.018 + Math.sin(t * 3 + ph) * 0.002, z + ((k * 0.37) % 1 - 0.5) * d * 1.4) }); }
+}
 const ROY = '#2f5fa8', NATIONS = ['#c0392b', '#2a8a4a', '#e0b020', '#6a3aa8', '#f2f2f2', '#2a2a2a'];
 
 /** Les décors propres à un quartier (dessinés avant les bâtiments). */
@@ -152,10 +163,10 @@ const DECOR = {
   arene: (m, ep) => { const P = palDe(ep); box(m, 0.5, 0.006, 0.5, 0xc8b078, 0, 0); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; m.body.cyl(0.008, 0.01, 0.07, 4, P.bois, { x: Math.sin(a) * 0.26, y: Y0, z: Math.cos(a) * 0.26 }); } },
   fourTuiles: (m, ep) => { for (const [x, z] of [[0.48, 0.28], [-0.48, 0.28]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke', rate: 1.5 }); } },
   parking: (m) => { parking(m, 0, 0.62, Y0, 0, 4); parking(m, 0, -0.62, Y0, 0, 4); },
-  stade: (m) => stade(m),
+  stade: (m) => { stade(m); for (let k = 0; k < 6; k++) anime(m, taille(passant(k % 2 ? 0xd8433a : 0x3a6fd8), 0.8), [[-0.25 + (k % 3) * 0.1, -0.14 + (k >> 1) * 0.05], [0.25 - (k % 3) * 0.1, 0.14 - (k >> 1) * 0.05]], 0.06 + k * 0.01, {}, k * 3, Y0 + 0.008); }, // les joueurs
   quaiRomain: (m, ep) => { const P = palDe(ep); box(m, 1.5, 0.04, 0.12, P.pierre, 0, 0.5); eau(m, 1.5, 0.3, 0, 0.72, ep); incruster(m, { body: (kitStyle(ep), KIT.navire('galere')) }, 0.1, 0.72, 0.8, Math.PI / 2); portique(m, ep, 0, 0.12, 0.4, 0.22, 0.1); },
-  palissade: (m, ep) => { const P = palDe(ep); for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283; m.body.cyl(0.009, 0.011, 0.08, 4, P.bois, { x: Math.sin(a) * 0.8, y: Y0, z: Math.cos(a) * 0.8 }); } },
-  baseModerne: (m, ep) => {
+  palissade: (m, ep) => { patrouille(m, ep, 0.7); const P = palDe(ep); for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283; m.body.cyl(0.009, 0.011, 0.08, 4, P.bois, { x: Math.sin(a) * 0.8, y: Y0, z: Math.cos(a) * 0.8 }); } },
+  baseModerne: (m, ep) => { patrouille(m, ep, 0.68);
     box(m, 0.26, 0.006, 0.26, 0x5a5e58, 0.45, 0.28); for (const [w, d, x, z] of [[0.012, 0.12, 0.41, 0.28], [0.012, 0.12, 0.49, 0.28], [0.08, 0.012, 0.45, 0.28]]) box(m, w, 0.002, d, 0xf0ece4, x, z, Y0 + 0.006); // héliport
     hangar(m, 0, -0.55, 0.26, 0.3, 0x7a8a6a); hangar(m, -0.45, 0.28, 0.2, 0.24, 0x7a8a6a);
     for (const x of [0.32, 0.42, 0.52]) incruster(m, { body: camion(0x5a6a4a) }, x, -0.32, 1);
@@ -172,11 +183,11 @@ const DECOR = {
   },
   aeroport: (m, ep) => {
     box(m, 1.7, 0.006, 0.2, 0x3a3d44, 0, 0.3); for (let k = 0; k < 8; k++) box(m, 0.08, 0.002, 0.012, 0xf4f4f0, -0.7 + k * 0.2, 0.3, Y0 + 0.006);
-    box(m, 0.08, 0.004, 0.4, 0x4a4d54, 0.4, 0.0); avion(m, -0.2, 0.3, Math.PI / 2, 0.9); avion(m, 0.25, -0.25, 0.4, 0.7);
+    box(m, 0.08, 0.004, 0.4, 0x4a4d54, 0.4, 0.0); anime(m, taille(avionGeo(), 0.8), [[-0.72, 0.3], [0.72, 0.3]], 0.1, {}, 0, Y0 + 0.035); avion(m, 0.25, -0.25, 0.4, 0.7); anime(m, vehicule('moderne', 2), [[0.4, 0.2], [0.4, -0.25]], 0.04);
     m.body.cyl(0.03, 0.04, 0.34, 8, 0xe8e6e0, { x: -0.5, y: Y0, z: -0.25 }); m.win.cyl(0.06, 0.05, 0.05, 8, 0x9fdcea, { x: -0.5, y: Y0 + 0.34, z: -0.25 }); m.body.cyl(0.065, 0.065, 0.01, 8, 0x5a5a62, { x: -0.5, y: Y0 + 0.39, z: -0.25 });
     hangar(m, 0.0, -0.5, 0.28, 0.3);
   },
-  fuseeSurPas: (m) => { const r = vehicleGeo('fusee'); incruster(m, { body: r.body }, 0, 0.15, 0.6 * 1.5, 0, Y0 + 0.05); },
+  fuseeSurPas: (m) => { const r = vehicleGeo('fusee'); incruster(m, { body: r.body }, 0, 0.15, 0.6 * 1.5, 0, Y0 + 0.05); anime(m, vehicule('moderne', 2), [[-0.45, -0.25], [-0.1, 0.0]], 0.04); },
   conduiteBois: (m, ep) => { arcades(m, ep, -0.1, 8, 0.16, palDe(ep).bois, true); kitStyle(ep); KIT.tonneaux(m, 0.35, 0.05, 3); bassin(m, ep, -0.35, 0.12, 0.16, 0.12); },
   fontaineRomaine: (m, ep) => bassin(m, ep, 0, 0.55, 0.3, 0.14),
   arcadesPierre: (m, ep) => arcades(m, ep, -0.2, 7, 0.26),
@@ -184,12 +195,14 @@ const DECOR = {
   barrage: (m, ep) => barrage(m, ep),
   foret: (m, ep, rng) => {
     for (let k = 0; k < 26; k++) { const a = rng() * 6.283, r = 0.15 + Math.sqrt(rng()) * 0.65, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) < 0.55 && Math.abs(z) < 0.45 && ep !== 'gaulois' && ep !== 'romain' && Math.abs(x - (ep === 'moderne' ? 0.25 : 0)) < 0.2) continue; arbre(m, x, z, ep, rng, 1.2 + rng() * 0.6); }
+    rue(m, 'gaulois', -0.85, 0.1, -0.3, 0.05, 0.05); rue(m, 'gaulois', -0.3, 0.05, 0.1, -0.35, 0.05); rue(m, 'gaulois', 0.1, -0.35, 0.55, -0.6, 0.05); // le sentier
+    for (let k = 0; k < 2; k++) anime(m, taille(CERF(), 0.9), tour6(0.32 + k * 0.12, k ? 1 : -1), 0.02, { loop: true }, k * 9);
     if (ep === 'gaulois') menhirs(m, ep, 0, 0, 0.12, 5);
     if (ep === 'romain') { box(m, 0.07, 0.04, 0.05, palDe(ep).pierre, 0, 0); kitStyle(ep); KIT.feu(m, 0, 0.1); }
     if (ep === 'moderne') { eau(m, 0.32, 0.2, 0.25, 0.05, ep, Y0 - 0.002); const P = palDe(ep); for (const [x, z] of [[-0.03, -0.03], [0.03, -0.03], [-0.03, 0.03], [0.03, 0.03]]) m.body.cyl(0.004, 0.004, 0.16, 4, P.bois, { x: -0.25 + x, y: Y0, z: 0.25 + z }); box(m, 0.09, 0.05, 0.09, P.bois, -0.25, 0.25, Y0 + 0.16); m.body.roof(0.11, 0.11, 0.04, 0x5a4a3a, { x: -0.25, y: Y0 + 0.21, z: 0.25 }); }
   },
-  bassinThermes: (m, ep) => { bassin(m, ep, 0, 0.42, 0.5, 0.22); for (const x of [-0.3, 0.3]) arbre(m, x, 0.68, ep, () => 0.3); },
-  bains: (m, ep) => { bassin(m, ep, 0, 0.25, 0.6, 0.3); const P = palDe(ep); for (let k = 0; k < 5; k++) { box(m, 0.06, 0.07, 0.05, k % 2 ? 0xf0ece4 : 0x3a6fd8, -0.24 + k * 0.12, 0.5); m.body.roof(0.07, 0.06, 0.03, P.toit, { x: -0.24 + k * 0.12, y: Y0 + 0.07, z: 0.5 }); } },
+  bassinThermes: (m, ep) => { bassin(m, ep, 0, 0.42, 0.5, 0.22); for (const x of [-0.3, 0.3]) arbre(m, x, 0.68, ep, () => 0.3); nageurs(m, [[0, 0.42, 0.22, 0.09]], 5); },
+  bains: (m, ep) => { bassin(m, ep, 0, 0.25, 0.6, 0.3); const P = palDe(ep); for (let k = 0; k < 5; k++) { box(m, 0.06, 0.07, 0.05, k % 2 ? 0xf0ece4 : 0x3a6fd8, -0.24 + k * 0.12, 0.5); m.body.roof(0.07, 0.06, 0.03, P.toit, { x: -0.24 + k * 0.12, y: Y0 + 0.07, z: 0.5 }); } nageurs(m, [[0, 0.25, 0.26, 0.12]], 5); },
   aquapark: (m, ep, rng) => {
     bassin(m, ep, -0.15, 0.25, 0.5, 0.3); bassin(m, ep, 0.35, -0.05, 0.25, 0.25);
     m.body.cyl(0.02, 0.02, 0.32, 6, 0xd8d4cc, { x: 0.45, y: Y0, z: 0.4 }); box(m, 0.08, 0.02, 0.08, 0xd8d4cc, 0.45, 0.4, Y0 + 0.32);
@@ -197,10 +210,67 @@ const DECOR = {
     m.body.pipe(pts, 0.016, 0xf2c94c); m.body.pipe(pts2, 0.016, 0xd8433a);
     for (let k = 0; k < 6; k++) { const x = -0.55 + k * 0.16, z = -0.25 - (k % 2) * 0.1; m.body.cyl(0.003, 0.003, 0.07, 4, 0xe8e4ec, { x, y: Y0, z }); m.body.cone(0.05, 0.025, 8, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3], { x, y: Y0 + 0.06, z }); }
     for (const [x, z] of [[-0.6, 0.55], [0.1, 0.6], [0.65, 0.2]]) arbre(m, x, z, ep, rng, 1.2);
+    nageurs(m, [[-0.15, 0.25, 0.2, 0.1], [0.35, -0.05, 0.08, 0.08]], 7);
   },
   drapeaux: (m, ep) => drapeaux(m, ep, [[-0.2, 0.62], [0, 0.66], [0.2, 0.62]], [ROY]),
+  manege: (m, ep) => { // le manège de chevaux de bois, qui tourne
+    m.body.cyl(0.11, 0.11, 0.012, 16, 0xd8c8a8, { x: 0, y: Y0, z: -0.55 });
+    m.parts.push({ id: 'manege', geo: geoDe(g => { g.cyl(0.006, 0.006, 0.12, 6, 0xf2c94c, { y: 0.01 }); g.cone(0.12, 0.05, 12, 0xd8433a, { y: 0.13 }); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; g.cyl(0.002, 0.002, 0.11, 4, 0xf2c94c, { x: Math.sin(a) * 0.08, y: 0.02, z: Math.cos(a) * 0.08 }); g.box(0.012, 0.02, 0.03, [0xf4f0e8, 0x7a5236, 0x2a2a2a][k % 3], { x: Math.sin(a) * 0.08, y: 0.04, z: Math.cos(a) * 0.08, ry: a + Math.PI / 2 }); } }), pivot: [0, Y0 + 0.012, -0.55], axis: 'y', speed: 0.8 });
+  },
+  gardes: (m, ep) => { for (const s of [-1, 1]) anime(m, soldatDe(ep), [[s * 0.12, 0.7], [s * 0.38, 0.62]], 0.03, {}, s > 0 ? 0 : 6); }, // la relève de la garde
   mats: (m, ep) => { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.52; drapeaux(m, 'industrie', [[Math.sin(a) * 0.3, Math.cos(a) * 0.3]], [NATIONS[k]]); } },
 };
+
+// ── Rues, gens et véhicules ──────────────────────────────────
+const RUES = { gaulois: { c: 0xa48c5e }, romain: { c: 0xd9cfb6, b: 0xa89e88 }, xviii: { c: 0x9c968c, b: 0x6f6a62, p: 1 }, industrie: { c: 0x8c8882, b: 0xc4beb2, p: 1 }, moderne: { c: 0x4b4c52, b: 0xd2cdc4, l: 0xf2f0e8 } };
+const rueDe = ep => RUES[ep] || RUES.xviii;
+/** Une rue de (x0, z0) à (x1, z1) : chemin de terre, dalles, pavés (joints), ou chaussée et trottoirs à ligne pointillée. */
+function rue(m, ep, x0, z0, x1, z1, w = 0.07) {
+  const R = rueDe(ep), dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
+  if (L < 0.02) return;
+  const ry = Math.atan2(-dz, dx), at = (k, y) => ({ x: x0 + dx * k, y, z: z0 + dz * k, ry });
+  if (R.b) m.body.box(L, 0.003, w + 0.024, R.b, at(0.5, Y0));
+  m.body.box(L, 0.005, w, R.c, at(0.5, Y0));
+  if (R.l) for (let d = 0.04; d < L - 0.03; d += 0.07) m.body.box(0.035, 0.002, 0.005, R.l, at(d / L, Y0 + 0.005));
+  if (R.p) for (let d = 0.02; d < L; d += 0.035) m.body.box(0.004, 0.002, w * 0.9, R.b, at(d / L, Y0 + 0.005));
+}
+const taille = (geo, s) => geo.scale(s, s, s);
+/** Un passant de l'époque (k : le choix des habits). */
+function gens(ep, k) {
+  const c = (l) => l[k % l.length];
+  let g;
+  if (ep === 'moderne') g = passant(c([0xe0503a, 0x3a6fd8, 0xf2c94c, 0x6bbf59, 0xb48ce0, 0x2f3446]));
+  else if (ep === 'gaulois') g = KIT.perso(c([0x8a5a3a, 0x5a7a3a, 0x9a3a2a, 0x6a5a8a]), c([0xc8742e, 0x6a4a2a, 0xe0b050]), 0x6a5a3a);
+  else if (ep === 'romain') g = k % 3 === 2 ? KIT.dame(c([0xe8dcc4, 0xa8546a])) : KIT.perso(c([0xf0ece0, 0xa83a2a, 0xd8c8a0]), 0x3a2a1a, 0xf0ece0);
+  else if (k % 5 === 4) g = KIT.enfant(c([0x6a8ac0, 0xc0604a]));
+  else if (k % 3 === 2) g = KIT.dame(ep === 'industrie' ? c([0x4a3a5a, 0x6a4a3a, 0x3a4a5a]) : c([0xc06080, 0x6a8ac0, 0xe0c070]));
+  else g = KIT.perso(ep === 'industrie' ? c([0x3a3a40, 0x5a4a3a, 0x4a5060]) : c([0x3a4a7a, 0x7a3a3a, 0x4a6a3a, 0x6a5a4a]), 0x2a2a2a, 0xeeeeee);
+  return taille(g, 0.75);
+}
+/** Un soldat de l'époque. */
+function soldatDe(ep) {
+  const g = ep === 'moderne' ? passant(0x5a6a4a) : ep === 'romain' ? KIT.legionnaire() : ep === 'gaulois' ? KIT.perso(0x6a5a3a, 0xc8742e, 0x5a4a3a) : KIT.soldat();
+  return taille(g, 0.75);
+}
+/** Un véhicule de l'époque : charrette, carrosse, voiture, camion. */
+function vehicule(ep, k) {
+  if (ep === 'moderne') return taille(k % 3 === 2 ? camion() : auto([0xe0503a, 0x3a6fd8, 0xf2f0ea, 0x2f3446][k % 4]), 0.6);
+  return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), 0.6);
+}
+/** Une pièce animée qui suit un trajet (décalé de dt secondes, pour que deux passants du même trajet ne marchent pas ensemble). */
+function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003) {
+  const f = trajet(pts, v, y, opt);
+  m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o) => f(t + dt, o) });
+}
+/** Les gens et les véhicules qui vont et viennent sur les rues du quartier (voies : [[x0, z0], [x1, z1]]). */
+function circulation(m, ep, voies, rng, nGens, nVeh) {
+  if (!voies.length) return;
+  const voie = (k, d) => { const [[x0, z0], [x1, z1]] = voies[k % voies.length], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * d, nz = (x1 - x0) / L * d; return [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz]]; };
+  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.026 : -0.026), 0.025 + rng() * 0.025, {}, rng() * 30);
+  for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.012 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
+}
+const CERF = () => geoDe(g => { g.box(0.03, 0.022, 0.06, 0x8a5a32, { y: 0.03 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.box(0.006, 0.03, 0.006, 0x5a3a22, { x: a * 0.011, z: b * 0.022 }); g.box(0.014, 0.03, 0.014, 0x8a5a32, { y: 0.045, z: 0.032 }); for (const s of [-1, 1]) g.seg([s * 0.004, 0.075, 0.034], [s * 0.022, 0.1, 0.03], 0.002, 0xd8c8a8); });
+const NAGEUR = (c) => geoDe(g => { g.ball(0.008, 0xf0c8a0); g.box(0.02, 0.004, 0.006, c, { y: -0.004, z: -0.006 }); });
 
 // ── Les quartiers ────────────────────────────────────────────
 // Pour chaque époque (xviii : 1700 à 1816, sauf si l'époque a sa propre ligne) :
@@ -230,9 +300,9 @@ export const QUARTIERS = [
     xviii: { c: 'theatre', r: ['academie', 'statue', 'hotel_particulier', 'jardin', 'fontaine', null] },
     moderne: { n: 'Quartier culturel', c: 'industrie:theatre', r: ['m:immeubles', 'industrie:statue', 'm:tours', null, 'm:antennes', null] } } },
   { id: 'commerce', nom: 'Zone commerciale', couleur: 0xe8c53a, par: {
-    gaulois: { n: 'Marché de l’oppidum', c: 'marcheG', r: ['grenier', 'potier', 'taverne', 'hutte', 'grenier', null] },
-    romain: { n: 'Quartier marchand', c: 'macellum', r: ['pistrinum', 'insula', 'domus', 'insula', null, 'pistrinum'] },
-    xviii: { n: 'Quartier de la bourse', c: 'banque', r: ['marche', 'comptoir', 'entrepot', 'douane', 'grenier', null] },
+    gaulois: { n: 'Marché de l’oppidum', etals: true, c: 'marcheG', r: ['grenier', 'potier', 'taverne', 'hutte', 'grenier', null] },
+    romain: { n: 'Quartier marchand', etals: true, c: 'macellum', r: ['pistrinum', 'insula', 'domus', 'insula', null, 'pistrinum'] },
+    xviii: { n: 'Quartier de la bourse', etals: true, c: 'banque', r: ['marche', 'comptoir', 'entrepot', 'douane', 'grenier', null] },
     moderne: { c: 'e:affaires', cs: 0.5, r: ['-', 'm:tours', null, '-', null, 'm:gratteciel'], d: 'parking' } } },
   { id: 'industrie', nom: 'Zone industrielle', couleur: 0xe0842e, par: {
     gaulois: { n: 'Quartier des artisans', c: 'forge', r: ['potier', 'grenier', 'forge', 'longue', null, 'potier'] },
@@ -244,8 +314,8 @@ export const QUARTIERS = [
   { id: 'divertissement', nom: 'Complexe de divertissement', couleur: 0x5ab84a, par: {
     gaulois: { n: 'Arène des jeux', c: '-', d: 'arene', r: ['taverne', null, 'marcheG', null, 'taverne', null], R: 0.6 },
     romain: { n: 'Amphithéâtre', c: 'amphi', cs: 0.5, R: 0.66, rs: 0.26, r: [null, 'insula', null, 'pistrinum', null, 'insula'] },
-    xviii: { n: 'Jardins et guinguettes', c: 'jardin', r: ['taverne', 'statue', 'fontaine', null, 'taverne', null] },
-    moderne: { n: 'Complexe sportif (stade)', c: '-', d: 'stade', r: [] } } },
+    xviii: { n: 'Jardins et guinguettes', c: 'jardin', r: ['taverne', 'statue', 'fontaine', '-', 'taverne', null], d: 'manege' },
+    moderne: { n: 'Complexe sportif (stade)', c: '-', d: 'stade', r: [], rues: false } } },
   { id: 'port', nom: 'Port', couleur: 0x3a7fd8, cote: true, par: {
     gaulois: { n: 'Port de pêche', p: [['pecheurs', 0, 0.28, 0.5], ['hutte', -0.45, -0.3, 0.32], ['grenier', 0.45, -0.3, 0.32], ['hutte', 0, -0.6, 0.3]] },
     romain: { n: 'Port fluvial', d: 'quaiRomain', p: [['macellum', -0.42, -0.4, 0.32], ['insula', 0.42, -0.4, 0.32]] },
@@ -260,9 +330,9 @@ export const QUARTIERS = [
   { id: 'aerodrome', nom: 'Aérodrome', couleur: 0x8a9aa8, par: {
     empire: { n: 'Parc d’aérostation', d: 'aerostation', p: [['caserne', 0, -0.58, 0.3]] }, // (les aérostiers de 1794)
     industrie: { n: 'Parc d’aérostation', d: 'aerostation', p: [['caserne', 0, -0.58, 0.3]] },
-    moderne: { d: 'aeroport', p: [['m:immeubles', 0.5, -0.45, 0.26]] } } },
+    moderne: { rues: 'acces', d: 'aeroport', p: [['m:immeubles', 0.5, -0.45, 0.26]] } } },
   { id: 'spatioport', nom: 'Spatioport', couleur: 0x3a3a5a, par: {
-    moderne: { d: 'fuseeSurPas', p: [['m:fusee', 0, 0.15, 0.6], ['m:dome', -0.5, -0.42, 0.28], ['m:antennes', 0.5, -0.42, 0.28]] } } },
+    moderne: { rues: 'acces', d: 'fuseeSurPas', p: [['m:fusee', 0, 0.15, 0.6], ['m:dome', -0.5, -0.42, 0.28], ['m:antennes', 0.5, -0.42, 0.28]] } } },
   { id: 'aqueduc', nom: 'Aqueduc', couleur: 0x3ac0c8, par: {
     gaulois: { n: 'Conduite d’eau', d: 'conduiteBois', p: [['hutte', -0.45, 0.42, 0.3], ['grenier', 0.45, 0.42, 0.3]] },
     romain: { d: 'fontaineRomaine', p: [['aqueduc', 0, -0.08, 0.8]] },
@@ -277,8 +347,8 @@ export const QUARTIERS = [
   { id: 'gouvernement', nom: 'Place du gouvernement', couleur: 0xb07a3a, par: {
     gaulois: { n: 'Place du chef', c: { k: 'chef', v: 4 }, r: ['-', 'tour', null, 'sanctuaire', null, 'longue'], d: 'drapeaux' },
     romain: { n: 'Forum du gouverneur', c: { k: 'forum', v: 4 }, cs: 0.46, R: 0.62, rs: 0.28, r: ['-', 'temple', null, 'domus', null, 'domus'] },
-    xviii: { n: 'Place royale', c: 'palais', r: ['hotel', 'statue', 'jardin', 'fontaine', 'hotel_particulier', null] },
-    empire: { c: 'palais', r: ['hotel', 'statue', 'jardin', 'fontaine', 'hotel_particulier', null] },
+    xviii: { n: 'Place royale', c: 'palais', r: ['-', 'statue', 'jardin', 'fontaine', 'hotel_particulier', 'hotel'], d: 'gardes' },
+    empire: { c: 'palais', r: ['-', 'statue', 'jardin', 'fontaine', 'hotel_particulier', 'hotel'], d: 'gardes' },
     moderne: { c: 'industrie:palais', r: ['-', 'industrie:hotel', 'm:immeubles', 'industrie:jardin', 'm:tours', null], d: 'drapeaux' } } },
   { id: 'diplomatique', nom: 'Quartier diplomatique', couleur: 0x4ab0a0, par: {
     gaulois: { n: 'Assemblée des tribus', c: '-', d: 'assemblee', r: ['-', null, 'chef', '-', 'hutte', null] },
@@ -286,12 +356,12 @@ export const QUARTIERS = [
     xviii: { n: 'Quartier des ambassades', c: 'jardin', r: [{ k: 'hotel_particulier', col: '#c0392b' }, 'fontaine', { k: 'hotel_particulier', col: '#2a8a4a' }, null, { k: 'hotel_particulier', col: '#e0b020' }, null] },
     moderne: { c: 'm:tours', r: ['m:immeubles', null, 'm:immeubles', null, 'm:immeubles', null], d: 'mats' } } },
   { id: 'canal', nom: 'Canal', couleur: 0x3a9ad0, par: {
-    romain: { n: 'Fossa (canal romain)', d: 'canal', p: [['domus', -0.45, -0.45, 0.3], ['insula', 0.45, 0.45, 0.3], ['macellum', 0.45, -0.45, 0.3]] },
-    xviii: { n: 'Canal à écluse', d: 'canal', p: [['entrepot', -0.45, -0.45, 0.3], ['taverne', 0.45, 0.45, 0.3], ['maison_pierre', 0.45, -0.45, 0.28]] },
-    moderne: { d: 'canal', p: [['m:immeubles', -0.45, -0.45, 0.3], ['m:usine', 0.45, -0.45, 0.3], ['m:immeubles', 0.45, 0.45, 0.3]] } } },
+    romain: { n: 'Fossa (canal romain)', rues: 'acces', d: 'canal', p: [['domus', -0.45, -0.45, 0.3], ['insula', 0.45, 0.45, 0.3], ['macellum', 0.45, -0.45, 0.3]] },
+    xviii: { n: 'Canal à écluse', rues: 'acces', d: 'canal', p: [['entrepot', -0.45, -0.45, 0.3], ['taverne', 0.45, 0.45, 0.3], ['maison_pierre', 0.45, -0.45, 0.28]] },
+    moderne: { rues: 'acces', d: 'canal', p: [['m:immeubles', -0.45, -0.45, 0.3], ['m:usine', 0.45, -0.45, 0.3], ['m:immeubles', 0.45, 0.45, 0.3]] } } },
   { id: 'barrage', nom: 'Barrage', couleur: 0x6a8aa0, par: {
-    romain: { n: 'Barrage romain', d: 'barrage', p: [['moulin', 0.48, 0.4, 0.32]] },
-    xviii: { n: 'Barrage et moulins', d: 'barrage', p: [['scierie', 0.48, 0.4, 0.3], ['forge', -0.48, 0.4, 0.3]] },
+    romain: { n: 'Barrage romain', rues: 'acces', d: 'barrage', p: [['moulin', 0.48, 0.4, 0.32]] },
+    xviii: { n: 'Barrage et moulins', rues: 'acces', d: 'barrage', p: [['scierie', 0.48, 0.4, 0.3], ['forge', -0.48, 0.4, 0.3]] },
     moderne: { n: 'Barrage hydroélectrique', p: [['e:barrage', 0, 0, 0.9]] } } },
   { id: 'reserve', nom: 'Réserve naturelle', couleur: 0x3a8a3a, par: {
     gaulois: { n: 'Forêt sacrée', d: 'foret', p: [] },
@@ -309,7 +379,11 @@ function construire(q, s, ep, rng) {
   const m = M(), P = palDe(ep);
   m.body.hexp(0.9, Y0, P.sol); m.body.hexRing(0.9, 0.82, Y0 + 0.001, q.couleur);
   m.height = 0.2;
-  if (q.cote && s.d !== 'quaiRomain') { eau(m, 1.5, 0.22, 0, 0.72, ep); box(m, 1.5, 0.03, 0.05, P.pierre, 0, 0.6, Y0 - 0.005); } // l'eau devant le quai (+z : côté de la mer)
+  if (q.cote) { // l'eau devant le quai (+z : côté de la mer), et une barque qui y croise
+    if (s.d !== 'quaiRomain') { eau(m, 1.5, 0.22, 0, 0.72, ep); box(m, 1.5, 0.03, 0.05, P.pierre, 0, 0.6, Y0 - 0.005); }
+    const b = ep === 'moderne' ? geoDe(g => { g.box(0.06, 0.03, 0.2, 0xf0ece4); g.box(0.05, 0.04, 0.06, 0x3a6fd8, { y: 0.03, z: -0.04 }); }) : (kitStyle(ep), taille(KIT.navire('chaloupe'), 1.2));
+    anime(m, b, [[-0.65, 0.76], [0.65, 0.76]], 0.03, {}, 5, Y0 - 0.006);
+  }
   if (s.d) DECOR[s.d](m, ep, rng);
   let k = 0;
   const poser = (e, x, z, sc, ry) => {
@@ -318,10 +392,25 @@ function construire(q, s, ep, rng) {
     const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col);
     incruster(m, src, x, z, sc, ry, Y0 - (src.usesPlot ? 0.035 * sc : 0));
   };
+  // les rues : en étoile entre les bâtiments autour d'une place, ou d'un bâtiment à l'autre et vers le bord de la case
+  const voies = [];
+  if (s.rues !== false && (s.c || s.r?.length)) {
+    const r0 = s.c === '-' ? 0.4 : 0.2;
+    for (let k = 0; k < 6; k++) { const a = (k + 0.5) * Math.PI / 3, v = [[Math.sin(a) * r0, Math.cos(a) * r0], [Math.sin(a) * 0.88, Math.cos(a) * 0.88]]; rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
+    if (s.c !== '-') m.body.hexp(0.24, 0.006, rueDe(ep).c, { y: Y0 });
+    for (let k = 0; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3, d = 0.07; garnirRue(m, ep, Math.sin(a) * 0.7 + Math.cos(a) * d, Math.cos(a) * 0.7 - Math.sin(a) * d); }
+  } else if (s.rues !== false && s.p?.length) {
+    const pts = s.p.filter(([, , z]) => !(q.cote && z > 0.2)).map(([, x, z]) => [x, z]);
+    if (s.rues !== 'acces') for (let i = 1; i < pts.length; i++) { rue(m, ep, ...pts[i - 1], ...pts[i]); voies.push([pts[i - 1], pts[i]]); }
+    for (const [x, z] of pts) { const d = Math.hypot(x, z); if (d < 0.15) continue; const v = [[x, z], [x / d * 0.88, z / d * 0.88]]; rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
+  }
   if (s.p) for (const [cle, x, z, sc, ry = 0] of s.p) poser(cle, x, z, sc, ry);
-  if (s.c) { if (s.c !== '-') m.body.hexp(0.28, 0.004, P.pave, { y: Y0 }); poser(s.c, 0, 0, s.cs || 0.42, 0); }
+  if (s.c) poser(s.c, 0, 0, s.cs || 0.42, 0);
   const R = s.R || 0.55;
   (s.r || []).forEach((e, i) => { const a = i * Math.PI / 3; poser(e, Math.sin(a) * R, Math.cos(a) * R, s.rs || 0.32, a + Math.PI); }); // façades tournées vers le centre
+  if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
+  const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
+  circulation(m, ep, voies, rng, ...vif);
   return m;
 }
 
