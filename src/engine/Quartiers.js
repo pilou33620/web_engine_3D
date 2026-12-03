@@ -4,7 +4,7 @@
 //  avec ce que le quartier a en propre (canal, barrage, piste, stade, bassins, gradins…). Inscrits au catalogue : `${époque}_q_${quartier}`.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6, immeuble, house, gratte, roofProps } from './models.js';
+import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6, immeuble, house, tour, roofProps } from './models.js';
 import { CATALOG, CATEGORIES } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
@@ -71,10 +71,10 @@ function modeleDe(cle, ep, rng, k, couleur) {
 }
 
 /** Les bâtiments modernes à l'échelle de la démo ('n:immeuble', 'n:maison', 'n:gratteciel') : dessinés en place, pas en miniature
- *  (les gratte-ciel moins hauts que ceux de la démo, pour ne pas écraser les autres quartiers). */
+ *  (les tours vitrées de la démo, moins hautes, pour ne pas écraser les autres quartiers). */
 function natif(m, nom, x, z, ry, rng, k, grand) {
   if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5);
-  if (nom === 'gratteciel') return grand ? gratte(m, x, z, Y0, 0.22, 1.6, rng) : gratte(m, x, z, Y0, 0.2, 1.1, rng);
+  if (nom === 'gratteciel') return tour(m, x, z, Y0, rng, 0.19 + rng() * 0.04, grand ? 1.1 + rng() * 0.4 : 0.8 + rng() * 0.3); // les tours vitrées à bandeaux lumineux de la démo
   if (nom !== 'maison') throw new Error(`Quartiers : modèle natif inconnu ${nom}`);
   const tx = Math.cos(ry) * 0.13, tz = -Math.sin(ry) * 0.13; // deux maisons côte à côte, le long de la rue
   house(m, x + tx, z + tz, ry, rng, Y0); house(m, x - tx, z - tz, ry, rng, Y0);
