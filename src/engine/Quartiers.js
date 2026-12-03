@@ -90,8 +90,8 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
     if (ep === 'industrie' && rng() < 0.4) m.body.cyl(0.008, 0.01, 0.12, 6, 0x8a4a3a, { x: x + 0.03, y: Y0, z });
     return;
   }
-  if (ep === 'moderne') { // un petit immeuble à toit plat, un bandeau de fenêtres par étage
-    const W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = 3 + Math.floor(rng() * 5), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
+  if (ep === 'moderne') { // un petit immeuble à toit plat, un bandeau de fenêtres par étage, plus haut vers le centre
+    const r = Math.hypot(x, z), W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = (r < 0.45 ? 6 : r < 0.62 ? 4 : 2) + Math.floor(rng() * (r < 0.45 ? 4 : 2)), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
     m.body.box(W, H, D, new THREE.Color(rng() < 0.5 ? P.mur : 0xd8d2c8).offsetHSL(0, 0, (rng() - 0.5) * 0.1).getHex(), T);
     for (let k = 0; k < n; k++) m.win.box(W * 0.8, 0.012, D + 0.003, 0xffe2a8, { ...T, y: Y0 + 0.016 + k * 0.032 });
     m.body.box(W + 0.006, 0.008, D + 0.006, P.toit, { ...T, y: Y0 + H }); m.roofs.push({ x, y: Y0 + H + 0.008, z, w: W * 0.8, d: D * 0.8, ry, small: true });
@@ -342,7 +342,7 @@ export const QUARTIERS = [
     romain: { n: 'Forum de la cité', c: { k: 'forum', v: 4 }, cs: 0.46, r: ['domus', 'insula', 'macellum', 'domus', 'pistrinum', 'insula'] },
     xviii: { c: { k: 'hotel', v: 4 }, r: ['maison_pierre', 'maison', 'marche', 'fontaine', 'maison_pierre', 'puits'] },
     industrie: { c: { k: 'hotel', v: 4 }, r: ['immeuble', 'maison_pierre', 'marche', 'fontaine', 'immeuble', 'banque'] },
-    moderne: { c: 'n:gratteciel', r: ['n:immeuble', 'n:immeuble', 'n:gratteciel', 'n:immeuble', 'n:immeuble', 'n:gratteciel'] } } },
+    moderne: { r: ['n:gratteciel', 'n:gratteciel', 'n:gratteciel', 'n:gratteciel', 'n:gratteciel', 'n:gratteciel'], R: 0.4 } } }, // (moderne : les tours serrées autour du carrefour, la ville plus basse vers le bord)
   { id: 'campus', nom: 'Campus', couleur: 0x4a8fd8, par: {
     gaulois: { n: 'École des druides', c: 'sanctuaire', r: ['-', 'hutte', null, 'longue', null, 'hutte'], d: 'menhirs' },
     romain: { n: 'Bibliothèque et écoles', c: '-', d: 'bibliotheque', r: ['-', 'domus', null, 'insula', null, 'domus'] },
