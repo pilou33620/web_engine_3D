@@ -6,14 +6,20 @@ import * as THREE from 'three';
 import { Engine } from '../engine/Engine.js';
 import { rectGrid } from '../engine/hex.js';
 import { Terrain } from '../engine/Terrain.js';
-import { Buildings } from '../engine/Buildings.js';
+import { Buildings, Rails } from '../engine/Buildings.js';
+import { Vehicles } from '../engine/Vehicles.js';
+import { MODELS } from '../engine/models.js';
 import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
 import { EPOQUES } from '../engine/Epoques.js';
-import { QUARTIERS, specDe } from '../engine/Quartiers.js';
+import { QUARTIERS, specDe, liaison } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
+
+// les routes entre quartiers (inscrites avant la création de Buildings, qui prépare un modèle par type du catalogue)
+const H3 = Math.sqrt(3) / 2, FORMES = { ew: [[[-H3, 0], [H3, 0]]], chevron: [[[-H3 / 2, -0.75], [-0.18, 0]], [[-0.18, 0], [-H3 / 2, 0.75]]] };
+for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
 
 const $ = s => document.querySelector(s);
 const e = new Engine($('#app'), { quality: new URLSearchParams(location.search).get('qualite') || 'haute' });
@@ -24,6 +30,8 @@ e.terrain = e.add(new Terrain(e));
 e.buildings = e.add(new Buildings(e));
 e.particles = e.add(new Particles(e));
 e.lights = e.add(new LightPools(e));
+e.rails = new Rails(e);
+e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
 e.buildings.setPlotStyle('herbe');
 e.post.dofEnabled = false; e.post.build(); // (une maquette : tout net)
 window.hexa = e;
@@ -46,6 +54,20 @@ EPOQUES.forEach((ep, j) => QUARTIERS.forEach((q, i) => {
   const el = document.createElement('div'); el.className = 'nom'; el.textContent = CATALOG[id].name; el.style.borderColor = '#' + q.couleur.toString(16).padStart(6, '0');
   el.onclick = () => e.rig.focus(c.x, c.z, 6); calque.appendChild(el); noms.push({ el, c });
 }));
+// les routes entre les quartiers : d'est en ouest dans chaque époque (la case entre deux quartiers), et d'une époque à la suivante
+// toutes les trois colonnes (par la case en quinconce de la rangée intermédiaire, en chevron) ; puis une voie ferrée et son train
+// entre la révolution industrielle et l'époque moderne (posée après les routes : elle les croise à niveau)
+const route = (c, ep, forme) => { if (c && !c.building) e.buildings.add(c, `${ep}_lien_${forme}`, { animate: false, variant: 0, rot: 0 }); };
+EPOQUES.forEach((ep, j) => {
+  const ici = QUARTIERS.map((q, i) => !!specDe(q, ep.id)), r = MARGE + j * PAS;
+  QUARTIERS.forEach((q, i) => {
+    if (i < QUARTIERS.length - 1) route(grid.cells[r * L + MARGE + i * PAS + 1], ep.id, 'ew');
+    if (i % 3 === 0 && j < EPOQUES.length - 1 && ici[i] && specDe(q, EPOQUES[j + 1].id)) route(grid.cells[(r + 1) * L + MARGE + i * PAS + 1], ep.id, 'chevron');
+  });
+});
+const rangRail = MARGE + 5 * PAS + 1, rail = grid.cells.filter(c => c.row === rangRail);
+e.vehicles.addTrain(e.rails.add(rail), 5);
+
 EPOQUES.forEach((ep, j) => { const c = caseDe(0, j), el = document.createElement('div'); el.className = 'nom ere'; el.textContent = `${ep.an} · ${ep.nom}`; calque.appendChild(el); noms.push({ el, c, dx: -2.2 }); });
 QUARTIERS.forEach((q, i) => { const c = caseDe(i, 0), el = document.createElement('div'); el.className = 'nom titre'; el.textContent = q.nom; calque.appendChild(el); noms.push({ el, c, dz: -1.6 }); });
 window.voir = (i, j, d = 6) => { const c = caseDe(i, j); e.rig.focus(c.x, c.z, d); };

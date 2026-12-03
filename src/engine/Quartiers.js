@@ -121,6 +121,20 @@ function arcades(m, ep, z, n = 7, h = 0.24, c = palDe(ep).pierre, bois = false) 
   if (!bois) for (let k = 0; k < n; k++) arc(m, dx / 2 - 0.02, dx / 2 - 0.02, 0.06, 0, Math.PI, c, { x: -L / 2 + (k + 0.5) * dx, y: Y0 + h - 0.06, z, rx: Math.PI / 2 });
   box(m, L + 0.04, 0.03, 0.07, c, 0, z, Y0 + h); eau(m, L, 0.03, 0, z, ep, Y0 + h + 0.026);
 }
+/** Une bande droite de (x0, z0) à (x1, z1), de largeur w et de hauteur h. */
+const bande = (m, x0, z0, x1, z1, w, h, c, y) => m.body.box(Math.hypot(x1 - x0, z1 - z0), h, w, c, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, ry: Math.atan2(-(z1 - z0), x1 - x0) });
+const XR = -0.45; // l'axe de la rivière des quartiers à moulins (droite entre z = ±0.35, où se posent les biefs)
+/** Une rivière qui traverse la case du nord au sud, à berges de pierre (ou de terre en Gaule), roseaux et canards. */
+function riviere(m, ep) {
+  const P = palDe(ep), berge = ep === 'gaulois' ? 0x8a7a52 : P.pierre, pts = [[XR + 0.06, -0.64], [XR, -0.35], [XR, 0.35], [XR - 0.05, 0.63]];
+  for (let i = 1; i < pts.length; i++) {
+    const [[x0, z0], [x1, z1]] = [pts[i - 1], pts[i]];
+    bande(m, x0, z0, x1, z1, 0.16, 0.01, P.eau, Y0 - 0.008);
+    for (const d of [-0.095, 0.095]) bande(m, x0 + d, z0, x1 + d, z1, 0.03, 0.02, berge, Y0 - 0.006);
+  }
+  for (const [x, z] of [[XR - 0.07, -0.5], [XR + 0.08, 0.5], [XR - 0.07, 0.45]]) for (let k = 0; k < 4; k++) m.body.box(0.004, 0.04 + k * 0.006, 0.004, 0x6a8a3a, { x: x + k * 0.008, y: Y0, z: z + (k % 2) * 0.01 });
+  anime(m, geoDe(g => { for (let k = 0; k < 3; k++) { g.box(0.012, 0.01, 0.02, k ? 0x8a6a4a : 0xf4f1ea, { z: -k * 0.035 }); g.box(0.007, 0.008, 0.007, 0x3a6a4a, { y: 0.008, z: -k * 0.035 + 0.012 }); } }), [[XR - 0.02, 0.6], [XR - 0.02, -0.6]], 0.02, {}, 0, Y0 - 0.002);
+}
 function canal(m, ep) {
   const P = palDe(ep), berge = ep === 'moderne' ? 0xc8c4bc : ep === 'romain' ? P.pierre : 0xb8ab90;
   eau(m, 1.74, 0.26, 0, 0, ep, Y0 - 0.004);
@@ -164,6 +178,7 @@ const ROY = '#2f5fa8', NATIONS = ['#c0392b', '#2a8a4a', '#e0b020', '#6a3aa8', '#
 
 /** Les décors propres à un quartier (dessinés avant les bâtiments). */
 const DECOR = {
+  riviere,
   menhirs: (m, ep) => menhirs(m, ep, 0, 0.5, 0.14, 6),
   autel: (m, ep) => { box(m, 0.08, 0.04, 0.05, palDe(ep).pierre, 0, 0.5); KIT.feu?.(m, 0, 0.5); },
   bibliotheque: (m, ep) => portique(m, ep, 0, 0, 0.42, 0.3, 0.13),
@@ -171,7 +186,7 @@ const DECOR = {
   gradinsBois: (m, ep) => { gradins(m, ep, 0, -0.05, 0.36, 4, palDe(ep).bois); kitStyle(ep); KIT.feu(m, 0, 0.18); },
   assemblee: (m, ep) => { gradins(m, ep, 0, 0.3, 0.28, 3, palDe(ep).bois); kitStyle(ep); [-0.5, -0.17, 0.17, 0.5].forEach((x, k) => KIT.etendard(m, x, -0.05 + Math.abs(x) * 0.3, NATIONS[k], 0.24)); },
   arene: (m, ep) => { const P = palDe(ep); box(m, 0.5, 0.006, 0.5, 0xc8b078, 0, 0); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; m.body.cyl(0.008, 0.01, 0.07, 4, P.bois, { x: Math.sin(a) * 0.26, y: Y0, z: Math.cos(a) * 0.26 }); } },
-  fourTuiles: (m, ep) => { for (const [x, z] of [[0.48, 0.28], [-0.48, 0.28]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke', rate: 1.5 }); } },
+  fourTuiles: (m, ep) => { for (const [x, z] of [[0.55, 0.36], [0.62, -0.2]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke', rate: 1.5 }); } },
   parking: (m) => { parking(m, 0, 0.62, Y0, 0, 4); parking(m, 0, -0.62, Y0, 0, 4); },
   stade: (m) => { stade(m); for (let k = 0; k < 6; k++) anime(m, taille(passant(k % 2 ? 0xd8433a : 0x3a6fd8), 0.8), [[-0.25 + (k % 3) * 0.1, -0.14 + (k >> 1) * 0.05], [0.25 - (k % 3) * 0.1, 0.14 - (k >> 1) * 0.05]], 0.06 + k * 0.01, {}, k * 3, Y0 + 0.008); }, // les joueurs
   quaiRomain: (m, ep) => { const P = palDe(ep); box(m, 1.5, 0.04, 0.12, P.pierre, 0, 0.5); eau(m, 1.5, 0.3, 0, 0.72, ep); incruster(m, { body: (kitStyle(ep), KIT.navire('galere')) }, 0.1, 0.72, 0.8, Math.PI / 2); portique(m, ep, 0, 0.12, 0.4, 0.22, 0.1); },
@@ -316,9 +331,9 @@ export const QUARTIERS = [
     moderne: { c: 'n:gratteciel', r: ['-', 'n:gratteciel', null, '-', null, 'n:gratteciel'], d: 'parking' } } },
   { id: 'industrie', nom: 'Zone industrielle', couleur: 0xe0842e, par: {
     gaulois: { n: 'Quartier des artisans', c: 'forge', r: ['potier', 'grenier', 'forge', 'longue', null, 'potier'] },
-    romain: { n: 'Quartier des ateliers', c: 'moulin', r: ['pistrinum', '-', 'insula', null, 'pistrinum', '-'], d: 'fourTuiles' },
-    xviii: { n: 'Quartier des manufactures', c: 'manufacture', r: ['forge', 'scierie', 'tisserand', 'fonderie', 'moulin', null] },
-    empire: { n: 'Quartier des manufactures', c: 'armurerie', r: ['fonderie', 'forge', 'manufacture', 'tisserand', 'scierie', null] },
+    romain: { n: 'Quartier des ateliers', d: ['riviere', 'fourTuiles'], p: [['moulin', XR + 0.151, -0.1, 0.42], ['pistrinum', 0.12, -0.52, 0.3, 0.3], ['pistrinum', 0.3, -0.05, 0.28, -0.4], ['insula', 0.1, 0.45, 0.32, Math.PI]] }, // le moulin à eau sur la rivière (son bief dans le lit)
+    xviii: { n: 'Quartier des manufactures', d: 'riviere', p: [['scierie', XR + 0.16, 0.3, 0.32], ['moulin', 0.12, 0.6, 0.26, 0.4], ['forge', 0.5, 0.3, 0.28, -0.5], ['fonderie', 0.48, -0.38, 0.28, 0.3], ['manufacture', 0.08, -0.08, 0.42, 0.15], ['tisserand', -0.18, -0.52, 0.28, -0.2]] }, // la scierie sur la rivière
+    empire: { n: 'Quartier des manufactures', d: 'riviere', p: [['scierie', XR + 0.16, 0.3, 0.32], ['forge', 0.15, 0.58, 0.28, 0.4], ['fonderie', 0.5, 0.25, 0.28, -0.5], ['manufacture', 0.45, -0.4, 0.3, 0.3], ['armurerie', 0.06, -0.06, 0.4, -0.15], ['tisserand', -0.2, -0.52, 0.28, -0.2]] },
     industrie: { c: 'usine', r: ['haut_fourneau', 'filature', 'fonderie', 'mine_charbon', 'usine', null] },
     moderne: { c: 'm:usine', r: ['m:chimie', 'm:composants', 'm:cartes', 'm:raffinerie', null, 'm:usine'] } } },
   { id: 'divertissement', nom: 'Complexe de divertissement', couleur: 0x5ab84a, par: {
@@ -394,7 +409,7 @@ function construire(q, s, ep, rng) {
     const b = ep === 'moderne' ? geoDe(g => { g.box(0.06, 0.03, 0.2, 0xf0ece4); g.box(0.05, 0.04, 0.06, 0x3a6fd8, { y: 0.03, z: -0.04 }); }) : (kitStyle(ep), taille(KIT.navire('chaloupe'), 1.2));
     anime(m, b, [[-0.65, 0.76], [0.65, 0.76]], 0.03, {}, 5, Y0 - 0.006);
   }
-  if (s.d) DECOR[s.d](m, ep, rng);
+  for (const d of [].concat(s.d || [])) DECOR[d](m, ep, rng);
   let k = 0;
   const poser = (e, x, z, sc, ry) => {
     if (e === '-') return;
@@ -407,7 +422,11 @@ function construire(q, s, ep, rng) {
   const voies = [];
   if (s.rues !== false && (s.c || s.r?.length)) {
     const r0 = s.c === '-' ? 0.4 : 0.2;
-    for (let k = 0; k < 6; k++) { const a = (k + 0.5) * Math.PI / 3, v = [[Math.sin(a) * r0, Math.cos(a) * r0], [Math.sin(a) * 0.88, Math.cos(a) * 0.88]]; rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
+    for (let k = 0; k < 6; k++) { // le bout de chaque rue reste au milieu du bord (pour se raccorder aux routes voisines) ; elle tourne un peu en chemin
+      const a = (k + 0.5) * Math.PI / 3, b = a + (rng() - 0.5) * 0.25, rm = 0.5 + (rng() - 0.5) * 0.1;
+      const pts = [[Math.sin(b) * r0, Math.cos(b) * r0], [Math.sin(b) * rm, Math.cos(b) * rm], [Math.sin(a) * 0.88, Math.cos(a) * 0.88]];
+      for (let i = 1; i < 3; i++) { rue(m, ep, ...pts[i - 1], ...pts[i]); voies.push([pts[i - 1], pts[i]]); }
+    }
     if (s.c !== '-') m.body.hexp(0.24, 0.006, rueDe(ep).c, { y: Y0 });
     for (let k = 0; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3, d = 0.07; garnirRue(m, ep, Math.sin(a) * 0.7 + Math.cos(a) * d, Math.cos(a) * 0.7 - Math.sin(a) * d); }
   } else if (s.rues !== false && s.p?.length) {
@@ -416,14 +435,30 @@ function construire(q, s, ep, rng) {
     for (const [x, z] of pts) { const d = Math.hypot(x, z); if (d < 0.15) continue; const v = [[x, z], [x / d * 0.88, z / d * 0.88]]; rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
   }
   if (s.p) for (const [cle, x, z, sc, ry = 0] of s.p) poser(cle, x, z, sc, ry);
-  if (s.c) poser(s.c, 0, 0, s.cs || 0.42, 0);
+  const J = (d) => (rng() - 0.5) * d; // un peu de désordre : rien n'est aligné au cordeau
+  if (s.c) poser(s.c, J(0.05), J(0.05), (s.cs || 0.42) * (0.95 + J(0.1)), J(0.5));
   const R = s.R || 0.55;
-  (s.r || []).forEach((e, i) => { const a = i * Math.PI / 3; poser(e, Math.sin(a) * R, Math.cos(a) * R, s.rs || 0.32, a + Math.PI); }); // façades tournées vers le centre
+  (s.r || []).forEach((e, i) => { const a = i * Math.PI / 3 + J(e === null ? 0.5 : 0.14), r = R + J(e === null ? 0.16 : 0.08); poser(e, Math.sin(a) * r, Math.cos(a) * r, (s.rs || 0.32) * (0.9 + J(0.2)), a + Math.PI + J(0.6)); }); // façades à peu près tournées vers le centre
   if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
   const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
   circulation(m, ep, voies, rng, ...vif);
   for (const rf of m.roofs) roofProps(m, rf, rng); // les toits des bâtiments natifs : clims, antennes, comme dans la démo
   m.height = Math.max(m.height, ...m.roofs.map(rf => rf.y));
+  return m;
+}
+
+/** Une route entre deux quartiers voisins (une case entre eux) : segments [[x0, z0], [x1, z1]] dans la case, d'un bord à l'autre ;
+ *  la rue de l'époque, des arbres et des lumières sur le bas-côté, des passants et un véhicule. */
+export function liaison(ep, segs, rng) {
+  const m = M(); m.height = 0.2;
+  segs.forEach(([[x0, z0], [x1, z1]], i) => {
+    rue(m, ep, x0, z0, x1, z1);
+    const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L, at = (t, d) => [x0 + (x1 - x0) * t + nx * d, z0 + (z1 - z0) * t + nz * d];
+    for (let k = 0; k < 3; k++) if (rng() < 0.7) arbre(m, ...at(0.15 + k * 0.3 + (rng() - 0.5) * 0.12, (k + i) % 2 ? 0.14 + rng() * 0.1 : -0.14 - rng() * 0.1), ep, rng, 1 + rng() * 0.4);
+    garnirRue(m, ep, ...at(0.5, 0.07));
+  });
+  if (segs.length > 1) m.body.hexp(0.05, 0.005, rueDe(ep).c, { x: segs[0][1][0], y: Y0, z: segs[0][1][1] }); // (le coude)
+  circulation(m, ep, segs, rng, 1, 1);
   return m;
 }
 
