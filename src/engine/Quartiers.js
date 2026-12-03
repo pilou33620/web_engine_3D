@@ -73,8 +73,8 @@ function modeleDe(cle, ep, rng, k, couleur) {
 /** Les bâtiments modernes à l'échelle de la démo ('n:immeuble', 'n:maison', 'n:gratteciel') : dessinés en place, pas en miniature
  *  (les tours vitrées de la démo, moins hautes, pour ne pas écraser les autres quartiers). */
 function natif(m, nom, x, z, ry, rng, k, grand) {
-  if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5);
-  if (nom === 'gratteciel') return tour(m, x, z, Y0, rng, 0.19 + rng() * 0.04, grand ? 1.1 + rng() * 0.4 : 0.8 + rng() * 0.3); // les tours vitrées à bandeaux lumineux de la démo
+  if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5, 0.6); // moins haut que les tours du centre-ville
+  if (nom === 'gratteciel') return tour(m, x, z, Y0, rng, 0.15 + rng() * 0.03, grand ? 0.6 + rng() * 0.25 : 0.45 + rng() * 0.15); // les tours vitrées à bandeaux lumineux de la démo
   if (nom !== 'maison') throw new Error(`Quartiers : modèle natif inconnu ${nom}`);
   const tx = Math.cos(ry) * 0.13, tz = -Math.sin(ry) * 0.13; // deux maisons côte à côte, le long de la rue
   house(m, x + tx, z + tz, ry, rng, Y0); house(m, x - tx, z - tz, ry, rng, Y0);
@@ -91,7 +91,7 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
     return;
   }
   if (ep === 'moderne') { // un petit immeuble à toit plat, un bandeau de fenêtres par étage, plus haut vers le centre
-    const r = Math.hypot(x, z), W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = (r < 0.45 ? 6 : r < 0.62 ? 4 : 2) + Math.floor(rng() * (r < 0.45 ? 4 : 2)), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
+    const r = Math.hypot(x, z), W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = (r < 0.45 ? 4 : r < 0.62 ? 3 : 2) + Math.floor(rng() * 2), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
     const verre = rng() < 0.5, c = (rx, rz) => ({ ...T, x: x + Math.cos(ry) * rx + Math.sin(ry) * rz, z: z - Math.sin(ry) * rx + Math.cos(ry) * rz }); // comme les tours de la démo
     m.body.box(W, H, D, verre ? 0xcfe3ee : 0xf2f2f4, T);
     for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.box(0.006, H, 0.006, verre ? 0xeef4f8 : 0xd6dae2, c(cx * W / 2, cz * D / 2)); // poteaux d'angle
