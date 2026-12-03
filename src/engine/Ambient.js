@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { U } from './shared.js';
 import { makeRng } from './noise.js';
+import { Geo } from './models.js';
+
+const _roll = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 function glowPoints(n, color) {
   const g = new THREE.BufferGeometry();
@@ -27,16 +30,23 @@ export class Ambient {
   constructor(engine) {
     this.e = engine;
     this.enabled = true;
-    // Oiseaux : petit « V » qui bat des ailes (échelle verticale oscillante)
-    const bird = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([
-      0, 0, 0.06, -0.17, 0.05, -0.03, 0, 0, -0.03,
-      0, 0, 0.06, 0, 0, -0.03, 0.17, 0.05, -0.03,
-    ].map(v => v * 0.4), 3)); // (envergure 14 cm : à 34 cm, plus large qu'une maison, ils passaient pour de grands triangles noirs vus de haut)
-    bird.computeVertexNormals();
+    // Oiseaux : des goélands en trois pièces instanciées (corps, aile gauche, aile droite) ; les ailes battent en tournant à l'épaule
+    // et se figent par moments (vol plané), l'oiseau s'incline dans le virage
     this.nFlocks = 3; this.perFlock = 7;
-    this.birds = new THREE.InstancedMesh(bird, new THREE.MeshBasicMaterial({ color: 0x2b2833, side: THREE.DoubleSide }), this.nFlocks * this.perFlock);
-    this.birds.frustumCulled = false;
-    engine.scene.add(this.birds);
+    const n = this.nFlocks * this.perFlock, mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const corps = new Geo()
+      .ball(1, 0xf2f0ea, { sx: 0.011, sy: 0.01, sz: 0.032 }, 1)                       // corps fuselé, blanc
+      .ball(0.009, 0xf6f4ee, { y: 0.004, z: 0.03 }, 1)                                 // tête
+      .cone(0.003, 0.012, 4, 0xf0a63a, { y: 0.004, z: 0.039, rx: Math.PI / 2 })        // bec orangé
+      .add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0.002, -0.02, -0.012, 0.001, -0.045, 0.012, 0.001, -0.045], 3)), 0xd9dcdf); // queue en éventail
+    const aile = (sx) => { // aile effilée, rejetée vers l'arrière, gris clair, pointe noire (sx = −1 : à gauche, +1 : à droite)
+      const P = [[0.006, 0.012], [0.03, 0.012], [0.058, -0.004], [0.072, -0.016], [0.05, -0.016], [0.006, -0.012]].map(([x, z]) => [x * sx, 0, z]);
+      const tri = []; for (let k = 1; k < P.length - 1; k++) tri.push(...P[0], ...P[k], ...P[k + 1]);
+      return new Geo().add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)), (x) => Math.abs(x) > 0.045 ? 0x2b2833 : 0xc9ced4).build();
+    };
+    this.birds = new THREE.InstancedMesh(corps.build(), mat, n);
+    this.ailes = [aile(-1), aile(1)].map(g => new THREE.InstancedMesh(g, mat, n));
+    for (const m of [this.birds, ...this.ailes]) { m.frustumCulled = false; engine.scene.add(m); }
     const rng = makeRng('oiseaux');
     this.flocks = Array.from({ length: this.nFlocks }, () => ({ ph: rng() * 6.28, r: 3 + rng() * 4, h: 2.5 + rng() * 2.5, sp: 0.22 + rng() * 0.15, ox: (rng() - 0.5) * 16, oz: (rng() - 0.5) * 16 }));
     this.off = Array.from({ length: this.nFlocks * this.perFlock }, (_, i) => { const k = i % this.perFlock; return { x: (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.28, z: -Math.ceil(k / 2) * 0.24, ph: rng() * 6.28 }; });
@@ -72,7 +82,7 @@ export class Ambient {
     const on = this.enabled;
     // ── Oiseaux (jour, temps calme)
     const birdsOn = on && night < 0.6 && wet < 0.4 && (W ? W.wind < 0.85 : true);
-    this.birds.visible = birdsOn;
+    this.birds.visible = birdsOn; for (const a of this.ailes) a.visible = birdsOn;
     if (birdsOn) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
       const scale = 0.55 + rig.dist / 110;
@@ -86,14 +96,16 @@ export class Ambient {
           const o = this.off[i];
           const rx = o.x * scale, rz = o.z * scale;
           p.set(cx + rx * hz + rz * hx, f.h + Math.sin(t * 0.8 + o.ph) * 0.2 + rig.dist * 0.02, cz - rx * hx + rz * hz);
-          q.setFromAxisAngle(up, Math.atan2(hx, hz));
-          const flap = Math.sin(t * 11 + o.ph);
-          m4.compose(p, q, s.set(scale, flap * scale, scale));
+          q.setFromAxisAngle(up, Math.atan2(hx, hz)).multiply(_roll.setFromAxisAngle(_Z, -0.28)); // cap, et penché vers l'intérieur du virage
+          m4.compose(p, q, s.set(scale * 1.6, scale * 1.6, scale * 1.6));
           this.birds.setMatrixAt(i, m4);
+          // battement : par rafales, puis ailes tendues en vol plané
+          const plane = Math.max(0, Math.sin(t * 0.35 + o.ph * 3)), batt = Math.sin(t * 9 + o.ph) * 0.65 * (1 - plane) + 0.12;
+          this.ailes.forEach((A, k) => { _m.makeRotationZ(k ? batt : -batt); A.setMatrixAt(i, _m2.multiplyMatrices(m4, _m)); });
         }
         void heading;
       }
-      this.birds.instanceMatrix.needsUpdate = true;
+      this.birds.instanceMatrix.needsUpdate = true; for (const a of this.ailes) a.instanceMatrix.needsUpdate = true;
     }
     const pxScale = e.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(e.camera.fov / 2)));
     // ── Pollen (jour, surtout aux heures dorées)
