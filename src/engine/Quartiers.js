@@ -9,7 +9,8 @@ import { CATALOG, CATEGORIES } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
 import { EAU } from './InstallationsEau.js';
-import './Epoques.js'; // (les bâtiments des époques passées doivent être inscrits avant)
+import { SAISON } from './Epoques.js'; // (les bâtiments des époques passées doivent être inscrits avant)
+import { saisonne } from './Vegetation.js';
 
 const XVIII = ['ancien', 'lumieres', 'empire', 'industrie'];
 const Y0 = 0.022; // le dessus du sol du quartier
@@ -47,9 +48,9 @@ export function incruster(m, src, x, z, s, ry = 0, y = Y0) {
   const Nx = new THREE.Matrix3().getNormalMatrix(Mx);
   for (const k of ['body', 'win', 'neon']) { const g = src[k]; if (g && !(g instanceof Geo && g.empty)) copier(m[k], g instanceof Geo ? g : versGeo(g), Mx, Nx); }
   for (const p of src.parts || []) {
-    const sp = p.speed === 'wind' ? 7 : p.speed === 'windfast' ? 3 : p.speed || 0, tmp = new THREE.Matrix4(), r = new THREE.Matrix4();
-    m.parts.push({ id: 'q' + m.parts.length, geo: p.geo, glow: p.glow, pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o) => {
-      let L;
+    const tmp = new THREE.Matrix4(), r = new THREE.Matrix4();
+    m.parts.push({ id: 'q' + m.parts.length, geo: p.geo, glow: p.glow, pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o, vent = 0.4) => {
+      let L; const sp = p.speed === 'wind' ? 2 + vent * 14 : p.speed === 'windfast' ? 0.6 + vent * 6 : p.speed || 0; // (comme Buildings.update : les pales suivent le vent)
       if (p.move) L = p.move(t, tmp);
       else { L = tmp.makeTranslation(p.pivot[0], p.pivot[1], p.pivot[2]); const a = t * sp; L.multiply(p.axis === 'z' ? r.makeRotationZ(a) : p.axis === 'x' ? r.makeRotationX(a) : r.makeRotationY(a)); }
       return o.multiplyMatrices(Mx, L);
@@ -132,7 +133,8 @@ function arbre(m, x, z, ep, rng, s = 1) {
   const P = palDe(ep);
   if (ep === 'romain' && rng() < 0.6) { m.body.cyl(0.006, 0.008, 0.03 * s, 4, 0x6a4a2e, { x, y: Y0, z }); m.body.cone(0.03 * s, 0.17 * s, 6, 0x3e5e30, { x, y: Y0 + 0.02 * s, z }); return; } // cyprès
   m.body.cyl(0.007 * s, 0.01 * s, 0.06 * s, 4, 0x7a5236, { x, y: Y0, z });
-  m.body.ball(0.055 * s, rng.pick ? rng.pick([P.feuille, 0x7fa83c, 0x5a8a36]) : P.feuille, { x, y: Y0 + 0.09 * s, z });
+  const [c, k] = saisonne('round', { color: rng.pick ? rng.pick([P.feuille, 0x7fa83c, 0x5a8a36]) : P.feuille, dx: x, dz: z, s }, SAISON.v); // le feuillage suit la saison, comme la végétation de la carte
+  m.body.ball(0.055 * s * k, c, { x, y: Y0 + 0.09 * s, z });
 }
 /** Le long d'une rue : une lumière de l'époque et un arbre. */
 function garnirRue(m, ep, x, z) {

@@ -274,7 +274,7 @@ export class Buildings {
         const sp = d.speed === 'wind' ? 2 + wind * 14 : d.speed === 'windfast' ? 0.6 + wind * 6 : d.speed;
         m.list.forEach((it, i) => {
           this.baseMatrix(it, m4);
-          if (d.move) { p.inst.setMatrixAt(i, m4.multiply(d.move(t + it.phase, rm))); return; } // mouvement propre à la pièce
+          if (d.move) { p.inst.setMatrixAt(i, m4.multiply(d.move(t + it.phase, rm, wind))); return; } // mouvement propre à la pièce
           pm.makeTranslation(d.pivot[0], d.pivot[1], d.pivot[2]);
           const a = t * sp + it.phase;
           if (d.axis === 'z') rm.makeRotationZ(a); else if (d.axis === 'x') rm.makeRotationX(a); else rm.makeRotationY(a);

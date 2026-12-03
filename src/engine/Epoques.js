@@ -31,7 +31,8 @@ export function teinter(engine, type, couleur) {
   return id;
 }
 /** La saison (0 hiver … 3 automne) : le terrain et la végétation la suivent (Terrain, Vegetation) ; les modèles sont réassemblés. */
-export function setSaison(engine, s) { engine.terrain?.setSeason?.(s); engine.vegetation?.setSeason?.(s); engine.buildings.resetModels(); }
+export const SAISON = { v: 2 }; // (lue par les modèles qui ont des arbres : les quartiers)
+export function setSaison(engine, s) { SAISON.v = s; engine.terrain?.setSeason?.(s); engine.vegetation?.setSeason?.(s); engine.buildings.resetModels(); }
 
 Object.assign(CATEGORIES, { habitat: 'Habitat', ressources: 'Ressources', artisanat: 'Artisanat', commerce: 'Commerce', services: 'Services', militaire: 'Militaire', admin: 'Expansion', batiments: 'Bâtiments', armee: 'Armée', agents: 'Agents', defense: 'Défense' });
 
@@ -89,7 +90,7 @@ for (const { id: ep, palier } of EPOQUES) {
   GENRES.forEach((genre, k) => troupe('ennemi_' + genre, { name: D.ennemis[k], cat: 'defense' }));
 }
 
-/** Peuple la carte pour une époque passée : une capitale où chaque bâtiment de l'époque est posé une fois, ses chemins, ses armées,
+/** Peuple la carte pour une époque passée : une capitale où chaque quartier de l'époque est posé une fois, ses chemins,
  *  puis le monde vivant (engine.anciens) : remparts, fort assiégé, flottes, espion, agents, tours de défense. */
 export function populateEpoque(engine, rng, epoque) {
   const { grid, buildings: B, roads } = engine;
@@ -107,8 +108,8 @@ export function populateEpoque(engine, rng, epoque) {
   for (const d of [0, 2, 4]) { const r = [T]; let cur = T; for (let s = 0; s < 5; s++) { const nx = cur.n[d]; if (!plat(nx) || Math.abs(nx.h - cur.h) > 0.3) break; nx.road = true; r.push(cur = nx); } routes.push(r); }
   const libres = grid.within(T, 12).filter(c => plat(c) && !c.road && c !== T).sort((a, b) => hexDistance(a, T) - hexDistance(b, T) + (rng() - 0.5));
   const prendre = pred => { const i = libres.findIndex(pred); return i >= 0 ? libres.splice(i, 1)[0] : null; };
-  const ere = EPOQUES.find(x => x.id === epoque), types = typesDe(epoque).filter(id => !['defense', 'agents', 'quartiers'].includes(CATALOG[id].cat));
-  const mairie = types.find(id => /_(hotel|chef|forum)$/.test(id)), troupes = id => /armee/.test(CATALOG[id].cat + id);
+  const ere = EPOQUES.find(x => x.id === epoque), types = typesDe(epoque).filter(id => CATALOG[id].cat === 'quartiers'); // la ville n'est faite que de quartiers
+  const mairie = types.find(id => /_q_centre$/.test(id));
   // les ouvrages du monde vivant d'abord : ils gardent leurs cases (et celles du camp de siège autour du fort)
   const defense = routes.slice().sort((a, b) => b.length - a.length)[0];
   for (const c of defense.slice(1)) for (const n of c.n) if (plat(n) && !n.road && n !== T && hexDistance(n, T) > 1) { n.reserve = true; }
@@ -117,15 +118,10 @@ export function populateEpoque(engine, rng, epoque) {
   const agents = prendre(c => !c.reserve && hexDistance(c, T) === 2);
   if (agents) agents.reserve = true;
   const poser = (id, pred = () => true) => { const c = prendre(c => !c.reserve && pred(c) && B.canPlace(c, id)); if (c) B.add(c, id, { animate: false, rng }); return c; };
-  if (mairie) B.add(T, mairie, { animate: false, rng, variant: 4 });
-  const agricole = id => CATALOG[id].lien === 'champ';
-  for (const id of types) if (id !== mairie && !troupes(id) && !agricole(id)) poser(id);
-  // les exploitations agricoles : groupées en un terroir, au bord de la ville, pour que leurs champs se touchent
-  const coeur = libres.find(c => !c.reserve && c.n.filter(n => libres.includes(n)).length >= 5) || libres[0];
-  if (coeur) libres.sort((a, b) => hexDistance(a, coeur) - hexDistance(b, coeur));
-  for (const id of types) if (agricole(id)) poser(id);
-  libres.sort((a, b) => hexDistance(a, T) - hexDistance(b, T));
-  for (const id of types) if (troupes(id)) poser(id, c => hexDistance(c, T) > 2); // les armées campent hors les murs
+  if (mairie) B.add(T, mairie, { animate: false, rng });
+  // de proche en proche depuis les chemins : les quartiers se touchent et se raccordent par leurs rues
+  const tient = c => c.n.some(n => n && (n.road || n.building) && Math.abs(n.h - c.h) < 0.05);
+  for (const id of types) if (id !== mairie) poser(id, tient) || poser(id);
   // la mer devant la ville : trois mouillages, du plus proche au plus loin
   const eau = grid.within(T, 14).filter(c => c.h < -0.3 && c.n.every(n => n && n.h < 0)).sort((a, b) => hexDistance(a, T) - hexDistance(b, T));
   const mer = [eau[0], eau.find(c => hexDistance(c, eau[0]) >= 3), eau.find(c => hexDistance(c, eau[0]) >= 6)].filter(Boolean);

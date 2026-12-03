@@ -12,7 +12,7 @@ import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
-import { EPOQUES } from '../engine/Epoques.js';
+import { EPOQUES, setSaison } from '../engine/Epoques.js';
 import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
 
@@ -105,6 +105,10 @@ EPOQUES.forEach((ep, j) => { const b = document.createElement('button'); b.textC
 const tout = document.createElement('button'); tout.textContent = 'Tout'; tout.onclick = () => e.rig.focus(grid.cx, grid.cz, 95); barre.prepend(tout);
 let nuit = false; $('#nuit').onclick = () => { nuit = !nuit; e.ambiance.setHour?.(nuit ? 22 : 11); $('#nuit').textContent = nuit ? 'Jour' : 'Nuit'; };
 e.ambiance.setHour?.(11);
+// météo et saison : un bouton chacun, qui passe à la suivante
+const tourne = (id, noms, f) => { let k = 0; $(id).onclick = () => { k = (k + 1) % noms.length; $(id).textContent = noms[k][1]; f(noms[k][0]); }; };
+tourne('#meteo', [['clair', 'Clair'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['neige', 'Neige'], ['brume', 'Brume'], ['tempete', 'Tempête']], id => e.weather.set(id));
+tourne('#saison', [[2, 'Été'], [3, 'Automne'], [0, 'Hiver'], [1, 'Printemps']], s => setSaison(e, s));
 e.rig.bulle(); // bulle d'orientation : tourner / incliner, toucher pour la vue de haut
 e.rig.maxDist = 140; e.rig.bounds = grid.extent;
 const ere = Number(new URLSearchParams(location.search).get('ere'));

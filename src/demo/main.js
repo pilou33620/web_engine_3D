@@ -24,6 +24,7 @@ import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
+const typesPalette = (ep) => typesDe(ep).filter(id => CATALOG[id].cat === 'quartiers'); // on ne bâtit plus que des quartiers (les bâtiments seuls restent dans le moteur : les quartiers en sont faits)
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
@@ -125,7 +126,7 @@ function thumbnails() {
   cv.width = cv.height = size; const ctx = cv.getContext('2d'); const img = ctx.createImageData(size, size);
   const out = {};
   const r = e.renderer, prevTM = r.toneMapping;
-  for (const id of typesDe(epoque)) {
+  for (const id of typesPalette(epoque)) {
     const m = e.buildings.model(id, 0);
     if (!m._geo) e.buildings._ensure(id, 0, 0);
     const mats = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
@@ -190,7 +191,7 @@ function setMode(mode) {
 }
 
 function buildTray(thumbs) {
-  const types = typesDe(epoque), cats = [...new Set(types.map(id => CATALOG[id].cat))];
+  const types = typesPalette(epoque), cats = [...new Set(types.map(id => CATALOG[id].cat))];
   if (!types.includes(currentType)) { currentCat = cats[0]; currentType = types[0]; }
   $('#tray-tabs').innerHTML = cats.map(c => `<button class="tab" data-cat="${c}" aria-pressed="${c === currentCat}">${CATEGORIES[c]}</button>`).join('');
   const render = () => {
