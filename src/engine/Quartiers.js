@@ -55,7 +55,7 @@ export function incruster(m, src, x, z, s, ry = 0, y = Y0) {
       return o.multiplyMatrices(Mx, L);
     } });
   }
-  for (const em of src.emitters || []) { _v.set(em.x, em.y, em.z).applyMatrix4(Mx); m.emitters.push({ ...em, x: _v.x, y: _v.y, z: _v.z, rate: em.rate * 0.2 }); } // (moins de fumée : les bâtiments sont petits et nombreux)
+  for (const em of src.emitters || []) { _v.set(em.x, em.y, em.z).applyMatrix4(Mx); m.emitters.push({ ...em, x: _v.x, y: _v.y, z: _v.z, rate: em.rate * 0.3, type: ['steam', 'smoke', 'dark'].includes(em.type) ? em.type + '_q' : em.type }); } // (des fumées à l'échelle des miniatures)
   m.height = Math.max(m.height, y + (src.height || 0.5) * s);
 }
 
@@ -86,7 +86,8 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
   const P = palDe(ep), w = 0.056 + rng() * 0.008, d = 0.045 + rng() * 0.006, h = 0.032 + rng() * 0.03, t = { x, y: Y0, z, ry };
   if (entrepot) {
     m.body.box(w * 1.5, h * 0.8, d * 1.3, rng() < 0.5 ? P.mur : 0xa8a49c, t);
-    m.body.box(w * 1.5 + 0.008, 0.006, d * 1.3 + 0.008, P.toit, { ...t, y: Y0 + h * 0.8 });
+    if (ep === 'industrie' || ep === 'moderne') m.body.box(w * 1.5 + 0.008, 0.006, d * 1.3 + 0.008, P.toit, { ...t, y: Y0 + h * 0.8 });
+    else m.body.roof(w * 1.5 + 0.01, d * 1.3 + 0.01, 0.03, P.toit, { ...t, y: Y0 + h * 0.8 }); // (halle ou longue maison : chaume, tuiles, ardoise)
     if (ep === 'industrie' && rng() < 0.4) m.body.cyl(0.008, 0.01, 0.12, 6, 0x8a4a3a, { x: x + 0.03, y: Y0, z });
     return;
   }
@@ -104,7 +105,7 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
   if (ep === 'gaulois') { m.body.cyl(w * 0.45, w * 0.5, h * 0.7, 8, P.mur, t); m.body.cone(w * 0.6, w * 0.75, 8, P.toit, { ...t, y: Y0 + h * 0.7 }); return; }
   const teinte = (c, k) => new THREE.Color(c).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.1, (rng() - 0.5) * k).getHex(); // des voisines, pas des jumelles
   m.body.box(w, h, d, teinte(P.mur, 0.12), t);
-  if (ep === 'moderne') m.body.box(w + 0.008, 0.006, d + 0.008, teinte(P.toit, 0.1), { ...t, y: Y0 + h });
+  if (ep === 'ancien') { m.body.roof(w + 0.012, d + 0.012, 0.045, teinte(0x9a5236, 0.12), { ...t, y: Y0 + h }); m.body.box(w + 0.002, 0.004, d + 0.002, 0x5b3a1e, { ...t, y: Y0 + h * 0.5 }); } // 1700 : tuiles brunes, toit pentu, sablière de colombage
   else m.body.roof(w + 0.01, d + 0.01, 0.035, teinte(P.toit, 0.12), { ...t, y: Y0 + h });
   m.win.box(w * 0.7, 0.008, d + 0.003, 0xffe2a8, { ...t, y: Y0 + h * 0.55 });
   m.body.box(0.01, 0.016, d + 0.004, 0x5b3a1e, t); // la porte
@@ -113,6 +114,15 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
 /** Distance d'un point à un segment. */
 const dSeg = (x, z, [[x0, z0], [x1, z1]]) => { const dx = x1 - x0, dz = z1 - z0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * k, z - z0 - dz * k); };
 const REMPLIT = ['riviere', 'fourTuiles', 'drapeaux', 'mats', 'gardes', 'palissade']; // les décors qui laissent la place à des petits bâtiments autour
+const pres = (...c) => (x, z) => c.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
+/** Les décors qui gardent une zone pour eux (x, z → réservé) : on remplit autour. */
+const ZONES = {
+  menhirs: pres([0, 0.5, 0.22]), autel: pres([0, 0.5, 0.12]), parking: pres([0, 0.62, 0.26], [0, -0.62, 0.26]), manege: pres([0, -0.55, 0.16]),
+  fontaineRomaine: (x, z) => Math.abs(x) < 0.22 && Math.abs(z - 0.55) < 0.14, canal: (x, z) => Math.abs(z) < 0.27, barrage: (x, z) => Math.abs(x) < 0.3,
+  arcadesPierre: (x, z) => Math.abs(z + 0.2) < 0.08, conduiteBois: (x, z) => Math.abs(z + 0.1) < 0.05 || pres([-0.35, 0.12, 0.16], [0.35, 0.05, 0.1])(x, z),
+  bains: (x, z) => z > 0.04 && Math.abs(x) < 0.4, bassinThermes: (x, z) => z > 0.24 && Math.abs(x) < 0.36,
+  baseModerne: pres([0.45, 0.28, 0.22], [0, -0.55, 0.22], [-0.45, 0.28, 0.2], [0.42, -0.32, 0.17]),
+};
 
 // ── Petits décors dessinés ici ───────────────────────────────
 const box = (m, w, h, d, c, x, z, y = Y0, ry = 0) => m.body.box(w, h, d, c, { x, y, z, ry });
@@ -224,7 +234,7 @@ const DECOR = {
   gradinsBois: (m, ep) => { gradins(m, ep, 0, -0.05, 0.36, 4, palDe(ep).bois); kitStyle(ep); KIT.feu(m, 0, 0.18); },
   assemblee: (m, ep) => { gradins(m, ep, 0, 0.3, 0.28, 3, palDe(ep).bois); kitStyle(ep); [-0.5, -0.17, 0.17, 0.5].forEach((x, k) => KIT.etendard(m, x, -0.05 + Math.abs(x) * 0.3, NATIONS[k], 0.24)); },
   arene: (m, ep) => { const P = palDe(ep); box(m, 0.5, 0.006, 0.5, 0xc8b078, 0, 0); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; m.body.cyl(0.008, 0.01, 0.07, 4, P.bois, { x: Math.sin(a) * 0.26, y: Y0, z: Math.cos(a) * 0.26 }); } },
-  fourTuiles: (m, ep) => { for (const [x, z] of [[0.55, 0.36], [0.62, -0.2]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke', rate: 1.5 }); } },
+  fourTuiles: (m, ep) => { for (const [x, z] of [[0.55, 0.36], [0.62, -0.2]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke_q', rate: 1.5 }); } },
   parking: (m) => { parking(m, 0, 0.62, Y0, 0, 4); parking(m, 0, -0.62, Y0, 0, 4); },
   stade: (m) => { stade(m); for (let k = 0; k < 6; k++) anime(m, taille(passant(k % 2 ? 0xd8433a : 0x3a6fd8), MOB), [[-0.25 + (k % 3) * 0.1, -0.14 + (k >> 1) * 0.05], [0.25 - (k % 3) * 0.1, 0.14 - (k >> 1) * 0.05]], 0.06 + k * 0.01, {}, k * 3, Y0 + 0.008); }, // les joueurs
   quaiRomain: (m, ep) => { const P = palDe(ep); box(m, 1.5, 0.04, 0.12, P.pierre, 0, 0.5); eau(m, 1.5, 0.3, 0, 0.72, ep); incruster(m, { body: (kitStyle(ep), KIT.navire('galere')) }, 0.1, 0.72, 0.8, Math.PI / 2); portique(m, ep, 0, 0.12, 0.4, 0.22, 0.1); },
@@ -250,14 +260,14 @@ const DECOR = {
     m.body.cyl(0.03, 0.04, 0.34, 8, 0xe8e6e0, { x: -0.5, y: Y0, z: -0.25 }); m.win.cyl(0.06, 0.05, 0.05, 8, 0x9fdcea, { x: -0.5, y: Y0 + 0.34, z: -0.25 }); m.body.cyl(0.065, 0.065, 0.01, 8, 0x5a5a62, { x: -0.5, y: Y0 + 0.39, z: -0.25 });
     hangar(m, 0.0, -0.5, 0.28, 0.3);
   },
-  fuseeSurPas: (m) => { const r = vehicleGeo('fusee'); incruster(m, { body: r.body }, 0, 0.15, 0.6 * 1.5, 0, Y0 + 0.05); anime(m, vehicule('moderne', 2), [[-0.45, -0.25], [-0.1, 0.0]], 0.04); },
+  fuseeSurPas: (m) => { const r = vehicleGeo('fusee'); incruster(m, { body: r.body }, 0, 0.15, 0.36 * 1.5, 0, Y0 + 0.03); anime(m, vehicule('moderne', 2), [[-0.45, -0.25], [-0.1, 0.0]], 0.04); },
   conduiteBois: (m, ep) => { arcades(m, ep, -0.1, 8, 0.16, palDe(ep).bois, true); kitStyle(ep); KIT.tonneaux(m, 0.35, 0.05, 3); bassin(m, ep, -0.35, 0.12, 0.16, 0.12); },
   fontaineRomaine: (m, ep) => bassin(m, ep, 0, 0.55, 0.3, 0.14),
-  arcadesPierre: (m, ep) => arcades(m, ep, -0.2, 7, 0.26),
+  arcadesPierre: (m, ep) => arcades(m, ep, -0.2, 9, 0.17),
   canal: (m, ep) => canal(m, ep),
   barrage: (m, ep) => barrage(m, ep),
   foret: (m, ep, rng) => {
-    for (let k = 0; k < 26; k++) { const a = rng() * 6.283, r = 0.15 + Math.sqrt(rng()) * 0.65, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) < 0.55 && Math.abs(z) < 0.45 && ep !== 'gaulois' && ep !== 'romain' && Math.abs(x - (ep === 'moderne' ? 0.25 : 0)) < 0.2) continue; arbre(m, x, z, ep, rng, 1.2 + rng() * 0.6); }
+    for (let k = 0; k < 40; k++) { const a = rng() * 6.283, r = 0.15 + Math.sqrt(rng()) * 0.65, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) < 0.55 && Math.abs(z) < 0.45 && ep !== 'gaulois' && ep !== 'romain' && Math.abs(x - (ep === 'moderne' ? 0.25 : 0)) < 0.2) continue; arbre(m, x, z, ep, rng, 1.2 + rng() * 0.6); }
     rue(m, 'gaulois', -0.85, 0.1, -0.3, 0.05, 0.05); rue(m, 'gaulois', -0.3, 0.05, 0.1, -0.35, 0.05); rue(m, 'gaulois', 0.1, -0.35, 0.55, -0.6, 0.05); // le sentier
     for (let k = 0; k < 2; k++) anime(m, taille(CERF(), MOB), tour6(0.32 + k * 0.12, k ? 1 : -1), 0.02, { loop: true }, k * 9);
     if (ep === 'gaulois') menhirs(m, ep, 0, 0, 0.12, 5);
@@ -338,8 +348,9 @@ const NAGEUR = (c) => geoDe(g => { g.ball(0.008, 0xf0c8a0); g.box(0.02, 0.004, 0
 // ── Les quartiers ────────────────────────────────────────────
 // Pour chaque époque (xviii : 1700 à 1816, sauf si l'époque a sa propre ligne) :
 //   c : bâtiment du centre ('-' : rien), r : les six places autour (null : arbre et lumière, '-' : rien), p : [clé, x, z, échelle, rot] à la main,
-//   d : décor (DECOR), n : nom d'époque, cs / rs / R : échelles du centre, de la couronne, rayon de la couronne.
+//   d : décor (DECOR), v : rues en plus [[x0, z0], [x1, z1]], vert : des arbres au lieu de maisons, n : nom d'époque, cs / rs / R : échelles du centre, de la couronne, rayon de la couronne.
 //   Une place peut être { k, v, col } : variante, couleurs d'un royaume.
+const QUAIS = [[[-0.8, -0.3], [0.8, -0.3]], [[-0.8, 0.3], [0.8, 0.3]]]; // les deux rues de quai le long du canal
 export const QUARTIERS = [
   { id: 'centre', nom: 'Centre-ville', couleur: 0xd8b04a, par: {
     gaulois: { n: 'Cœur de l’oppidum', c: { k: 'chef', v: 4 }, r: ['hutte', 'longue', 'grenier', 'marcheG', 'hutte', 'taverne'] },
@@ -366,7 +377,7 @@ export const QUARTIERS = [
     gaulois: { n: 'Marché de l’oppidum', etals: true, c: 'marcheG', r: ['grenier', 'potier', 'taverne', 'hutte', 'grenier', null] },
     romain: { n: 'Quartier marchand', etals: true, c: 'macellum', r: ['pistrinum', 'insula', 'domus', 'insula', null, 'pistrinum'] },
     xviii: { n: 'Quartier de la bourse', etals: true, c: 'banque', r: ['marche', 'comptoir', 'entrepot', 'douane', 'grenier', null] },
-    moderne: { c: 'n:gratteciel', r: ['-', 'n:gratteciel', null, '-', null, 'n:gratteciel'], d: 'parking' } } },
+    moderne: { c: 'n:gratteciel', r: ['-', 'n:gratteciel', 'n:immeuble', '-', 'n:immeuble', 'n:gratteciel'], d: 'parking' } } },
   { id: 'industrie', nom: 'Zone industrielle', couleur: 0xe0842e, par: {
     gaulois: { n: 'Quartier des artisans', c: 'forge', r: ['potier', 'grenier', 'forge', 'longue', null, 'potier'] },
     romain: { n: 'Quartier des ateliers', d: ['riviere', 'fourTuiles'], p: [['moulin', XR + 0.151, -0.1, 0.42], ['pistrinum', 0.12, -0.52, 0.3, 0.3], ['pistrinum', 0.3, -0.05, 0.28, -0.4], ['insula', 0.1, 0.45, 0.32, Math.PI]] }, // le moulin à eau sur la rivière (son bief dans le lit)
@@ -377,7 +388,7 @@ export const QUARTIERS = [
   { id: 'divertissement', nom: 'Complexe de divertissement', couleur: 0x5ab84a, par: {
     gaulois: { n: 'Arène des jeux', c: '-', d: 'arene', r: ['taverne', null, 'marcheG', null, 'taverne', null], R: 0.6 },
     romain: { n: 'Amphithéâtre', c: 'amphi', cs: 0.5, R: 0.66, rs: 0.26, r: [null, 'insula', null, 'pistrinum', null, 'insula'] },
-    xviii: { n: 'Jardins et guinguettes', c: 'jardin', r: ['taverne', 'statue', 'fontaine', '-', 'taverne', null], d: 'manege' },
+    xviii: { n: 'Jardins et guinguettes', vert: true, c: 'jardin', r: ['taverne', 'statue', 'fontaine', '-', 'taverne', null], d: 'manege' },
     moderne: { n: 'Complexe sportif (stade)', c: '-', d: 'stade', r: [], rues: false } } },
   { id: 'port', nom: 'Port', couleur: 0x3a7fd8, cote: true, par: {
     gaulois: { n: 'Port de pêche', p: [['pecheurs', 0, 0.28, 0.5], ['hutte', -0.45, -0.3, 0.32], ['grenier', 0.45, -0.3, 0.32], ['hutte', 0, -0.6, 0.3]] },
@@ -395,12 +406,12 @@ export const QUARTIERS = [
     industrie: { n: 'Parc d’aérostation', d: 'aerostation', p: [['caserne', 0, -0.58, 0.3]] },
     moderne: { rues: 'acces', d: 'aeroport', p: [['n:immeuble', 0.5, -0.45]] } } },
   { id: 'spatioport', nom: 'Spatioport', couleur: 0x3a3a5a, par: {
-    moderne: { rues: 'acces', d: 'fuseeSurPas', p: [['m:fusee', 0, 0.15, 0.6], ['m:dome', -0.5, -0.42, 0.28], ['m:antennes', 0.5, -0.42, 0.28]] } } },
+    moderne: { rues: 'acces', d: 'fuseeSurPas', p: [['m:fusee', 0, 0.15, 0.36], ['m:dome', -0.5, -0.42, 0.28], ['m:antennes', 0.5, -0.42, 0.28]] } } },
   { id: 'aqueduc', nom: 'Aqueduc', couleur: 0x3ac0c8, par: {
     gaulois: { n: 'Conduite d’eau', d: 'conduiteBois', p: [['hutte', -0.45, 0.42, 0.3], ['grenier', 0.45, 0.42, 0.3]] },
-    romain: { d: 'fontaineRomaine', p: [['aqueduc', 0, -0.08, 0.8]] },
+    romain: { d: 'fontaineRomaine', p: [['aqueduc', 0, -0.08, 0.62], ['domus', -0.58, 0.4, 0.28, 0.4], ['insula', 0.58, 0.4, 0.28, -0.4]] },
     xviii: { n: 'Aqueduc et fontaines', d: 'arcadesPierre', p: [['fontaine', 0, 0.42, 0.32], ['puits', -0.5, 0.32, 0.26], ['maison_pierre', 0.5, 0.32, 0.28]] },
-    moderne: { n: 'Château d’eau et réseau', p: [['w:chateau', 0, 0, 0.5], ['w:pompage', -0.48, 0.3, 0.32], ['w:potab', 0.48, -0.3, 0.34]] } } },
+    moderne: { n: 'Château d’eau et réseau', p: [['w:chateau', 0, 0, 0.5], ['w:pompage', -0.48, 0.3, 0.32], ['w:potab', 0.48, -0.3, 0.34], ['w:reservoir', 0.42, 0.42, 0.3], ['n:immeuble', -0.42, -0.45]] } } },
   { id: 'residentiel', nom: 'Quartier résidentiel', couleur: 0x9ad06a, par: {
     gaulois: { n: 'Village', c: 'longue', r: ['hutte', 'hutte', 'hutte', 'hutte', 'hutte', 'hutte'] },
     romain: { n: 'Quartier d’insulae', c: 'insula', r: ['domus', 'domus', 'insula', 'villa', 'domus', 'insula'] },
@@ -419,13 +430,13 @@ export const QUARTIERS = [
     xviii: { n: 'Quartier des ambassades', c: 'jardin', r: [{ k: 'hotel_particulier', col: '#c0392b' }, 'fontaine', { k: 'hotel_particulier', col: '#2a8a4a' }, null, { k: 'hotel_particulier', col: '#e0b020' }, null] },
     moderne: { c: 'n:gratteciel', r: ['n:immeuble', null, 'n:immeuble', null, 'n:immeuble', null], d: 'mats' } } },
   { id: 'canal', nom: 'Canal', couleur: 0x3a9ad0, par: {
-    romain: { n: 'Fossa (canal romain)', rues: 'acces', d: 'canal', p: [['domus', -0.45, -0.45, 0.3], ['insula', 0.45, 0.45, 0.3], ['macellum', 0.45, -0.45, 0.3]] },
-    xviii: { n: 'Canal à écluse', rues: 'acces', d: 'canal', p: [['entrepot', -0.45, -0.45, 0.3], ['taverne', 0.45, 0.45, 0.3], ['maison_pierre', 0.45, -0.45, 0.28]] },
-    moderne: { rues: 'acces', d: 'canal', p: [['n:immeuble', -0.45, -0.45], ['m:usine', 0.45, -0.45, 0.3], ['n:immeuble', 0.45, 0.45]] } } },
+    romain: { n: 'Fossa (canal romain)', rues: 'acces', d: 'canal', v: QUAIS, p: [['domus', -0.45, -0.45, 0.3], ['insula', 0.45, 0.45, 0.3], ['macellum', 0.45, -0.45, 0.3]] },
+    xviii: { n: 'Canal à écluse', rues: 'acces', d: 'canal', v: QUAIS, p: [['entrepot', -0.45, -0.45, 0.3], ['taverne', 0.45, 0.45, 0.3], ['maison_pierre', 0.45, -0.45, 0.28]] },
+    moderne: { rues: 'acces', d: 'canal', v: QUAIS, p: [['n:immeuble', -0.45, -0.45], ['m:usine', 0.45, -0.45, 0.3], ['n:immeuble', 0.45, 0.45]] } } },
   { id: 'barrage', nom: 'Barrage', couleur: 0x6a8aa0, par: {
-    romain: { n: 'Barrage romain', rues: 'acces', d: 'barrage', p: [['moulin', 0.48, 0.4, 0.32]] },
-    xviii: { n: 'Barrage et moulins', rues: 'acces', d: 'barrage', p: [['scierie', 0.48, 0.4, 0.3], ['forge', -0.48, 0.4, 0.3]] },
-    moderne: { n: 'Barrage hydroélectrique', p: [['e:barrage', 0, 0, 0.9]] } } },
+    romain: { n: 'Barrage romain', rues: 'acces', d: 'barrage', p: [['moulin', 0.48, 0.4, 0.32], ['domus', -0.52, 0.35, 0.3], ['insula', -0.52, -0.35, 0.3], ['pistrinum', 0.52, -0.35, 0.28]] },
+    xviii: { n: 'Barrage et moulins', rues: 'acces', d: 'barrage', p: [['scierie', 0.48, 0.4, 0.3], ['forge', -0.48, 0.4, 0.3], ['maison_pierre', 0.52, -0.38, 0.28], ['entrepot', -0.52, -0.38, 0.3]] },
+    moderne: { n: 'Barrage hydroélectrique', p: [['e:barrage', 0, 0, 0.72]] } } },
   { id: 'reserve', nom: 'Réserve naturelle', couleur: 0x3a8a3a, par: {
     gaulois: { n: 'Forêt sacrée', d: 'foret', p: [] },
     romain: { n: 'Bois sacré (lucus)', d: 'foret', p: [] },
@@ -451,12 +462,12 @@ function construire(q, s, ep, rng) {
   for (const d of [].concat(s.d || [])) if (d !== centre) DECOR[d](m, ep, rng);
   let k = 0;
   const pris = []; // ce qui occupe le sol (x, z, rayon), pour les petits bâtiments de remplissage
-  const poser = (e, x, z, sc, ry, grand) => {
-    pris.push([x, z, e === null ? 0.1 : e === '-' ? 0.24 : typeof e === 'string' && e.startsWith('n:') ? 0.22 : sc * 0.6]);
+  const poser = (e, x, z, sc, ry, princ) => {
+    pris.push([x, z, (e === null ? 0.1 : e === '-' ? 0.24 : typeof e === 'string' && e.startsWith('n:') ? 0.22 : sc * 0.6) + (princ ? 0.07 : 0)]); // (le principal garde une petite place autour de lui)
     if (e === '-') return;
     if (e === null) return garnir(m, x, z, ep, rng);
     if (typeof e === 'string' && e.startsWith('d:')) { const t = M(); DECOR[e.slice(2)](t, ep, rng); return incruster(m, t, x, z, sc, ry); }
-    if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++, grand);
+    if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++, q.id === 'centre'); // (les plus hautes tours au centre-ville)
     const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col);
     incruster(m, src, x, z, sc, ry, Y0 - (src.usesPlot ? 0.035 * sc : 0));
   };
@@ -476,6 +487,7 @@ function construire(q, s, ep, rng) {
     if (s.rues !== 'acces') for (let i = 1; i < pts.length; i++) { rue(m, ep, ...pts[i - 1], ...pts[i]); voies.push([pts[i - 1], pts[i]]); }
     for (const [x, z] of pts) { const d = Math.hypot(x, z); if (d < 0.15) continue; const v = [[x, z], [x / d * 0.88, z / d * 0.88]]; rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
   }
+  for (const v of s.v || []) { rue(m, ep, ...v[0], ...v[1]); voies.push(v); }
   if (s.p) for (const [cle, x, z, sc, ry = 0] of s.p) poser(cle, x, z, sc, ry);
   const J = (d) => (rng() - 0.5) * d; // un peu de désordre : rien n'est aligné au cordeau
   // pas de bâtiment au milieu : le principal (s.c, ou le monument central) prend un des six secteurs entre les rues, de préférence
@@ -490,7 +502,7 @@ function construire(q, s, ep, rng) {
   r.forEach((e, i) => {
     const a = i * Math.PI / 3 + J(e === null ? 0.5 : 0.14);
     if (i === ip) {
-      const sc = Math.min(s.cs || 0.42, centre ? 0.62 : 0.4) * (seul ? 1 : 0.8), rp = seul ? R : 0.42;
+      const sc = Math.min(s.cs || 0.42, centre ? 0.62 : 0.4) * (seul ? 1.15 : 0.85), rp = seul ? R : 0.42;
       poser(princ, Math.sin(a) * rp, Math.cos(a) * rp, sc, a + Math.PI + J(0.3), true);
       if (seul) return;
       poser(e, Math.sin(a) * 0.72, Math.cos(a) * 0.72, (s.rs || 0.32) * 0.75, a + Math.PI + J(0.6)); return;
@@ -499,17 +511,22 @@ function construire(q, s, ep, rng) {
   });
   if (princ && !r.length) poser(princ, J(0.05), J(0.05), s.cs || 0.42, J(0.5), true); // (un quartier sans couronne : son seul bâtiment)
   // remplir : des petits bâtiments le long des rues, dans ce qui reste libre (ni rue, ni bâtiment, ni eau)
-  if (voies.length && [].concat(s.d || []).every(d => REMPLIT.includes(d) || CENTRAUX.includes(d))) {
+  const decors = [].concat(s.d || []);
+  if (voies.length && decors.every(d => REMPLIT.includes(d) || CENTRAUX.includes(d) || ZONES[d])) {
     const entrepot = q.id === 'industrie' || q.id === 'camp', grand = entrepot || ep === 'moderne', pas = grand ? 0.12 : 0.075, ray = grand ? 0.055 : 0.034;
-    const libre = (x, z, off) => Math.hypot(x, z) < 0.8 && !(q.cote && z > 0.42) && !(s.d?.includes?.('riviere') && Math.abs(x - XR) < 0.2)
+    const dense = q.id === 'centre' || q.id === 'residentiel'; // ailleurs : un seul rang, des trous et des arbres, pour laisser voir le monument
+    const libre = (x, z, off) => Math.hypot(x, z) < 0.8 && !(q.cote && z > 0.42) && !(decors.includes('riviere') && Math.abs(x - XR) < 0.2) && !decors.some(d => ZONES[d]?.(x, z))
       && voies.every(v => dSeg(x, z, v) > off - 0.006) && !pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + ray);
-    // des rangées le long de chaque rue, des deux côtés, façade sur la rue ; une seconde rangée derrière là où il reste de la place
-    for (const off of grand ? [0.09] : [0.066, 0.14]) for (const [[x0, z0], [x1, z1]] of voies) {
+    // des rangées le long de chaque rue, des deux côtés, façade sur la rue ; une seconde rangée derrière dans les quartiers denses
+    for (const off of grand ? [0.09] : dense ? [0.066, 0.14] : [0.066]) for (const [[x0, z0], [x1, z1]] of voies) {
       const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux);
       for (const c of [-1, 1]) for (let d = pas * 0.6; d < L - pas * 0.4; d += pas) {
         const x = x0 + ux * d - uz * off * c, z = z0 + uz * d + ux * off * c;
         if (!libre(x, z, off)) continue;
-        maisonnette(m, ep, x, z, ry, rng, entrepot); pris.push([x, z, ray]);
+        const h = rng(), verdure = s.vert ? h < 0.75 : ep === 'lumieres' ? (off > 0.1 ? h < 0.5 : h < 0.12) : !dense && !grand && h < 0.16; // 1750 : des rues plantées, des cours derrière
+        if (!dense && !grand && !s.vert && h > 0.8) continue; // (un trou dans le rang)
+        if (verdure) arbre(m, x, z, ep, rng, 1 + rng() * 0.5); else maisonnette(m, ep, x, z, ry, rng, entrepot);
+        pris.push([x, z, ray]);
       }
     }
   }
