@@ -6,19 +6,37 @@ import * as THREE from 'three';
 import { Engine } from '../engine/Engine.js';
 import { rectGrid } from '../engine/hex.js';
 import { Terrain } from '../engine/Terrain.js';
-import { Buildings, Rails } from '../engine/Buildings.js';
-import { Vehicles } from '../engine/Vehicles.js';
-import { MODELS } from '../engine/models.js';
+import { Buildings } from '../engine/Buildings.js';
+import { MODELS, nouveauModele, trajet, vehicleGeo } from '../engine/models.js';
 import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
 import { EPOQUES } from '../engine/Epoques.js';
-import { QUARTIERS, specDe, liaison } from '../engine/Quartiers.js';
+import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
 
 // les routes entre quartiers (inscrites avant la création de Buildings, qui prépare un modèle par type du catalogue)
 const H3 = Math.sqrt(3) / 2, FORMES = { ew: [[[-H3, 0], [H3, 0]]], chevron: [[[-H3 / 2, -0.75], [-0.18, 0]], [[-0.18, 0], [-H3 / 2, 0.75]]] };
+// la voie ferrée, à l'échelle des quartiers (les rails du moteur sont à celle de la démo) : double voie d'un bout à l'autre de sa rangée,
+// deux trains qui vont sur l'une et reviennent sur l'autre ; un seul modèle, posé sur la première case de la rangée
+const PAS = 2, MARGE = 1, L = QUARTIERS.length * PAS + MARGE * 2, H = EPOQUES.length * PAS + MARGE * 2 + 1, LONG = Math.sqrt(3) * (L - 1);
+CATALOG.maquette_rail = { name: 'Voie ferrée', cat: 'liaisons', energy: 0, lien: null };
+MODELS.maquette_rail = () => {
+  const m = nouveauModele(), x0 = -0.9, x1 = LONG + 0.9, E = 0.07, y = 0.022; m.height = 0.2;
+  for (const z of [-E, E]) {
+    m.body.box(x1 - x0, 0.01, 0.1, 0x9a8f84, { x: (x0 + x1) / 2, y, z });
+    for (let x = x0; x < x1; x += 0.035) m.body.box(0.012, 0.006, 0.08, 0x6a4a36, { x, y: y + 0.01, z });
+    for (const d of [-0.022, 0.022]) m.body.box(x1 - x0, 0.008, 0.006, 0xd8dce4, { x: (x0 + x1) / 2, y: y + 0.014, z: z + d });
+  }
+  for (const x of [x0, x1]) m.body.box(0.04, 0.03, 0.3, 0x7a6a5a, { x: x + Math.sign(x - 1) * 0.02, y, z: 0 }); // heurtoirs
+  const tour = [[x0 + 0.1, -E], [x1 - 0.1, -E], [x1 - 0.1, E], [x0 + 0.1, E]], v = 0.8, per = 2 * (x1 - x0) / v;
+  for (const [t0, w] of [[0, 5], [per / 2, 4]]) ['loco', ...Array(w).fill('wagon')].forEach((kind, i) => {
+    const f = trajet(tour, v, y + 0.016, { loop: true }), geo = vehicleGeo(kind).body.clone().scale(MOB, MOB, MOB), dt = t0 - i * 0.47 * MOB / v;
+    m.parts.push({ id: `train${t0}_${i}`, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o) => f(t + dt, o) });
+  });
+  return m;
+};
 for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
 
 const $ = s => document.querySelector(s);
@@ -30,14 +48,11 @@ e.terrain = e.add(new Terrain(e));
 e.buildings = e.add(new Buildings(e));
 e.particles = e.add(new Particles(e));
 e.lights = e.add(new LightPools(e));
-e.rails = new Rails(e);
-e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
 e.buildings.setPlotStyle('herbe');
 e.post.dofEnabled = false; e.post.build(); // (une maquette : tout net)
 window.hexa = e;
 
 // la carte : deux cases par quartier et par époque (une case d'herbe entre deux), une mare devant chaque port
-const PAS = 2, MARGE = 1, L = QUARTIERS.length * PAS + MARGE * 2, H = EPOQUES.length * PAS + MARGE * 2 + 1;
 const grid = rectGrid(L, H, 'quartiers');
 for (const c of grid.cells) c.h = 0.05;
 const caseDe = (i, j) => grid.cells[(MARGE + j * PAS) * L + MARGE + i * PAS];
@@ -65,8 +80,7 @@ EPOQUES.forEach((ep, j) => {
     if (i % 3 === 0 && j < EPOQUES.length - 1 && ici[i] && specDe(q, EPOQUES[j + 1].id)) route(grid.cells[(r + 1) * L + MARGE + i * PAS + 1], ep.id, 'chevron');
   });
 });
-const rangRail = MARGE + 5 * PAS + 1, rail = grid.cells.filter(c => c.row === rangRail);
-e.vehicles.addTrain(e.rails.add(rail), 5);
+e.buildings.add(grid.cells[(MARGE + 5 * PAS + 1) * L], 'maquette_rail', { animate: false, variant: 0, rot: 0 });
 
 EPOQUES.forEach((ep, j) => { const c = caseDe(0, j), el = document.createElement('div'); el.className = 'nom ere'; el.textContent = `${ep.an} · ${ep.nom}`; calque.appendChild(el); noms.push({ el, c, dx: -2.2 }); });
 QUARTIERS.forEach((q, i) => { const c = caseDe(i, 0), el = document.createElement('div'); el.className = 'nom titre'; el.textContent = q.nom; calque.appendChild(el); noms.push({ el, c, dz: -1.6 }); });

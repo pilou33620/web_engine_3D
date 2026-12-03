@@ -13,6 +13,8 @@ import './Epoques.js'; // (les bâtiments des époques passées doivent être in
 
 const XVIII = ['ancien', 'lumieres', 'empire', 'industrie'];
 const Y0 = 0.022; // le dessus du sol du quartier
+/** L'échelle des gens, véhicules et trains autour des bâtiments, qui sont posés en miniature (≈ 0,35 de leur taille) dans la case. */
+export const MOB = 0.4;
 const PALS = {
   gaulois: { sol: 0x9a8a5e, pave: 0x8a7a52, pierre: 0x9a948a, bois: 0x7a5a3a, toit: 0xc8a860, mur: 0xd8c8a0, eau: 0x4f8fb0, feuille: 0x5e8a3a },
   romain: { sol: 0xcdbf9e, pave: 0xe0d6c0, pierre: 0xe8e0cc, bois: 0x8a6a48, toit: 0xb5523a, mur: 0xf0e8d8, eau: 0x4f9fc0, feuille: 0x4a6e34 },
@@ -82,6 +84,7 @@ function natif(m, nom, x, z, ry, rng, k, grand) {
 const box = (m, w, h, d, c, x, z, y = Y0, ry = 0) => m.body.box(w, h, d, c, { x, y, z, ry });
 const arc = (m, rt, rb, h, a0, da, c, t) => m.body.add(new THREE.CylinderGeometry(rt, rb, h, 16, 1, false, a0, da).translate(0, h / 2, 0), c, t);
 function arbre(m, x, z, ep, rng, s = 1) {
+  s *= 0.55; // (à l'échelle des bâtiments en miniature)
   const P = palDe(ep);
   if (ep === 'romain' && rng() < 0.6) { m.body.cyl(0.006, 0.008, 0.03 * s, 4, 0x6a4a2e, { x, y: Y0, z }); m.body.cone(0.03 * s, 0.17 * s, 6, 0x3e5e30, { x, y: Y0 + 0.02 * s, z }); return; } // cyprès
   m.body.cyl(0.007 * s, 0.01 * s, 0.06 * s, 4, 0x7a5236, { x, y: Y0, z });
@@ -89,15 +92,15 @@ function arbre(m, x, z, ep, rng, s = 1) {
 }
 /** Le long d'une rue : une lumière de l'époque et un arbre. */
 function garnirRue(m, ep, x, z) {
-  if (ep === 'moderne') lamp(m, x, z, Y0, 0.16);
-  else { kitStyle(ep); if (ep === 'gaulois' || ep === 'romain') KIT.torche(m, x, z, 0.09); else KIT.lanterne(m, x, z, 0.13); }
+  if (ep === 'moderne') lamp(m, x, z, Y0, 0.08);
+  else { kitStyle(ep); if (ep === 'gaulois' || ep === 'romain') KIT.torche(m, x, z, 0.045); else KIT.lanterne(m, x, z, 0.06); }
 }
 /** Un emplacement libre : arbre et lumière de l'époque. */
 function garnir(m, x, z, ep, rng) {
   arbre(m, x - 0.05, z, ep, rng, 1.3);
-  if (ep === 'moderne') { lamp(m, x + 0.07, z + 0.02, Y0, 0.18); bench(m, x + 0.03, z - 0.07, Y0); return; }
+  if (ep === 'moderne') { lamp(m, x + 0.07, z + 0.02, Y0, 0.09); return; }
   kitStyle(ep);
-  if (ep === 'gaulois' || ep === 'romain') KIT.torche(m, x + 0.07, z + 0.03, 0.1); else KIT.lanterne(m, x + 0.07, z + 0.03, 0.14);
+  if (ep === 'gaulois' || ep === 'romain') KIT.torche(m, x + 0.07, z + 0.03, 0.05); else KIT.lanterne(m, x + 0.07, z + 0.03, 0.065);
   m.body.box(0.04, 0.003, 0.04, palDe(ep).pave, { x: x + 0.07, y: Y0, z: z + 0.03 });
 }
 function eau(m, w, d, x, z, ep, y = Y0 - 0.006, ry = 0) { m.body.box(w, 0.01, d, palDe(ep).eau, { x, y, z, ry }); }
@@ -189,7 +192,7 @@ const DECOR = {
   arene: (m, ep) => { const P = palDe(ep); box(m, 0.5, 0.006, 0.5, 0xc8b078, 0, 0); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; m.body.cyl(0.008, 0.01, 0.07, 4, P.bois, { x: Math.sin(a) * 0.26, y: Y0, z: Math.cos(a) * 0.26 }); } },
   fourTuiles: (m, ep) => { for (const [x, z] of [[0.55, 0.36], [0.62, -0.2]]) { m.body.cyl(0.07, 0.09, 0.1, 10, 0xa86a4a, { x, y: Y0, z }); m.emitters.push({ x, y: Y0 + 0.12, z, type: 'smoke', rate: 1.5 }); } },
   parking: (m) => { parking(m, 0, 0.62, Y0, 0, 4); parking(m, 0, -0.62, Y0, 0, 4); },
-  stade: (m) => { stade(m); for (let k = 0; k < 6; k++) anime(m, taille(passant(k % 2 ? 0xd8433a : 0x3a6fd8), 0.8), [[-0.25 + (k % 3) * 0.1, -0.14 + (k >> 1) * 0.05], [0.25 - (k % 3) * 0.1, 0.14 - (k >> 1) * 0.05]], 0.06 + k * 0.01, {}, k * 3, Y0 + 0.008); }, // les joueurs
+  stade: (m) => { stade(m); for (let k = 0; k < 6; k++) anime(m, taille(passant(k % 2 ? 0xd8433a : 0x3a6fd8), MOB), [[-0.25 + (k % 3) * 0.1, -0.14 + (k >> 1) * 0.05], [0.25 - (k % 3) * 0.1, 0.14 - (k >> 1) * 0.05]], 0.06 + k * 0.01, {}, k * 3, Y0 + 0.008); }, // les joueurs
   quaiRomain: (m, ep) => { const P = palDe(ep); box(m, 1.5, 0.04, 0.12, P.pierre, 0, 0.5); eau(m, 1.5, 0.3, 0, 0.72, ep); incruster(m, { body: (kitStyle(ep), KIT.navire('galere')) }, 0.1, 0.72, 0.8, Math.PI / 2); portique(m, ep, 0, 0.12, 0.4, 0.22, 0.1); },
   palissade: (m, ep) => { patrouille(m, ep, 0.7); const P = palDe(ep); for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283; m.body.cyl(0.009, 0.011, 0.08, 4, P.bois, { x: Math.sin(a) * 0.8, y: Y0, z: Math.cos(a) * 0.8 }); } },
   baseModerne: (m, ep) => { patrouille(m, ep, 0.68);
@@ -222,7 +225,7 @@ const DECOR = {
   foret: (m, ep, rng) => {
     for (let k = 0; k < 26; k++) { const a = rng() * 6.283, r = 0.15 + Math.sqrt(rng()) * 0.65, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) < 0.55 && Math.abs(z) < 0.45 && ep !== 'gaulois' && ep !== 'romain' && Math.abs(x - (ep === 'moderne' ? 0.25 : 0)) < 0.2) continue; arbre(m, x, z, ep, rng, 1.2 + rng() * 0.6); }
     rue(m, 'gaulois', -0.85, 0.1, -0.3, 0.05, 0.05); rue(m, 'gaulois', -0.3, 0.05, 0.1, -0.35, 0.05); rue(m, 'gaulois', 0.1, -0.35, 0.55, -0.6, 0.05); // le sentier
-    for (let k = 0; k < 2; k++) anime(m, taille(CERF(), 0.9), tour6(0.32 + k * 0.12, k ? 1 : -1), 0.02, { loop: true }, k * 9);
+    for (let k = 0; k < 2; k++) anime(m, taille(CERF(), MOB), tour6(0.32 + k * 0.12, k ? 1 : -1), 0.02, { loop: true }, k * 9);
     if (ep === 'gaulois') menhirs(m, ep, 0, 0, 0.12, 5);
     if (ep === 'romain') { box(m, 0.07, 0.04, 0.05, palDe(ep).pierre, 0, 0); kitStyle(ep); KIT.feu(m, 0, 0.1); }
     if (ep === 'moderne') { eau(m, 0.32, 0.2, 0.25, 0.05, ep, Y0 - 0.002); const P = palDe(ep); for (const [x, z] of [[-0.03, -0.03], [0.03, -0.03], [-0.03, 0.03], [0.03, 0.03]]) m.body.cyl(0.004, 0.004, 0.16, 4, P.bois, { x: -0.25 + x, y: Y0, z: 0.25 + z }); box(m, 0.09, 0.05, 0.09, P.bois, -0.25, 0.25, Y0 + 0.16); m.body.roof(0.11, 0.11, 0.04, 0x5a4a3a, { x: -0.25, y: Y0 + 0.21, z: 0.25 }); }
@@ -271,17 +274,17 @@ function gens(ep, k) {
   else if (k % 5 === 4) g = KIT.enfant(c([0x6a8ac0, 0xc0604a]));
   else if (k % 3 === 2) g = KIT.dame(ep === 'industrie' ? c([0x4a3a5a, 0x6a4a3a, 0x3a4a5a]) : c([0xc06080, 0x6a8ac0, 0xe0c070]));
   else g = KIT.perso(ep === 'industrie' ? c([0x3a3a40, 0x5a4a3a, 0x4a5060]) : c([0x3a4a7a, 0x7a3a3a, 0x4a6a3a, 0x6a5a4a]), 0x2a2a2a, 0xeeeeee);
-  return taille(g, 0.75);
+  return taille(g, MOB);
 }
 /** Un soldat de l'époque. */
 function soldatDe(ep) {
   const g = ep === 'moderne' ? passant(0x5a6a4a) : ep === 'romain' ? KIT.legionnaire() : ep === 'gaulois' ? KIT.perso(0x6a5a3a, 0xc8742e, 0x5a4a3a) : KIT.soldat();
-  return taille(g, 0.75);
+  return taille(g, MOB);
 }
 /** Un véhicule de l'époque : charrette, carrosse, voiture, camion. */
 function vehicule(ep, k) {
-  if (ep === 'moderne') return taille(k % 3 === 2 ? camion() : auto([0xe0503a, 0x3a6fd8, 0xf2f0ea, 0x2f3446][k % 4]), 0.6);
-  return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), 0.6);
+  if (ep === 'moderne') return taille(k % 3 === 2 ? camion() : auto([0xe0503a, 0x3a6fd8, 0xf2f0ea, 0x2f3446][k % 4]), MOB);
+  return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), MOB);
 }
 /** Une pièce animée qui suit un trajet (décalé de dt secondes, pour que deux passants du même trajet ne marchent pas ensemble). */
 function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003) {
