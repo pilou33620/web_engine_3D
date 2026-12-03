@@ -27,3 +27,4 @@ export { Volcano } from './Volcano.js';
 export { EPOQUES, typesDe, populateEpoque, setSaison, teinter } from './Epoques.js';
 export { Anciens } from './Anciens.js';
 export { Liaisons, familleDe } from './Liaisons.js';
+export { QUARTIERS, quartiersDe, specDe, incruster } from './Quartiers.js';

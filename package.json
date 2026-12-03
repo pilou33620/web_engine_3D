@@ -4,8 +4,8 @@
   "description": "Hexa 3D — moteur de jeu web hexagonal (maquette)",
   "main": "index.js",
   "scripts": {
-    "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js",
-    "test": "node tests/jeux.mjs && node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs",
+    "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js && esbuild src/demo/quartiers.js --bundle --format=iife --minify --outfile=js/quartiers.js",
+    "test": "node tests/jeux.mjs && node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs && node tests/quartiers.mjs",
     "lib": "node outils/lib.mjs"
   },
   "keywords": [],

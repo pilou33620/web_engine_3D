@@ -6,7 +6,8 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 
 ## Lancer
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
-- Reconstruire après modification : `npm install` puis `npm run build`.
+- Reconstruire après modification : `npm install` puis `npm run build` (`js/hexa.js` et `js/quartiers.js`).
+- Maquette des quartiers à la Civilization VI de chaque époque : `quartiers.html`.
 - Carte de test « France en archipel » : choix « France en archipel » du panneau « Carte » (ou `index.html?carte=archipel`, `archipel.html`) — douze îles-villes et leurs fleuves (`src/archipel/carte.js`) ; les villes y sont bâties le long de leurs rues (avenues en étoile, ponts, ruelles). Même interface que la démo (ambiance, météo, réglages, i/s), en lecture seule : ni construction ni routes. Le panneau « Carte » y garde l'époque et la saison : chaque ville est rebâtie avec les bâtiments de l'époque (huttes gauloises, forum et domus, maisons de 1700 à 1816, chemins de terre, ponts de bois), avec le monde vivant du moteur : Paris capitale (remparts, fort assiégé et ses batteries, trois flottes, agents, tours de défense), une enceinte autour de chaque ville, un fort à la porte des grandes, une escadre devant les villes côtières. En 2000, Bordeaux, Lyon, Toulouse, Lille et Paris ont en bordure une usine de composants et une usine de cartes électroniques (`composants`, `cartes`).
 - Maisons : cinq variantes modernes mêlées par défaut (villa, cube, patio, duplex, monopente) ; une seule variante ou l'ancien style par `index.html?maisons=villa` (ou `cube`, `patio`, `duplex`, `pente`, `classique`), dans un jeu `e.buildings.setHouseStyle('classique')`. Immeubles : cinq variantes tirées bloc par bloc.
 - Carte de test peu montagneuse : forme « Plaine » du panneau « Carte », ou `index.html?forme=plaine` (`generateMap({ shape: 'plaine' })`).
@@ -93,6 +94,23 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
 - **Rendu :** celui du moteur partout (facettes plates, neige, brume, nuit, fenêtres allumées), sans contours.
 - **Dans un jeu :** `e.buildings.add(cell, 'empire_cathedrale')`, ou aux couleurs d'un royaume `e.buildings.add(cell, teinter(e, 'empire_cathedrale', '#c0392b'))` ; `typesDe('empire')` liste les types d'une époque ; `populateEpoque(e, rng, 'empire')` pose une capitale
   et, si `e.anciens = e.add(new Anciens(e))` existe, son monde vivant ; `e.anciens.evenement('incendie', cell)` ; `setSaison(e, 0)`.
+
+## Quartiers à la Civilization VI (`Quartiers.js`)
+Dix-neuf quartiers, chacun dans le style de son époque (de la Gaule à l'époque moderne) : 120 en tout, une case chacun. Un quartier rassemble,
+en miniature, des bâtiments déjà dessinés par le moteur (`incruster(m, modèle, x, z, échelle, rot)` : corps, fenêtres, pièces animées, fumées),
+sur un sol bordé de la couleur du quartier, avec ce qu'il a en propre (canal à écluse, barrage, piste et avions, stade, bassins et toboggans,
+gradins, arcades d'aqueduc, ballons des aérostiers, fusée sur son pas de tir…).
+
+- **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
+  port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,
+  canal, barrage, réserve naturelle, parc aquatique.
+- **Selon l'époque :** chaque quartier prend le nom et les bâtiments de son temps (école des druides, bibliothèque romaine, quartier
+  universitaire, campus ; nemeton, temples, cathédrale…). Ceux qui n'existent pas encore n'y sont pas : aérodrome à partir de 1789 (parc
+  d'aérostation), spatioport à l'époque moderne, canal, barrage et parc aquatique à partir de Rome.
+- **Dans un jeu :** `e.buildings.add(cell, 'empire_q_campus')` (`${époque}_q_${quartier}`, catégorie « Quartiers » du catalogue) ;
+  `quartiersDe('romain')` liste les types d'une époque ; `QUARTIERS` donne les compositions. La capitale de démo ne les pose pas.
+- **Maquette :** `quartiers.html` (une ligne par époque, une colonne par quartier ; étiquettes cliquables, jour / nuit).
+  `node tests/quartiers.mjs [dossier des captures] [vues]` l'ouvre dans Chromium et vérifie que les 120 quartiers sont posés.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.

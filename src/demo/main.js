@@ -27,6 +27,7 @@ import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.j
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
+import '../engine/Quartiers.js'; // les quartiers à la Civilization VI de chaque époque (catégorie « Quartiers »)
 import { Rivers } from '../engine/Rivers.js';
 import { carteArchipel, villesArchipel, nomsArchipel } from '../archipel/carte.js';
 
@@ -132,7 +133,7 @@ function thumbnails() {
     g.add(new THREE.Mesh(m._geo.body, mats));
     if (m._geo.win) g.add(new THREE.Mesh(m._geo.win, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.55, 0.62, 0.72) })));
     if (m._geo.neon) g.add(new THREE.Mesh(m._geo.neon, new THREE.MeshBasicMaterial({ vertexColors: true })));
-    for (const p of m.parts) { const pm = new THREE.Mesh(p.geo, mats); pm.position.fromArray(p.pivot); g.add(pm); }
+    for (const p of m.parts) { const pm = new THREE.Mesh(p.geo, mats); if (p.move) { pm.matrixAutoUpdate = false; p.move(0, pm.matrix); } else pm.position.fromArray(p.pivot); g.add(pm); } // (move : la pièce se place elle-même)
     if (id === 'champ') { // miniature : épis de blé sur la parcelle
       const wg = e.vegetation.K.wheat.crown, wm = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2c24a, roughness: 0.8 });
       const im = new THREE.InstancedMesh(wg, wm, 80); let n = 0; const mt = new THREE.Matrix4();

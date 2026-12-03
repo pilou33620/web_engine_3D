@@ -107,7 +107,7 @@ export function populateEpoque(engine, rng, epoque) {
   for (const d of [0, 2, 4]) { const r = [T]; let cur = T; for (let s = 0; s < 5; s++) { const nx = cur.n[d]; if (!plat(nx) || Math.abs(nx.h - cur.h) > 0.3) break; nx.road = true; r.push(cur = nx); } routes.push(r); }
   const libres = grid.within(T, 12).filter(c => plat(c) && !c.road && c !== T).sort((a, b) => hexDistance(a, T) - hexDistance(b, T) + (rng() - 0.5));
   const prendre = pred => { const i = libres.findIndex(pred); return i >= 0 ? libres.splice(i, 1)[0] : null; };
-  const ere = EPOQUES.find(x => x.id === epoque), types = typesDe(epoque).filter(id => !['defense', 'agents'].includes(CATALOG[id].cat));
+  const ere = EPOQUES.find(x => x.id === epoque), types = typesDe(epoque).filter(id => !['defense', 'agents', 'quartiers'].includes(CATALOG[id].cat));
   const mairie = types.find(id => /_(hotel|chef|forum)$/.test(id)), troupes = id => /armee/.test(CATALOG[id].cat + id);
   // les ouvrages du monde vivant d'abord : ils gardent leurs cases (et celles du camp de siège autour du fort)
   const defense = routes.slice().sort((a, b) => b.length - a.length)[0];
