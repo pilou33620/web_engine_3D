@@ -92,9 +92,13 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
   }
   if (ep === 'moderne') { // un petit immeuble à toit plat, un bandeau de fenêtres par étage, plus haut vers le centre
     const r = Math.hypot(x, z), W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = (r < 0.45 ? 6 : r < 0.62 ? 4 : 2) + Math.floor(rng() * (r < 0.45 ? 4 : 2)), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
-    m.body.box(W, H, D, new THREE.Color(rng() < 0.5 ? P.mur : 0xd8d2c8).offsetHSL(0, 0, (rng() - 0.5) * 0.1).getHex(), T);
-    for (let k = 0; k < n; k++) m.win.box(W * 0.8, 0.012, D + 0.003, 0xffe2a8, { ...T, y: Y0 + 0.016 + k * 0.032 });
-    m.body.box(W + 0.006, 0.008, D + 0.006, P.toit, { ...T, y: Y0 + H }); m.roofs.push({ x, y: Y0 + H + 0.008, z, w: W * 0.8, d: D * 0.8, ry, small: true });
+    const verre = rng() < 0.5, c = (rx, rz) => ({ ...T, x: x + Math.cos(ry) * rx + Math.sin(ry) * rz, z: z - Math.sin(ry) * rx + Math.cos(ry) * rz }); // comme les tours de la démo
+    m.body.box(W, H, D, verre ? 0xcfe3ee : 0xf2f2f4, T);
+    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.body.box(0.006, H, 0.006, verre ? 0xeef4f8 : 0xd6dae2, c(cx * W / 2, cz * D / 2)); // poteaux d'angle
+    m.body.box(W + 0.008, 0.014, D + 0.008, 0xe4e8ee, { ...T, y: Y0 + 0.004 });                                                       // socle
+    for (let k = 0; k < n; k++) m.win.box(W + 0.003, 0.014, D + 0.003, 0xfff0c8, { ...T, y: Y0 + 0.022 + k * 0.032 });                // bandeaux lumineux sur tout le tour
+    m.body.box(W * 0.75, 0.02, D * 0.75, verre ? 0xb7d3e2 : 0xe9e9ee, { ...T, y: Y0 + H });                                           // couronnement
+    m.roofs.push({ x, y: Y0 + H + 0.02, z, w: W * 0.7, d: D * 0.7, ry, small: true });
     return;
   }
   if (ep === 'gaulois') { m.body.cyl(w * 0.45, w * 0.5, h * 0.7, 8, P.mur, t); m.body.cone(w * 0.6, w * 0.75, 8, P.toit, { ...t, y: Y0 + h * 0.7 }); return; }
