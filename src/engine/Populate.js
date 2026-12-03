@@ -14,10 +14,10 @@ export const PLAN_VILLE = ['centre', 'residentiel', 'commerce', 'gouvernement', 
 export function poserQuartiers(engine, T, epoque, n, rng, { libre = () => true, R = 4, port = true, debut = 0 } = {}) {
   const { grid, buildings: B } = engine, poses = [], id = q => `${epoque}_q_${q}`;
   const dedans = c => c.h >= 0 && c.h < 0.5 && !c.lava && c.biome !== 'marsh' && libre(c);
-  const accroche = c => c.n.some(v => v && (v.road || poses.some(it => it.cell === v)) && Math.abs(v.h - c.h) < 0.05);
+  const accroche = (c, dh = 0.05) => c.n.some(v => v && (v.road || poses.some(it => it.cell === v)) && Math.abs(v.h - c.h) < dh);
   const zone = grid.within(T, R).sort((a, b) => hexDistance(a, T) - hexDistance(b, T) + (rng() - 0.5) * 0.8);
-  const poser = (type, pred = () => true) => { const c = zone.find(c => dedans(c) && pred(c) && B.canPlace(c, type) && accroche(c)); const it = c && B.add(c, type, { animate: false, rng }); if (it) poses.push(it); return it; };
-  if (port && CATALOG[id('port')]) poser(id('port'), c => c.coast && c.n.some(v => v && v.h < -0.3)); // d'abord : la côte est rare
+  const poser = (type, pred = () => true, dh) => { const c = zone.find(c => dedans(c) && pred(c) && B.canPlace(c, type) && accroche(c, dh)); const it = c && B.add(c, type, { animate: false, rng }); if (it) poses.push(it); return it; };
+  if (port && CATALOG[id('port')]) poser(id('port'), c => c.coast, 0.32); // d'abord : la côte est rare (la plage est souvent une marche plus bas que la rue)
   for (const q of PLAN_VILLE.slice(debut)) { if (poses.length >= n) break; if (CATALOG[id(q)]) poser(id(q)); }
   return poses;
 }

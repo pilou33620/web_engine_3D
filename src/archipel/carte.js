@@ -184,9 +184,9 @@ export function villesArchipel(e, g, epoque = 'moderne') {
     // un tronçon d'anneau isolé (coupé par un fleuve ou une marche) ne mène nulle part : on l'ôte
     for (const c of g.within(centre, anneau)) if (c.road && c !== centre && !c.n.some(n => n && n.road && Math.abs(n.h - c.h) <= 0.3)) c.road = false;
     // quelques quartiers, de proche en proche depuis les chaussées (Paris en a plus ; un port si la côte est à portée)
-    const libre = (c) => sol(c) && !c.road && !c.building && hexDistance(c, centre) <= R;
+    const libre = (c) => sol(c) && !c.road && !c.building && hexDistance(c, centre) <= (c.coast ? R + 3 : R); // (le port va chercher la côte un peu plus loin)
     centre.road = false; B.add(centre, epoque + '_q_centre', { animate: false, rng }); // le centre-ville au carrefour des avenues
-    const poses = 1 + poserQuartiers(e, centre, epoque, paris ? 11 : v.pop >= 0.29 ? 6 : 4, rng, { libre, R: R + 1, debut: 1 }).length;
+    const poses = 1 + poserQuartiers(e, centre, epoque, paris ? 11 : v.pop >= 0.29 ? 6 : 4, rng, { libre, R: R + 3, debut: 1 }).length;
     bilan.push({ ville: v.nom, quartiers: poses, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
   }
   if (!moderne) mondeAncien(e, g, epoque);

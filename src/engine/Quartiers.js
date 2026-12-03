@@ -9,8 +9,8 @@ import { CATALOG, CATEGORIES } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
 import { EAU } from './InstallationsEau.js';
-import { SAISON } from './Epoques.js'; // (les bâtiments des époques passées doivent être inscrits avant)
-import { saisonne } from './Vegetation.js';
+import './Epoques.js'; // (les bâtiments des époques passées doivent être inscrits avant)
+import { feuillage } from './shared.js';
 
 const XVIII = ['ancien', 'lumieres', 'empire', 'industrie'];
 const Y0 = 0.022; // le dessus du sol du quartier
@@ -133,7 +133,7 @@ function arbre(m, x, z, ep, rng, s = 1) {
   const P = palDe(ep);
   if (ep === 'romain' && rng() < 0.6) { m.body.cyl(0.006, 0.008, 0.03 * s, 4, 0x6a4a2e, { x, y: Y0, z }); m.body.cone(0.03 * s, 0.17 * s, 6, 0x3e5e30, { x, y: Y0 + 0.02 * s, z }); return; } // cyprès
   m.body.cyl(0.007 * s, 0.01 * s, 0.06 * s, 4, 0x7a5236, { x, y: Y0, z });
-  const [c, k] = saisonne('round', { color: rng.pick ? rng.pick([P.feuille, 0x7fa83c, 0x5a8a36]) : P.feuille, dx: x, dz: z, s }, SAISON.v); // le feuillage suit la saison, comme la végétation de la carte
+  const [c, k] = feuillage(rng.pick ? rng.pick([P.feuille, 0x7fa83c, 0x5a8a36]) : P.feuille, x, z); // le feuillage suit la saison, comme la végétation de la carte
   m.body.ball(0.055 * s * k, c, { x, y: Y0 + 0.09 * s, z });
 }
 /** Le long d'une rue : une lumière de l'époque et un arbre. */
@@ -333,15 +333,15 @@ function vehicule(ep, k) {
   return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), MOB);
 }
 /** Une pièce animée qui suit un trajet (décalé de dt secondes, pour que deux passants du même trajet ne marchent pas ensemble). */
-function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003) {
+function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003, abri) {
   const f = trajet(pts, v, y, opt);
-  m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, move: (t, o) => f(t + dt, o) });
+  m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, abri, move: (t, o) => f(t + dt, o) });
 }
 /** Les gens et les véhicules qui vont et viennent sur les rues du quartier (voies : [[x0, z0], [x1, z1]]). */
 function circulation(m, ep, voies, rng, nGens, nVeh) {
   if (!voies.length) return;
   const voie = (k, d) => { const [[x0, z0], [x1, z1]] = voies[k % voies.length], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * d, nz = (x1 - x0) / L * d; return [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz]]; };
-  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), 0.025 + rng() * 0.025, {}, rng() * 30);
+  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), 0.025 + rng() * 0.025, {}, rng() * 30, undefined, rng()); // abri : le passant rentre quand la pluie dépasse ce seuil
   for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.01 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
 }
 const CERF = () => geoDe(g => { g.box(0.03, 0.022, 0.06, 0x8a5a32, { y: 0.03 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.box(0.006, 0.03, 0.006, 0x5a3a22, { x: a * 0.011, z: b * 0.022 }); g.box(0.014, 0.03, 0.014, 0x8a5a32, { y: 0.045, z: 0.032 }); for (const s of [-1, 1]) g.seg([s * 0.004, 0.075, 0.034], [s * 0.022, 0.1, 0.03], 0.002, 0xd8c8a8); });
