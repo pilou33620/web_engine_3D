@@ -80,6 +80,28 @@ function natif(m, nom, x, z, ry, rng, k, grand) {
   house(m, x + tx, z + tz, ry, rng, Y0); house(m, x - tx, z - tz, ry, rng, Y0);
 }
 
+/** Un petit bâtiment de remplissage, à l'échelle des miniatures : maison de l'époque (hutte ronde en Gaule, toit plat au moderne)
+ *  ou entrepôt (zones industrielles, camps), une bande de fenêtres éclairées la nuit. */
+function maisonnette(m, ep, x, z, ry, rng, entrepot) {
+  const P = palDe(ep), w = 0.05 + rng() * 0.04, d = 0.04 + rng() * 0.025, h = 0.03 + rng() * 0.035, t = { x, y: Y0, z, ry };
+  if (entrepot) {
+    m.body.box(w * 1.5, h * 0.8, d * 1.3, rng() < 0.5 ? P.mur : 0xa8a49c, t);
+    m.body.box(w * 1.5 + 0.008, 0.006, d * 1.3 + 0.008, P.toit, { ...t, y: Y0 + h * 0.8 });
+    if (ep === 'industrie' && rng() < 0.4) m.body.cyl(0.008, 0.01, 0.12, 6, 0x8a4a3a, { x: x + 0.03, y: Y0, z });
+    return;
+  }
+  if (ep === 'gaulois') { m.body.cyl(w * 0.45, w * 0.5, h * 0.7, 8, P.mur, t); m.body.cone(w * 0.6, w * 0.75, 8, P.toit, { ...t, y: Y0 + h * 0.7 }); return; }
+  m.body.box(w, h, d, rng() < 0.6 ? P.mur : new THREE.Color(P.mur).multiplyScalar(0.92).getHex(), t);
+  if (ep === 'moderne') m.body.box(w + 0.008, 0.006, d + 0.008, P.toit, { ...t, y: Y0 + h });
+  else m.body.roof(w + 0.01, d + 0.01, 0.035, P.toit, { ...t, y: Y0 + h });
+  m.win.box(w * 0.7, 0.008, d + 0.003, 0xffe2a8, { ...t, y: Y0 + h * 0.55 });
+  m.body.box(0.01, 0.016, d + 0.004, 0x5b3a1e, t); // la porte
+  if (ep !== 'moderne' && rng() < 0.6) m.body.box(0.008, 0.03, 0.008, ep === 'romain' ? P.pierre : 0x8a4a3a, { x: x + Math.cos(ry) * w * 0.3, y: Y0 + h, z: z - Math.sin(ry) * w * 0.3 });
+}
+/** Distance d'un point à un segment. */
+const dSeg = (x, z, [[x0, z0], [x1, z1]]) => { const dx = x1 - x0, dz = z1 - z0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * k, z - z0 - dz * k); };
+const REMPLIT = ['riviere', 'fourTuiles', 'drapeaux', 'mats', 'gardes', 'palissade']; // les décors qui laissent la place à des petits bâtiments autour
+
 // ── Petits décors dessinés ici ───────────────────────────────
 const box = (m, w, h, d, c, x, z, y = Y0, ry = 0) => m.body.box(w, h, d, c, { x, y, z, ry });
 const arc = (m, rt, rb, h, a0, da, c, t) => m.body.add(new THREE.CylinderGeometry(rt, rb, h, 16, 1, false, a0, da).translate(0, h / 2, 0), c, t);
@@ -416,7 +438,9 @@ function construire(q, s, ep, rng) {
   const centre = s.c === '-' && s.r?.length ? [].concat(s.d || []).find(d => CENTRAUX.includes(d)) : null; // un monument du milieu de la place : posé dans un secteur, comme les autres
   for (const d of [].concat(s.d || [])) if (d !== centre) DECOR[d](m, ep, rng);
   let k = 0;
+  const pris = []; // ce qui occupe le sol (x, z, rayon), pour les petits bâtiments de remplissage
   const poser = (e, x, z, sc, ry, grand) => {
+    pris.push([x, z, e === null ? 0.1 : e === '-' ? 0.24 : typeof e === 'string' && e.startsWith('n:') ? 0.22 : sc * 0.6]);
     if (e === '-') return;
     if (e === null) return garnir(m, x, z, ep, rng);
     if (typeof e === 'string' && e.startsWith('d:')) { const t = M(); DECOR[e.slice(2)](t, ep, rng); return incruster(m, t, x, z, sc, ry); }
@@ -462,6 +486,18 @@ function construire(q, s, ep, rng) {
     const d = R + J(e === null ? 0.16 : 0.08); poser(e, Math.sin(a) * d, Math.cos(a) * d, (s.rs || 0.32) * (0.9 + J(0.2)), a + Math.PI + J(0.6)); // façades à peu près tournées vers le carrefour
   });
   if (princ && !r.length) poser(princ, J(0.05), J(0.05), s.cs || 0.42, J(0.5), true); // (un quartier sans couronne : son seul bâtiment)
+  // remplir : des petits bâtiments le long des rues, dans ce qui reste libre (ni rue, ni bâtiment, ni eau)
+  if (voies.length && [].concat(s.d || []).every(d => REMPLIT.includes(d) || CENTRAUX.includes(d))) {
+    const entrepot = q.id === 'industrie' || q.id === 'camp';
+    for (let n = 0, essai = 0; n < 26 && essai < 400; essai++) {
+      const a = rng() * 6.283, r = 0.2 + Math.sqrt(rng()) * 0.58, x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if ((q.cote && z > 0.42) || (s.d?.includes?.('riviere') && Math.abs(x - XR) < 0.2)) continue;
+      const dv = voies.map(v => dSeg(x, z, v)), dmin = Math.min(...dv);
+      if (dmin < 0.085 || dmin > 0.22 || pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 0.055)) continue;
+      const [[x0, z0], [x1, z1]] = voies[dv.indexOf(dmin)]; // la façade le long de la rue la plus proche
+      maisonnette(m, ep, x, z, Math.atan2(-(z1 - z0), x1 - x0), rng, entrepot); pris.push([x, z, 0.055]); n++;
+    }
+  }
   if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
   const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
   circulation(m, ep, voies, rng, ...vif);
