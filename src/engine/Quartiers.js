@@ -277,11 +277,11 @@ const DECOR = {
 const RUES = { gaulois: { c: 0xa48c5e }, romain: { c: 0xd9cfb6, b: 0xa89e88 }, xviii: { c: 0x9c968c, b: 0x6f6a62, p: 1 }, industrie: { c: 0x8c8882, b: 0xc4beb2, p: 1 }, moderne: { c: 0x4b4c52, b: 0xd2cdc4, l: 0xf2f0e8 } };
 const rueDe = ep => RUES[ep] || RUES.xviii;
 /** Une rue de (x0, z0) à (x1, z1) : chemin de terre, dalles, pavés (joints), ou chaussée et trottoirs à ligne pointillée. */
-function rue(m, ep, x0, z0, x1, z1, w = 0.07) {
+function rue(m, ep, x0, z0, x1, z1, w = 0.05) {
   const R = rueDe(ep), dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
   if (L < 0.02) return;
   const ry = Math.atan2(-dz, dx), at = (k, y) => ({ x: x0 + dx * k, y, z: z0 + dz * k, ry });
-  if (R.b) m.body.box(L, 0.003, w + 0.024, R.b, at(0.5, Y0));
+  if (R.b) m.body.box(L, 0.003, w + 0.016, R.b, at(0.5, Y0));
   m.body.box(L, 0.005, w, R.c, at(0.5, Y0));
   if (R.l) for (let d = 0.04; d < L - 0.03; d += 0.07) m.body.box(0.035, 0.002, 0.005, R.l, at(d / L, Y0 + 0.005));
   if (R.p) for (let d = 0.02; d < L; d += 0.035) m.body.box(0.004, 0.002, w * 0.9, R.b, at(d / L, Y0 + 0.005));
@@ -318,8 +318,8 @@ function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003) {
 function circulation(m, ep, voies, rng, nGens, nVeh) {
   if (!voies.length) return;
   const voie = (k, d) => { const [[x0, z0], [x1, z1]] = voies[k % voies.length], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * d, nz = (x1 - x0) / L * d; return [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz]]; };
-  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.026 : -0.026), 0.025 + rng() * 0.025, {}, rng() * 30);
-  for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.012 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
+  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), 0.025 + rng() * 0.025, {}, rng() * 30);
+  for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.01 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
 }
 const CERF = () => geoDe(g => { g.box(0.03, 0.022, 0.06, 0x8a5a32, { y: 0.03 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.box(0.006, 0.03, 0.006, 0x5a3a22, { x: a * 0.011, z: b * 0.022 }); g.box(0.014, 0.03, 0.014, 0x8a5a32, { y: 0.045, z: 0.032 }); for (const s of [-1, 1]) g.seg([s * 0.004, 0.075, 0.034], [s * 0.022, 0.1, 0.03], 0.002, 0xd8c8a8); });
 const NAGEUR = (c) => geoDe(g => { g.ball(0.008, 0xf0c8a0); g.box(0.02, 0.004, 0.006, c, { y: -0.004, z: -0.006 }); });
@@ -493,7 +493,7 @@ function construire(q, s, ep, rng) {
     const libre = (x, z, off) => Math.hypot(x, z) < 0.8 && !(q.cote && z > 0.42) && !(s.d?.includes?.('riviere') && Math.abs(x - XR) < 0.2)
       && voies.every(v => dSeg(x, z, v) > off - 0.006) && !pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + ray);
     // des rangées le long de chaque rue, des deux côtés, façade sur la rue ; une seconde rangée derrière là où il reste de la place
-    for (const off of entrepot ? [0.1] : [0.075, 0.15]) for (const [[x0, z0], [x1, z1]] of voies) {
+    for (const off of entrepot ? [0.09] : [0.066, 0.14]) for (const [[x0, z0], [x1, z1]] of voies) {
       const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux);
       for (const c of [-1, 1]) for (let d = pas * 0.6; d < L - pas * 0.4; d += pas) {
         const x = x0 + ux * d - uz * off * c, z = z0 + uz * d + ux * off * c;
