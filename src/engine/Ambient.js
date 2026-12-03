@@ -6,6 +6,7 @@ import { U } from './shared.js';
 import { makeRng } from './noise.js';
 import { Geo } from './models.js';
 
+const clampB = (d) => Math.min(Math.max(d * 0.7, 5), 14); // rayon de la zone peuplée de bêtes
 const _roll = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 function glowPoints(n, color) {
@@ -74,6 +75,50 @@ export class Ambient {
     this.flies.pts.material.uniforms.uSize.value = 0.07;
     engine.scene.add(this.pollen.pts, this.flies.pts);
     this.flyBase = null;
+    // Faune des forêts : cerfs et biches, sangliers, renards, lapins, posés sur les cases de forêt autour du point visé
+    const q4 = (g, c, y, h, w, d) => { for (const [x, z] of [[-w, d], [w, d], [-w, -d], [w, -d]]) g.box(0.005, h, 0.005, c, { x, z }); return g; };
+    const BETES = {
+      cerf: { n: 10, v: 0.1, g: q4(new Geo(), 0x5a3a22, 0, 0.032, 0.007, 0.018).box(0.018, 0.02, 0.05, 0x8a5a34, { y: 0.03 }).box(0.01, 0.026, 0.012, 0x8a5a34, { y: 0.042, z: 0.026, rx: -0.5 })
+        .box(0.011, 0.011, 0.02, 0x7a4e2c, { y: 0.062, z: 0.036 }).box(0.012, 0.008, 0.008, 0xf1e6d2, { y: 0.034, z: -0.026 })
+        .box(0.002, 0.03, 0.002, 0xd9c8a6, { x: -0.006, y: 0.068, z: 0.034, rz: 0.4 }).box(0.002, 0.03, 0.002, 0xd9c8a6, { x: 0.006, y: 0.068, z: 0.034, rz: -0.4 })
+        .box(0.002, 0.014, 0.002, 0xd9c8a6, { x: -0.012, y: 0.08, z: 0.034, rx: 0.6 }).box(0.002, 0.014, 0.002, 0xd9c8a6, { x: 0.012, y: 0.08, z: 0.034, rx: 0.6 }) },
+      biche: { n: 20, v: 0.1, g: q4(new Geo(), 0x6a4a30, 0, 0.028, 0.006, 0.016).box(0.015, 0.017, 0.042, 0xb07a4a, { y: 0.026 }).box(0.009, 0.022, 0.01, 0xb07a4a, { y: 0.036, z: 0.022, rx: -0.5 })
+        .box(0.009, 0.009, 0.017, 0xa06c40, { y: 0.052, z: 0.03 }).cone(0.003, 0.008, 4, 0xa06c40, { x: -0.004, y: 0.058, z: 0.027 }).cone(0.003, 0.008, 4, 0xa06c40, { x: 0.004, y: 0.058, z: 0.027 })
+        .box(0.01, 0.007, 0.006, 0xf1e6d2, { y: 0.03, z: -0.022 }) },
+      sanglier: { n: 24, v: 0.14, g: q4(new Geo(), 0x2a211c, 0, 0.016, 0.008, 0.015).box(0.022, 0.024, 0.046, 0x4a3a30, { y: 0.012 }).box(0.014, 0.008, 0.03, 0x2f2620, { y: 0.034, z: 0.002 })
+        .box(0.016, 0.016, 0.018, 0x3d3029, { y: 0.012, z: 0.03, rx: 0.35 }).box(0.008, 0.007, 0.006, 0x8a6a62, { y: 0.01, z: 0.042 })
+        .box(0.002, 0.006, 0.002, 0xf4efe2, { x: -0.005, y: 0.014, z: 0.04, rx: -0.5 }).box(0.002, 0.006, 0.002, 0xf4efe2, { x: 0.005, y: 0.014, z: 0.04, rx: -0.5 }) },
+      renard: { n: 10, v: 0.2, g: q4(new Geo(), 0x2a201a, 0, 0.014, 0.005, 0.013).box(0.011, 0.012, 0.034, 0xd2692a, { y: 0.013 }).box(0.008, 0.004, 0.024, 0xf2ebe0, { y: 0.012 })
+        .box(0.011, 0.01, 0.012, 0xd2692a, { y: 0.02, z: 0.021 }).box(0.005, 0.005, 0.01, 0xd2692a, { y: 0.019, z: 0.031 }).box(0.003, 0.003, 0.003, 0x1a1414, { y: 0.021, z: 0.036 })
+        .cone(0.0035, 0.009, 4, 0xc05a22, { x: -0.0035, y: 0.029, z: 0.019 }).cone(0.0035, 0.009, 4, 0xc05a22, { x: 0.0035, y: 0.029, z: 0.019 })
+        .ball(1, 0xd2692a, { y: 0.016, z: -0.03, sx: 0.006, sy: 0.006, sz: 0.016, rx: 0.3 }).ball(0.005, 0xf6f1e8, { y: 0.011, z: -0.045 }) },
+      lapin: { n: 24, v: 0.25, g: new Geo().ball(1, 0x8b7a66, { y: 0.009, sx: 0.008, sy: 0.008, sz: 0.011 }, 1).ball(0.006, 0x8b7a66, { y: 0.016, z: 0.01 }, 1)
+        .box(0.003, 0.012, 0.002, 0x9a8a76, { x: -0.002, y: 0.02, z: 0.008, rx: -0.3 }).box(0.003, 0.012, 0.002, 0x9a8a76, { x: 0.002, y: 0.02, z: 0.008, rx: -0.3 })
+        .ball(0.0035, 0xf6f3ee, { y: 0.011, z: -0.012 }) },
+    };
+    const matB = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.betes = Object.entries(BETES).map(([nom, b]) => { const m = new THREE.InstancedMesh(b.g.build(), matB, b.n); m.count = 0; m.frustumCulled = false; m.castShadow = true; engine.scene.add(m); return { nom, m, v: b.v, liste: [] }; });
+    this.fauneBase = null;
+  }
+
+  /** Répartit des groupes d'animaux sur les cases de forêt autour du point visé (une famille de cerfs, une harde de sangliers, un renard ou des lapins par case). */
+  seedFaune() {
+    const grid = this.e.grid, rig = this.e.rig; if (!grid) return;
+    const B = clampB(rig.dist), rng = makeRng('faune'), par = Object.fromEntries(this.betes.map(b => [b.nom, b]));
+    for (const b of this.betes) b.liste.length = 0;
+    const vues = new Set();
+    for (let k = 0; k < 400; k++) {
+      const c = grid.at(rig.target.x + (rng() * 2 - 1) * B, rig.target.z + (rng() * 2 - 1) * B);
+      if (!c || vues.has(c) || c.biome !== 'forest' || c.building || c.road || c.river || c.h < 0) continue;
+      vues.add(c);
+      const r = rng(), groupe = r < 0.3 ? ['cerf', 'biche', 'biche'] : r < 0.55 ? ['sanglier', 'sanglier', 'sanglier'] : r < 0.75 ? ['renard'] : ['lapin', 'lapin'];
+      const p = c, a = rng() * 6.28;
+      groupe.forEach((esp, j) => {
+        const b = par[esp]; if (b.liste.length >= b.m.instanceMatrix.count) return;
+        b.liste.push({ x: p.x + (rng() - 0.5) * 0.5, z: p.z + (rng() - 0.5) * 0.5, y: c.h, dx: Math.cos(a + j * 0.3), dz: Math.sin(a + j * 0.3), ph: rng() * 6.28, s: esp === 'biche' && j === 2 ? 0.7 : 1 });
+      });
+    }
+    this.fauneBase = rig.target.clone(); this.fauneDist = rig.dist;
   }
 
   /** Place les lucioles au-dessus des cases végétalisées autour du point visé. */
@@ -123,6 +168,24 @@ export class Ambient {
         }
         for (const x of [S.corps, ...S.ailes]) x.instanceMatrix.needsUpdate = true;
       });
+    }
+    // ── Faune des forêts (le jour, de près)
+    const fauneOn = on && night < 0.7 && rig.dist < 30;
+    for (const b of this.betes) b.m.visible = fauneOn;
+    if (fauneOn) {
+      if (!this.fauneBase || this.fauneBase.distanceTo(rig.target) > clampB(rig.dist) * 0.4 || Math.abs(this.fauneDist - rig.dist) > rig.dist * 0.5) this.seedFaune();
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (const b of this.betes) {
+        b.liste.forEach((o, i) => {
+          // va-et-vient avec des haltes (pour brouter) ; le lapin bondit, le renard trotte
+          const w = t * b.v + o.ph, u = Math.sin(w - 0.6 * Math.sin(w)) * 0.22, sens = Math.cos(w - 0.6 * Math.sin(w)) >= 0 ? 1 : -1, marche = Math.abs(Math.cos(w - 0.6 * Math.sin(w)));
+          const saut = b.nom === 'lapin' ? Math.abs(Math.sin(t * 9 + o.ph)) * 0.012 * marche : b.nom === 'renard' ? Math.abs(Math.sin(t * 12 + o.ph)) * 0.003 * marche : 0;
+          p.set(o.x + o.dx * u, o.y + saut, o.z + o.dz * u);
+          q.setFromAxisAngle(up, Math.atan2(o.dx * sens, o.dz * sens));
+          m4.compose(p, q, s.setScalar(o.s * 2.2) /* à l'échelle stylisée des arbres */); b.m.setMatrixAt(i, m4);
+        });
+        b.m.count = b.liste.length; b.m.instanceMatrix.needsUpdate = true;
+      }
     }
     const pxScale = e.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(e.camera.fov / 2)));
     // ── Pollen (jour, surtout aux heures dorées)
