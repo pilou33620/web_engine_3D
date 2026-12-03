@@ -90,6 +90,13 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot) {
     if (ep === 'industrie' && rng() < 0.4) m.body.cyl(0.008, 0.01, 0.12, 6, 0x8a4a3a, { x: x + 0.03, y: Y0, z });
     return;
   }
+  if (ep === 'moderne') { // un petit immeuble à toit plat, un bandeau de fenêtres par étage
+    const W = 0.1 + rng() * 0.02, D = 0.08 + rng() * 0.015, n = 3 + Math.floor(rng() * 5), H = n * 0.032 + 0.01, T = { x, y: Y0, z, ry };
+    m.body.box(W, H, D, new THREE.Color(rng() < 0.5 ? P.mur : 0xd8d2c8).offsetHSL(0, 0, (rng() - 0.5) * 0.1).getHex(), T);
+    for (let k = 0; k < n; k++) m.win.box(W * 0.8, 0.012, D + 0.003, 0xffe2a8, { ...T, y: Y0 + 0.016 + k * 0.032 });
+    m.body.box(W + 0.006, 0.008, D + 0.006, P.toit, { ...T, y: Y0 + H }); m.roofs.push({ x, y: Y0 + H + 0.008, z, w: W * 0.8, d: D * 0.8, ry, small: true });
+    return;
+  }
   if (ep === 'gaulois') { m.body.cyl(w * 0.45, w * 0.5, h * 0.7, 8, P.mur, t); m.body.cone(w * 0.6, w * 0.75, 8, P.toit, { ...t, y: Y0 + h * 0.7 }); return; }
   const teinte = (c, k) => new THREE.Color(c).offsetHSL((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.1, (rng() - 0.5) * k).getHex(); // des voisines, pas des jumelles
   m.body.box(w, h, d, teinte(P.mur, 0.12), t);
@@ -395,7 +402,7 @@ export const QUARTIERS = [
     romain: { n: 'Quartier d’insulae', c: 'insula', r: ['domus', 'domus', 'insula', 'villa', 'domus', 'insula'] },
     xviii: { c: 'hotel_particulier', r: ['maison_pierre', 'maison', 'cabane', 'maison', 'maison_pierre', 'maison'] },
     industrie: { c: 'immeuble', r: ['immeuble', 'maison_pierre', 'immeuble', 'maison', 'immeuble', 'maison_pierre'] },
-    moderne: { c: 'n:immeuble', r: ['n:maison', 'n:maison', 'n:maison', 'n:maison', 'n:maison', 'n:maison'] } } },
+    moderne: { c: 'n:immeuble', r: ['n:immeuble', 'n:maison', 'n:immeuble', 'n:immeuble', 'n:maison', 'n:immeuble'] } } },
   { id: 'gouvernement', nom: 'Place du gouvernement', couleur: 0xb07a3a, par: {
     gaulois: { n: 'Place du chef', c: { k: 'chef', v: 4 }, r: ['-', 'tour', null, 'sanctuaire', null, 'longue'], d: 'drapeaux' },
     romain: { n: 'Forum du gouverneur', c: { k: 'forum', v: 4 }, cs: 0.46, R: 0.62, rs: 0.28, r: ['-', 'temple', null, 'domus', null, 'domus'] },
@@ -489,11 +496,11 @@ function construire(q, s, ep, rng) {
   if (princ && !r.length) poser(princ, J(0.05), J(0.05), s.cs || 0.42, J(0.5), true); // (un quartier sans couronne : son seul bâtiment)
   // remplir : des petits bâtiments le long des rues, dans ce qui reste libre (ni rue, ni bâtiment, ni eau)
   if (voies.length && [].concat(s.d || []).every(d => REMPLIT.includes(d) || CENTRAUX.includes(d))) {
-    const entrepot = q.id === 'industrie' || q.id === 'camp', pas = entrepot ? 0.11 : 0.075, ray = entrepot ? 0.05 : 0.034;
+    const entrepot = q.id === 'industrie' || q.id === 'camp', grand = entrepot || ep === 'moderne', pas = grand ? 0.12 : 0.075, ray = grand ? 0.055 : 0.034;
     const libre = (x, z, off) => Math.hypot(x, z) < 0.8 && !(q.cote && z > 0.42) && !(s.d?.includes?.('riviere') && Math.abs(x - XR) < 0.2)
       && voies.every(v => dSeg(x, z, v) > off - 0.006) && !pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + ray);
     // des rangées le long de chaque rue, des deux côtés, façade sur la rue ; une seconde rangée derrière là où il reste de la place
-    for (const off of entrepot ? [0.09] : [0.066, 0.14]) for (const [[x0, z0], [x1, z1]] of voies) {
+    for (const off of grand ? [0.09] : [0.066, 0.14]) for (const [[x0, z0], [x1, z1]] of voies) {
       const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux);
       for (const c of [-1, 1]) for (let d = pas * 0.6; d < L - pas * 0.4; d += pas) {
         const x = x0 + ux * d - uz * off * c, z = z0 + uz * d + ux * off * c;
