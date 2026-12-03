@@ -100,7 +100,7 @@ export class Liaisons {
           n.bordures++;
           const d = R * 0.866 + 0.035, t = { x: c.x + ca * d, y: c.h, z: c.z + sa * d, ry };
           if (f.fam === 'champ') g.box(R, 0.05, 0.035, 0x5e9a3a, t);
-          else if (f.fam === 'ville') g.box(R, 0.022, 0.03, moderne ? 0xd8d2e0 : 0xe6dcc4, t);
+          else if (f.fam === 'ville') { if (!moderne) g.box(R, 0.022, 0.03, 0xe6dcc4, t); } // (moderne : plus de trottoir isolé, les ruelles bordées d'arbres font le tour)
           else g.box(R, 0.05, 0.008, 0x4a4654, t);
         }
         // l'angle i touche cette case et ses voisines i−1 et i : une placette quand les trois sont du groupe

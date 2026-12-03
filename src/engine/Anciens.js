@@ -61,15 +61,15 @@ export class Anciens {
     const e = this.e, ep = this.ep = o.epoque, prises = [], T = o.capitale, K = KIT, rng = makeRng('monde:' + ep + e.grid.seed), Tr = troupesDe(ep);
     this.clear(); K.style(ep); this.large = o.large;
     const E = this.etat = { epoque: ep, villes: [{ nom: 'Capitale', case: T, fortif: FORTIF[ep] }], forts: [], sieges: [], flottes: [], sorties: [] };
-    this.remparts(T, E.villes[0].fortif);
+    this.remparts(T, E.villes[0].fortif, o.enceinte);
     // le fort assiégé : une citadelle (un oppidum, un castrum), trois batteries ennemies autour, tentes et tranchées, les boulets qui volent
     const F = o.fort;
     if (F) {
-      const cle = ep === 'gaulois' ? 'oppidum' : ep === 'romain' ? 'castrum' : 'citadelle'; this.pose(REFAITS[ep][cle](rng, 1, ROY), F.x, F.h, F.z); E.forts.push({ case: F, niveau: 3 }); this.etiquette('Fort assiégé · 3 batteries', F.x, F.h + 0.62, F.z, ENNEMI); E.sieges.push({ case: F, fort: true }); prises.push(F);
+      const cle = ep === 'gaulois' ? 'oppidum' : ep === 'romain' ? 'castrum' : 'citadelle'; this.pose(REFAITS[ep][cle](rng, 1, ROY), F.x, F.h, F.z); E.forts.push({ case: F, niveau: 3 }); this.etiquette(K.ANTIQUE() ? 'Fort assiégé · 3 engins de siège' : 'Fort assiégé · 3 batteries', F.x, F.h + 0.62, F.z, ENNEMI); /* (pas de batterie d'artillerie avant la poudre) */ E.sieges.push({ case: F, fort: true }); prises.push(F);
       const camp = e.grid.within(F, 2).filter(c => plat(c) && hexDistance(c, F) === 2 && !c.road && !c.building), bat = camp.filter((c, k) => k % Math.max(1, Math.floor(camp.length / 3)) === 0).slice(0, 3);
       for (const c of camp) { prises.push(c); const a = Math.atan2(F.x - c.x, F.z - c.z);
         if (bat.includes(c)) { this.pose(Tr.tour_zone(rng, 1, ENNEMI), c.x, c.h, c.z, a); const ph = rng() * 3; this.acteur(geoDe(g => g.ball(0.018, 0x2a2630, {}, 0)), (t, dt, ob) => { const u = ((t + ph) % 3) / 1.1; ob.visible = u < 1; if (!ob.visible) return; ob.position.set(c.x + (F.x - c.x) * u, c.h + 0.1 + (F.h - c.h + 0.1) * u + Math.sin(u * Math.PI) * 0.5, c.z + (F.z - c.z) * u); if (u > 0.96) this.fumee(F.x + (rng() - 0.5) * 0.5, F.h + 0.2, F.z + (rng() - 0.5) * 0.5); }); }
-        else { const m = M(); for (let k = 0; k < 4; k++) m.body.cone(0.07, 0.1, 6, 0xe8e2d0, { x: -0.3 + (k % 2) * 0.24 + (k >> 1) * 0.1, z: -0.2 + (k >> 1) * 0.3 }); for (let k = 0; k < 5; k++) m.body.box(0.3, 0.03, 0.05, 0x7a5a3a, { x: -0.3 + k * 0.16, z: 0.5, ry: k % 2 ? 0.5 : -0.5 }); K.feu(m, 0.3, 0.1, 0.5); K.tonneaux(m, 0.44, -0.3, 3); this.pose(m, c.x, c.h, c.z, a); // tentes, tranchée en zigzag, feu de camp
+        else { const m = M(); for (let k = 0; k < 4; k++) m.body.cone(0.07, 0.1, 6, 0xe8e2d0, { x: -0.3 + (k % 2) * 0.24 + (k >> 1) * 0.1, z: -0.2 + (k >> 1) * 0.3 }); for (let k = 0; k < 5; k++) m.body.box(K.ANTIQUE() ? 0.17 : 0.3, K.ANTIQUE() ? 0.06 : 0.03, K.ANTIQUE() ? 0.02 : 0.05, 0x7a5a3a, { x: -0.3 + k * 0.16, z: 0.5, ry: K.ANTIQUE() ? 0 : k % 2 ? 0.5 : -0.5 }); /* tranchée en zigzag (à l'Antiquité : une palissade de circonvallation, droite) */ K.feu(m, 0.3, 0.1, 0.5); K.tonneaux(m, 0.44, -0.3, 3); this.pose(m, c.x, c.h, c.z, a); // tentes, tranchée en zigzag, feu de camp
           this.acteur(K.peloton(4), this.marche([[c.x - 0.3, c.h, c.z - 0.2], [c.x + 0.3, c.h, c.z + 0.2]], 0.06, false, rng() * 9)); } }
     }
     // les flottes : l'escadre de la ville, les marchands, un corsaire ; chaque navire croise autour de son mouillage
@@ -96,8 +96,11 @@ export class Anciens {
 
   /** Les remparts : une enceinte autour de la capitale (et de ses voisines dès le niveau 3), ouverte par une porte sur chaque route.
    *  1 palissade · 2 muraille crénelée · 3 et 4 remparts bastionnés à terre-plein, avec échauguettes. */
-  remparts(T, f) {
-    const K = KIT, C = K.couleurs(), S = new Set(f >= 3 ? [T, ...T.n.filter(plat)] : [T]), R = 0.96, pierre = 0xcfc4ac;
+  /** Enceinte de la ville T, au niveau de fortification f. enceinte : les cases enclavées (par défaut T, et ses voisines dès f = 3) ;
+   *  une grande enceinte est fondue en un seul objet, avec quelques gardes en ronde. */
+  remparts(T, f, enceinte = null) {
+    const K = KIT, C = K.couleurs(), S = new Set(enceinte || (f >= 3 ? [T, ...T.n.filter(plat)] : [T])), R = 0.96, pierre = 0xcfc4ac;
+    const tout = enceinte && M(); let gardes = 0;
     for (const c of S) {
       const m = M(); let ronde = null;
       for (let i = 0; i < 6; i++) {
@@ -108,8 +111,11 @@ export class Anciens {
         if (!S.has(c.n[(i + 5) % 6])) { f >= 3 ? (m.body.cyl(0.08, 0.1, 0.16, 8, pierre, { x: ax * 1.02, z: az * 1.02 }), m.body.cyl(0.03, 0.03, 0.06, 6, pierre, { x: ax * 1.06, y: 0.16, z: az * 1.06 }), m.body.cone(0.04, 0.05, 6, 0x5d6f80, { x: ax * 1.06, y: 0.22, z: az * 1.06 })) : f === 2 ? (m.body.cyl(0.06, 0.07, 0.22, 8, pierre, { x: ax, z: az }), m.body.cone(0.075, 0.08, 8, 0xa8553a, { x: ax, y: 0.22, z: az })) : m.body.cyl(0.03, 0.035, 0.16, 6, C.BRUN, { x: ax, z: az }); } // bastion, tour d'angle ou gros pieu
       }
       if (m.body.empty) continue; if (c === T) K.drapeau(m, CORNERS[0][0] * R, 0.16, CORNERS[0][1] * R, undefined, 0.16);
-      this.pose(m, c.x, c.h, c.z); if (ronde) this.acteur(K.ANTIQUE() ? K.legionnaire() : K.soldat(), this.marche(ronde, 0.05, false, c.x));
+      if (tout) for (const k of ['body', 'win', 'neon']) { const P = m[k].pos; for (let j = 0; j < P.length; j += 3) { P[j] += c.x - T.x; P[j + 1] += c.h - T.h; P[j + 2] += c.z - T.z; } tout[k].merge(m[k]); }
+      else this.pose(m, c.x, c.h, c.z);
+      if (ronde && (!tout || gardes++ % 6 === 0)) this.acteur(K.ANTIQUE() ? K.legionnaire() : K.soldat(), this.marche(ronde, 0.05, false, c.x));
     }
+    if (tout && !tout.body.empty) this.pose(tout, T.x, T.h, T.z);
   }
 
   /** Un navire de la flotte mouillée en cell : il croise sur une petite boucle, tangue, laisse un sillage. */
