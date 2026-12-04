@@ -20,13 +20,30 @@ const r = await p.evaluate(async () => {
   await attendre(1500); const apres = c.building.variant;
   hexa.liaisons.bonus = true; hexa.liaisons.dirty = true; hexa.liaisons.update();
   hexa.ambiance.setHour(8); B.update(0, hexa.time); const pointe = B.affluence; hexa.ambiance.setHour(3); B.update(0, hexa.time); const nuit = B.affluence;
-  return { ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit };
+  Q.actifs.length = 0; Q.jour = 5; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
+  const samedi = Q.actifs.filter(x => x.type === 'marche').length; // le marché revient tout seul le samedi à 8 h
+  Q.actifs.length = 0; Q.jour = 2; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
+  const mercredi = Q.actifs.filter(x => x.type === 'marche').length;
+  return { samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit };
 });
 await p.close();
 p = await ouvrir('epoque=moderne&contenu=quartiers');
-const autos = await p.evaluate(async () => { const V = hexa.vehicles; V.cars.forEach(c => c.speed *= 20); const s = new Set(); for (let k = 0; k < 40; k++) { await new Promise(r => setTimeout(r, 400)); V.cars.forEach((c, i) => { if (!c.b.road && c.b.building) s.add(i); }); } return s.size; });
+// voitures : combien passent par un quartier, et à quelle distance de ses rues (la plus proche des polylignes rueVers) elles roulent
+const { autos, ecart } = await p.evaluate(async () => {
+  const V = hexa.vehicles; V.cars.forEach(c => c.speed *= 20); const s = new Set(); let ecart = 0;
+  const dSeg = (x, z, [x0, z0], [x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
+  for (let k = 0; k < 40; k++) {
+    await new Promise(r => setTimeout(r, 400));
+    V.cars.forEach((c, i) => {
+      const ici = c.t < 0.5 ? c.a : c.b; if (ici.road || !ici.building) return; s.add(i);
+      const rues = [0, 1, 2, 3, 4, 5].map(j => ici.n[j] && V.rueVers(ici, ici.n[j])).filter(Boolean), { x, z } = c.g.position;
+      ecart = Math.max(ecart, Math.min(...rues.flatMap(r => r.slice(1).map((q, j) => dSeg(x, z, r[j], q)))));
+    });
+  }
+  return { autos: s.size, ecart };
+});
 await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
-  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0;
-console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers', JSON.stringify({ ...r, autosDansLesQuartiers: autos }), errs.slice(0, 3).join(' | '));
+  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0;
+console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers', JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

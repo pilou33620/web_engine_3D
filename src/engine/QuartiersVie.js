@@ -14,6 +14,8 @@ import { smoothstep } from './noise.js';
 
 /** Les événements, et le quartier où chacun se joue. */
 export const EVENEMENTS = { match: 'divertissement', marche: 'centre', cortege: 'gouvernement', lancement: 'spatioport' };
+/** Le jour du marché (jour % 7). */
+export const SAMEDI = 5;
 /** L'icône de chaque quartier dans la vue « carte ». */
 export const ICONES = { centre: '🏛️', campus: '🎓', culte: '⛪', theatre: '🎭', commerce: '💰', industrie: '🏭', divertissement: '🏉', port: '⚓', camp: '⚔️', aerodrome: '✈️',
   spatioport: '🚀', aqueduc: '💧', residentiel: '🏠', gouvernement: '👑', diplomatique: '🤝', canal: '🚤', barrage: '🌊', reserve: '🌲', parc: '🏊' };
@@ -25,6 +27,7 @@ export class QuartiersVie {
     this.group = new THREE.Group(); this.group.name = 'quartiersVie'; engine.scene.add(this.group);
     this.carte = new THREE.Group(); this.carte.name = 'carteQuartiers'; engine.scene.add(this.carte);
     this.actifs = [];
+    this.jour = 0; this.marcheAuto = true; // le jour de la semaine (jour % 7 : 0 lundi … 5 samedi) ; le marché revient chaque samedi
     this.vueCarte = true; // la vue « carte » au dézoom (de 45 à 75 de distance)
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.feu = new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
@@ -63,7 +66,7 @@ export class QuartiersVie {
     if (!it) return false;
     if (type === 'lancement') { it.envol = this.e.time; return true; }
     const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(this.e.buildings.baseMatrix(it)); this.group.add(g);
-    const ev = { type, it, g, t0: this.e.time, gens: [], duree: type === 'marche' ? 24 : type === 'match' ? 16 : 14 };
+    const ev = { type, it, g, t0: this.e.time, gens: [], duree: type === 'marche' ? 60 : type === 'match' ? 16 : 14 };
     const geo = (c) => passant(c).scale(MOB, MOB, MOB), Y = 0.025;
     const gens = (n, cols, trajet) => { for (let k = 0; k < n; k++) { const m = new THREE.Mesh(geo(cols[k % cols.length]), this.mat); g.add(m); ev.gens.push({ m, k, f: trajet(k) }); } };
     const rues = (k) => (k + 0.5) * Math.PI / 3; // les six rues d'un quartier sortent au milieu des bords (repère du modèle : x = sin, z = cos)
@@ -107,6 +110,13 @@ export class QuartiersVie {
   }
 
   update(dt, t) {
+    // les jours passent avec l'heure de l'ambiance (minuit franchi : un jour de plus) ; le samedi à 8 h, jour de marché dans chaque centre-ville
+    const h = this.e.ambiance?.hour;
+    if (h != null && this.h0 != null) {
+      if (h < this.h0 - 12) this.jour++;
+      if (this.marcheAuto && this.jour % 7 === SAMEDI && this.h0 < 8 && h >= 8) for (const it of this.quartiers('centre')) if (it.variant <= 2) this.evenement('marche', it.cell);
+    }
+    this.h0 = h;
     // vue « carte » : apparaît en fondu quand on s'éloigne
     if (this.sale) this.refaireCarte();
     const f = this.vueCarte ? smoothstep(45, 75, this.e.rig?.dist ?? 0) : 0;

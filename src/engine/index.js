@@ -28,4 +28,4 @@ export { EPOQUES, typesDe, populateEpoque, setSaison, teinter } from './Epoques.
 export { Anciens } from './Anciens.js';
 export { Liaisons, familleDe, BONUS, BONUS_COULEUR, bonusAdjacence } from './Liaisons.js';
 export { QUARTIERS, quartiersDe, specDe, incruster, ETATS } from './Quartiers.js';
-export { QuartiersVie, EVENEMENTS, ICONES } from './QuartiersVie.js';
+export { QuartiersVie, EVENEMENTS, ICONES, SAMEDI } from './QuartiersVie.js';
