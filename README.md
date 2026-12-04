@@ -81,6 +81,7 @@ new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'b
 - `e.buildings.add` / `canPlace` refusent ce que le réglage exclut ; les unités (troupes, agents) vont partout.
 - `genre(type)` rend `'quartier'`, `'batiment'` ou `'unite'` ; `accepte(contenu, type)` dit si un type est permis ; `CONTENUS` donne les trois réglages et leurs noms.
 - `typesDe(epoque, contenu)` ne liste que les types permis ; `populateEpoque`, `populateDemo` et `villesArchipel` peuplent selon `e.contenu` (avec « tous », les quartiers au cœur, les bâtiments seuls en lisière et à l'écart).
+- **Autour des quartiers :** une route qui touche un quartier y entre (ses rues sortent au milieu de chaque bord, `quartierVoisin`) ; les bouts d'avenue en impasse qui ne mènent à aucun quartier sont ôtés (`elaguer(grid)`, démo et archipel) ; deux quartiers collés ont leur sol raccordé (plus de bande d'herbe) ; et les cases libres qui les touchent, comme les bords des cases de route, prennent une petite banlieue de maisons miniatures dans le style de l'époque (huttes, pavillons…), le long de ruelles qui rejoignent quartiers et routes : pleine entre deux quartiers, clairsemée vers la campagne (`Liaisons.banlieues`).
 - La démo : `?contenu=quartiers|batiments|tous` ou le champ « Contenu » du panneau Carte (quartiers par défaut). `node tests/contenu.mjs` vérifie les trois réglages.
 
 ## Époques

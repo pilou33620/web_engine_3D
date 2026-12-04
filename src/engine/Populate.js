@@ -3,8 +3,8 @@
 //  villes reliées par des routes (quartiers, bâtiments seuls ou les deux selon engine.contenu), train,
 //  port et cargos, spatioport, ponts, montgolfières, voiliers.
 // ─────────────────────────────────────────────────────────────
-import { hexDistance, DIRS } from './hex.js';
-import { makeBridge, CATALOG } from './Buildings.js';
+import { hexDistance, DIRS, routeLiee } from './hex.js';
+import { makeBridge, CATALOG, quartierVoisin } from './Buildings.js';
 
 /** L'ordre dans lequel une ville reçoit ses quartiers (ceux que l'époque n'a pas sont sautés ; le port se pose à part, sur la côte). */
 export const PLAN_VILLE = ['centre', 'residentiel', 'commerce', 'gouvernement', 'culte', 'residentiel', 'industrie', 'theatre', 'campus', 'divertissement', 'aqueduc', 'residentiel', 'camp', 'diplomatique', 'parc', 'canal'];
@@ -20,6 +20,15 @@ export function poserQuartiers(engine, T, epoque, n, rng, { libre = () => true, 
   if (port && CATALOG[id('port')]) poser(id('port'), c => c.coast, 0.32); // d'abord : la côte est rare (la plage est souvent une marche plus bas que la rue)
   for (const q of PLAN_VILLE.slice(debut)) { if (poses.length >= n) break; if (CATALOG[id(q)]) poser(id(q)); }
   return poses;
+}
+
+/** Ôte les bouts de route en impasse qui ne mènent à aucun quartier (les avenues, tracées avant les quartiers, dépassent la ville) ;
+ *  les ponts (cases de fleuve) restent. */
+export function elaguer(grid) {
+  for (let encore = true; encore;) {
+    encore = false;
+    for (const c of grid.cells) if (c.road && !c.river && !c.n.some(v => quartierVoisin(c, v)) && c.n.filter(v => routeLiee(c, v)).length <= 1) { c.road = false; encore = true; }
+  }
 }
 
 export function populateDemo(engine, rng) {
@@ -149,6 +158,8 @@ export function populateDemo(engine, rng) {
     for (const c of near(farm, 1, 4, c => free(c) && low(c) && c.biome !== 'marsh')) { if (i >= plan.length) break; B.add(c, plan[i++], { animate: false, rng }); }
   }
   }
+
+  if (Q) elaguer(grid);
 
   // ── 6. Port + cargos
   // Le port doit donner sur une vraie étendue d'eau (pas une mare) pour que les cargos naviguent

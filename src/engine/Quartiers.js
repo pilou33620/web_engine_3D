@@ -23,7 +23,7 @@ const PALS = {
   industrie: { sol: 0xa89f8c, pave: 0x8e8a86, pierre: 0xb08a70, bois: 0x6a4a32, toit: 0x4f5560, mur: 0xc08a6a, eau: 0x4a8ab0, feuille: 0x5e8a3e },
   moderne: { sol: 0xa3a29c, pave: 0xd2cfc8, pierre: 0xc8c6c0, bois: 0x8a6a4a, toit: 0x5a5a62, mur: 0xeceae6, eau: 0x3fa6d8, feuille: 0x6ab04a },
 };
-const palDe = ep => PALS[ep] || PALS.xviii;
+export const palDe = ep => PALS[ep] || PALS.xviii;
 const kitStyle = ep => KIT.style(ep === 'moderne' ? 'industrie' : ep); // (le kit d'Empire.js n'a pas de style moderne)
 
 // ── Incrustation d'un modèle en miniature dans un autre ───────
@@ -298,7 +298,7 @@ const DECOR = {
 
 // ── Rues, gens et véhicules ──────────────────────────────────
 const RUES = { gaulois: { c: 0xa48c5e }, romain: { c: 0xd9cfb6, b: 0xa89e88 }, xviii: { c: 0x9c968c, b: 0x6f6a62, p: 1 }, industrie: { c: 0x8c8882, b: 0xc4beb2, p: 1 }, moderne: { c: 0x4b4c52, b: 0xd2cdc4, l: 0xf2f0e8 } };
-const rueDe = ep => RUES[ep] || RUES.xviii;
+export const rueDe = ep => RUES[ep] || RUES.xviii;
 /** Une rue de (x0, z0) à (x1, z1) : chemin de terre, dalles, pavés (joints), ou chaussée et trottoirs à ligne pointillée. */
 function rue(m, ep, x0, z0, x1, z1, w = 0.05) {
   const R = rueDe(ep), dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);

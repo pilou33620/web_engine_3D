@@ -11,9 +11,10 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { Geo, STYLE, PAL } from './models.js';
-import { CATALOG } from './Buildings.js';
+import { CATALOG, quartierVoisin } from './Buildings.js';
 import { CORNERS, routeLiee } from './hex.js';
-import { clamp } from './noise.js';
+import { clamp, makeRng } from './noise.js';
+import { palDe, rueDe } from './Quartiers.js';
 import { surfaceMaterial } from './shared.js';
 
 const PAR_CAT = { ville: 'ville', habitat: 'ville', commerce: 'ville', services: 'ville', artisanat: 'ville', admin: 'ville', batiments: 'ville', agri: 'champ', industrie: 'industrie' };
@@ -204,9 +205,70 @@ export class Liaisons {
         }
       }
     }
+    this.banlieues(g);
     for (const [x, y, z, k, f, grand, moderne] of coins) if (!pris.has(cle(x, z))) decor(g, win, f, x, y + 0.02, z, k, grand, moderne); // au cœur des îlots : un jardin
     if (!g.empty) { const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; this.group.add(m); }
     if (!win.empty) this.group.add(new THREE.Mesh(win.build(), B.winMat));
+  }
+
+  /** Autour des quartiers (Quartiers.js) : le sol raccordé entre deux quartiers voisins (plus de bande d'herbe entre leurs dalles), et une
+   *  petite banlieue sur les cases libres qui les touchent : maisons miniatures le long de ruelles, jardins ; pleine entre deux quartiers
+   *  ou plus, sur la moitié tournée vers le quartier sinon, de plus en plus clairsemée en s'en éloignant. Les arbres de ces cases s'écartent. */
+  banlieues(g) {
+    const grid = this.e.grid, V = this.e.vegetation, n = this.n;
+    const epQ = (c) => { const d = c?.building && CATALOG[c.building.type]; return d?.cat === 'quartiers' ? d.epoque : null; };
+    const plat = (a, b) => Math.abs(a.h - b.h) < 0.05, dir = (i) => [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)];
+    n.banlieues = 0;
+    // le sol entre deux quartiers voisins (une arête : une fois), et l'angle commun à trois quartiers
+    for (const c of grid.cells) {
+      const ep = epQ(c); if (!ep) continue;
+      const col = palDe(ep).sol;
+      for (let i = 0; i < 6; i++) {
+        const v = c.n[i], u = c.n[(i + 5) % 6];
+        if (i < 3 && epQ(v) && plat(c, v)) { const [ca, sa] = dir(i); g.box(0.92, 0.021, 0.2, col, { x: c.x + ca * 0.866, y: Math.min(c.h, v.h), z: c.z + sa * 0.866, ry: -(i * Math.PI / 3 + Math.PI / 2) }); n.joints++; }
+        if (epQ(u) && epQ(v) && plat(c, u) && plat(c, v) && c.i < u.i && c.i < v.i) g.cyl(0.14, 0.14, 0.021, 6, col, { x: c.x + CORNERS[i][0], y: c.h, z: c.z + CORNERS[i][1] });
+      }
+    }
+    let ote = false;
+    for (const c of grid.cells) {
+      if (c.building || c.rail || c.river || c.lava || c.h < 0 || c.biome === 'marsh' || c.mont) continue;
+      const q = []; c.n.forEach((v, i) => { if (epQ(v) && plat(c, v)) q.push(i); });
+      if (!q.length) continue;
+      n.banlieues++;
+      const ep = epQ(c.n[q[0]]), P = palDe(ep), rng = makeRng('banlieue:' + c.i), plein = q.length >= 2, y = c.h;
+      const murs = ep === 'moderne' ? [0xf2efe8, 0xe8dcc4, 0xdce4ea, 0xf0e0d0] : ep === 'industrie' ? [0xb06a50, 0xc08a6a, 0xd8ccb8] : [P.mur, 0xe2d6bc, 0xd4c4a4];
+      const toits = ep === 'moderne' ? [0xa8553a, 0x6a6a72, 0xb86a48] : ep === 'ancien' ? [0x9a5a3a, P.toit] : [P.toit];
+      // vers où la banlieue s'étend : toute la case, ou le côté du quartier (poids : 1 au bord du quartier, 0 au milieu de la case)
+      const poids = (x, z) => plein ? 1 : Math.max(...q.map(i => { const [ca, sa] = dir(i); return ((x - c.x) * ca + (z - c.z) * sa) / 0.75; }));
+      // ruelles : du centre (ou du milieu, côté quartier) vers les quartiers voisins, et vers les routes voisines (sous la chaussée)
+      const rues = [], R = c.road; // une case de route : les maisons se mettent de part et d'autre de la chaussée, à bonne distance
+      for (let i = 0; i < 6; i++) {
+        const v = c.n[i], route = plein && v?.road && plat(c, v);
+        if (R) { if (routeLiee(c, v) || quartierVoisin(c, v)) { const [ca, sa] = dir(i); rues.push([c.x, c.z, c.x + ca * 0.87, c.z + sa * 0.87]); } continue; }
+        if (!q.includes(i) && !route) continue;
+        const [ca, sa] = dir(i), d0 = plein ? 0 : 0.3, d1 = route ? 1.2 : 0.87;
+        g.box(d1 - d0, route ? 0.012 : 0.008, 0.05, rueDe(ep).c, { x: c.x + ca * (d0 + d1) / 2, y, z: c.z + sa * (d0 + d1) / 2, ry: -i * Math.PI / 3 });
+        rues.push([c.x + ca * d0, c.z + sa * d0, c.x + ca * 0.87, c.z + sa * 0.87]);
+      }
+      if (plein && !R) g.cyl(0.04, 0.04, 0.008, 8, rueDe(ep).c, { x: c.x, y, z: c.z });
+      const dRue = (x, z) => Math.min(...rues.map(([x0, z0, x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = clamp(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); }));
+      // maisons sur une trame lâche, tournées vers la ruelle la plus proche ; quelques arbres de jardin
+      const pris = [];
+      for (let gx = -0.72; gx <= 0.72; gx += 0.12) for (let gz = -0.72; gz <= 0.72; gz += 0.12) {
+        const x = c.x + gx + (rng() - 0.5) * 0.05, z = c.z + gz + (rng() - 0.5) * 0.05;
+        if (Math.hypot(x - c.x, z - c.z) > 0.74 || rng() > poids(x, z) * 0.9) continue;
+        const dr = dRue(x, z), m = R ? 0.21 : 0.06; if (dr < m || (R && Math.hypot(x - c.x, z - c.z) < 0.34)) continue; // (carrefour : son disque et son rond-point)
+        if (rng() < 0.15 || dr > m + 0.2) { if (rng() < 0.35) arbre(g, x, y, z, rng() < 0.5 ? 0x6aa548 : 0x8fbf4a, 0.75); pris.push([x, z]); continue; }
+        const w = 0.062 + rng() * 0.016, d = 0.05 + rng() * 0.01, h = 0.034 + rng() * 0.018, ry = rng() < 0.5 ? 0 : Math.PI / 2, mur = murs[Math.floor(rng() * murs.length)], toit = toits[Math.floor(rng() * toits.length)];
+        if (ep === 'gaulois') { g.cyl(w * 0.5, w * 0.55, h, 7, mur, { x, y, z }); g.cone(w * 0.68, 0.045, 7, toit, { x, y: y + h, z }); }
+        else if (ep === 'moderne' && rng() < 0.3) { g.box(w, h, d, mur, { x, y, z, ry }); g.box(w + 0.006, 0.006, d + 0.006, 0xd8d6d0, { x, y: y + h, z, ry }); } // (toit plat)
+        else { g.box(w, h, d, mur, { x, y, z, ry }); g.roof(w + 0.01, d + 0.012, 0.028, toit, { x, y: y + h, z, ry }); }
+        pris.push([x, z]);
+      }
+      // les arbres de la carte laissent la place aux maisons et aux ruelles
+      if (V) { const avant = V.items.length; V.items = V.items.filter(it => it.cell !== c || (dRue(c.x + it.dx, c.z + it.dz) > 0.06 && !pris.some(([x, z]) => Math.hypot(c.x + it.dx - x, c.z + it.dz - z) < 0.1))); ote ||= V.items.length !== avant; }
+    }
+    if (ote) V.rebuild();
   }
 
   update() { if (this.dirty) this.rebuild(); }
