@@ -5,8 +5,9 @@
 // l'épidémie (chroniques.js). (La vie des quartiers de web_engine, calée sur les autres relevés des anciens volumes, ne s'y accroche pas.)
 import { refait } from './refaits.js';
 import { makeRng } from '../engine/noise.js';
-import { Geo } from '../engine/models.js';
+import { Geo, MODELS } from '../engine/models.js';
 import { REFAITS, ruine } from '../engine/Empire.js';
+import '../engine/Quartiers.js'; // (inscrit les quartiers « ${époque}_q_${id} » dans MODELS)
 
 /** Dessine un modèle du moteur (fabrique() → m) en notant ce que son corps reçoit : m.rel = { toits: [{ x, y, z, w, d, h, ry }] (base du
  *  toit en y, w en travers, faîtage de longueur d selon z avant ry), portes: [{ x, z, ry, w, h }] (face tournée vers +z avant ry),
@@ -44,9 +45,12 @@ function lanterne(m) {
 }
 
 const ALIAS = { mine: 'mine_fer' }; // (la mine de web_engine n'a pas de minerai : celle de fer)
-/** id : l'identifiant du bâtiment, qui fixe sa variante (quatre par type ; l'hôtel de ville suit son niveau). Une clé que l'époque ne connaît pas : son logis. */
+/** id : l'identifiant du bâtiment, qui fixe sa variante (quatre par type ; l'hôtel de ville suit son niveau). Une clé que l'époque ne connaît pas : son logis.
+ *  Une clé « q_<quartier> » (q_centre, q_campus, q_port… : les id de QUARTIERS, ../engine/Quartiers.js) : le quartier entier du moteur
+ *  à cette époque, qui occupe toute la case (le port a son quai vers +z). */
 export function maillageBatiment(o) {
   const ep = REFAITS[o.epoque] ? o.epoque : 'ancien', T = REFAITS[ep], c = ALIAS[o.cle] || o.cle; // (époque inconnue : celle de 1700, comme web_engine)
+  if (c.startsWith('q_')) return maillageQuartier(o, ep, c.slice(2));
   const cle = T[c] ? c : T.maison ? 'maison' : Object.keys(T)[0], R = T[cle];
   const v = o.cle === 'hotel' ? Math.max(0, (o.niveau || 1) - 1) : (o.id || 0) % 4, couleur = o.couleur || '#2f5fa8';
   const mesh = refait(`bat|${ep}|${cle}|${v}|${couleur}|${!!o.ruine}`, () => {
@@ -58,5 +62,13 @@ export function maillageBatiment(o) {
   const m = mesh.userData.modele, anim = m.emitters.map(e => ({ type: 'fumee', pos: [e.x * 10, e.y * 10, e.z * 10], noire: e.type === 'dark' }));
   // le feu du phare (nuit.js, par monde.js) : le halo de la lanterne seulement — les faisceaux tournants sont déjà la pièce « feu » du modèle du moteur
   if (m.feu) anim.push({ type: 'phare', pos: m.feu, faisceau: false });
+  return { mesh, anim, boites: [], rel: m.rel };
+}
+
+/** Le quartier `q` (id de QUARTIERS) à l'époque `ep` ; s'il n'existe pas encore à cette époque, le centre-ville. */
+function maillageQuartier(o, ep, q) {
+  const id = MODELS[`${ep}_q_${q}`] ? `${ep}_q_${q}` : `${ep}_q_centre`, v = (o.id || 0) % 4;
+  const mesh = refait(`q|${id}|${v}`, () => releve(() => MODELS[id](makeRng(`${id}${v}`))), (o.id || 0) * 1.7);
+  const m = mesh.userData.modele, anim = m.emitters.map(e => ({ type: 'fumee', pos: [e.x * 10, e.y * 10, e.z * 10], noire: e.type === 'dark' }));
   return { mesh, anim, boites: [], rel: m.rel };
 }

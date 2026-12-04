@@ -171,6 +171,8 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
 - **Relais vers les modèles du moteur (`Empire.js`), sans changer les appels des jeux :**
   - `modeles.js` : `maillageBatiment` de la Gaule à 1816, `maillageArmee`, `maillageGarde`, `maillageTroupe` (composée selon ses armes, elle marque
     le pas quand `userData.avance` est vrai), `fantassin` et `canon` (les soldats et les pièces que sièges, marine et bivouacs dessinent un à un) ;
+  - `batiments.js` : une clé `q_<id>` (`q_centre`, `q_residentiel`, `q_port`…) dessine le quartier entier du moteur (`Quartiers.js`) de l'époque
+    sur la case, avec ses fumées ; `q_port` compte comme un port pour la marine et les bateaux ;
   - `agents.js` : `maillageAgent` (galons de niveau, marche, agent caché translucide), `sceneMission` (les douze scènes du monde vivant) ;
   - `antiques.js` : `ANT`, tous les bâtiments, armées et camps gaulois et romains ;
   - `quartiers.js` : `majQuartiers` ajoute la vie des quartiers du moteur autour des bâtiments redessinés ;

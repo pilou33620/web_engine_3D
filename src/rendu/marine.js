@@ -160,7 +160,7 @@ const couleurs = {};
 const VIDE = { flottes: [], blocus: [], royaumes: [], armees: [], batiments: [], villes: [] };
 const palierRoy = id => { const r = E?.royaumes.find(x => x.id === id); return r ? palierDe(r.joueur ? E.joueur?.techs : r.techs_liste) : 0; };
 const couleurDe = id => couleurs[id] || '#888';
-const portDe = (proprio, c) => E?.batiments.find(b => b.cle === 'port' && b.proprio === proprio && b.reste === 0 && ecart(b.case, c) <= 1);
+const portDe = (proprio, c) => E?.batiments.find(b => (b.cle === 'port' || b.cle === 'q_port') && b.proprio === proprio && b.reste === 0 && ecart(b.case, c) <= 1);
 
 /** Les navires montrés pour une flotte : les plus forts d'abord, trois au plus. */
 function composition(f, epoque) {
@@ -175,13 +175,13 @@ function blocusDe(f) {
   for (const b of E.blocus || []) {
     if (b.par !== f.proprio) continue;
     const ville = E.villes.find(v => v.id === b.ville);
-    const lieux = [b.case, ...E.batiments.filter(x => x.cle === 'port' && ville && x.ville === ville.id).map(x => x.case)];
+    const lieux = [b.case, ...E.batiments.filter(x => (x.cle === 'port' || x.cle === 'q_port') && ville && x.ville === ville.id).map(x => x.case)];
     const lieu = lieux.find(c => ecart(c, f.case) <= 1);
     if (lieu !== undefined) return { ...b, lieu };
   }
   return null;
 }
-const villeBloquee = c => (E.blocus || []).some(b => { const v = E.villes.find(x => x.id === b.ville); return v && E.batiments.some(x => x.cle === 'port' && x.ville === v.id && ecart(x.case, c) <= 1); });
+const villeBloquee = c => (E.blocus || []).some(b => { const v = E.villes.find(x => x.id === b.ville); return v && E.batiments.some(x => (x.cle === 'port' || x.cle === 'q_port') && x.ville === v.id && ecart(x.case, c) <= 1); });
 
 /** Met les flottes, les blocus et le commerce par mer d'accord avec l'état (après synchroniser de monde.js). */
 export function majMarine(etat) {
