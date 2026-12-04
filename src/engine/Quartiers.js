@@ -332,7 +332,8 @@ function soldatDe(ep) {
   return taille(g, MOB);
 }
 /** Un véhicule de l'époque : charrette, carrosse, voiture, camion. */
-function vehicule(ep, k) {
+/** Un véhicule de l'époque, en miniature : voitures et camions au moderne, charrettes et carrosses avant. */
+export function vehicule(ep, k) {
   if (ep === 'moderne') return taille(k % 3 === 2 ? camion() : auto([0xe0503a, 0x3a6fd8, 0xf2f0ea, 0x2f3446][k % 4]), MOB);
   return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), MOB);
 }

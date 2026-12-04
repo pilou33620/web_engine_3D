@@ -308,6 +308,19 @@ seg($('#missions'), Anciens.MISSIONS.map(t => [t, MISSION[t] || t]), '', (v) => 
 const NOM_EVQ = { match: 'Match', marche: 'Marché', cortege: 'Cortège', lancement: 'Lancement' };
 if ($('#evq')) seg($('#evq'), Object.keys(EVENEMENTS).map(k => [k, NOM_EVQ[k]]), '', (v) => { if (e.quartiersVie.evenement(v)) { const it = e.quartiersVie.quartiers(EVENEMENTS[v])[0]; closePanels(); e.rig.focus(it.cell.x, it.cell.z, 9); toast(NOM_EVQ[v]); } else toast('Aucun quartier pour cet événement'); });
 $('#opt-bonus')?.addEventListener('change', (ev) => { e.liaisons.bonus = ev.target.checked; e.liaisons.dirty = true; });
+$('#opt-croissance')?.addEventListener('change', (ev) => {
+  const Q = e.quartiersVie; Q.croissance = ev.target.checked ? 20 : 0;
+  if (ev.target.checked) for (const it of Q.quartiers()) if (it.variant <= 2) Q.etat(it.cell, 'niveau1'); // (on les voit grandir : un niveau toutes les 20 s)
+});
+// Bulle d'information au survol d'un quartier : nom, niveau ou état, bonus d'adjacence reçus
+const NOM_ETAT = { chantier: 'en chantier', ruine: 'en ruine', friche: 'à l’abandon' }, NOM_BONUS = { science: 'science', production: 'production', or: 'or', foi: 'foi', culture: 'culture', agrement: 'agrément' };
+e.on('hover', (p) => {
+  const b = $('#bulle'), inf = e.quartiersVie.infos(e.pickCell(p.x, p.y));
+  if (!inf) { b.hidden = true; return; }
+  b.innerHTML = `<b>${inf.nom}</b><br><i>${inf.niveau ? 'Niveau ' + inf.niveau : NOM_ETAT[inf.etat]}${inf.chantier ? ' (encore ' + inf.chantier + ' s)' : ''}</i>`
+    + (inf.bonus.length ? '<br>' + inf.bonus.map(x => `+ ${NOM_BONUS[x.genre]} (${x.de})`).join('<br>') : '');
+  b.style.left = (p.x + 14) + 'px'; b.style.top = (p.y + 14) + 'px'; b.hidden = false;
+});
 $('#opt-carteq')?.addEventListener('change', (ev) => { e.quartiersVie.vueCarte = ev.target.checked; });
 seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
   const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));

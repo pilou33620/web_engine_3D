@@ -24,7 +24,11 @@ const r = await p.evaluate(async () => {
   const samedi = Q.actifs.filter(x => x.type === 'marche').length; // le marché revient tout seul le samedi à 8 h
   Q.actifs.length = 0; Q.jour = 2; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
   const mercredi = Q.actifs.filter(x => x.type === 'marche').length;
-  return { samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit };
+  // croissance : un quartier de niveau 1 passe par un chantier avant le niveau 2 ; la bulle d'information le dit
+  const c2 = Q.quartiers().find(it => it.cell !== c).cell; Q.etat(c2, 'niveau1'); Q.croissance = () => 3; Q.update(0, hexa.time); Q.croissance = 0;
+  const pousse = [c2.building.variant, c2.building.apres], info = Q.infos(c2);
+  hexa.rig.focus(c.x, c.z, hexa.rig.maxDist); hexa.liaisons.update(); const masque = !hexa.liaisons.group.visible;
+  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit };
 });
 await p.close();
 p = await ouvrir('epoque=moderne&contenu=quartiers');
@@ -44,6 +48,7 @@ const { autos, ecart } = await p.evaluate(async () => {
 });
 await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
-  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0;
+  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
+  && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers', JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

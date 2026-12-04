@@ -15,7 +15,7 @@ import { CATALOG, quartierVoisin } from './Buildings.js';
 import { CORNERS, routeLiee } from './hex.js';
 import { clamp, makeRng } from './noise.js';
 import { palDe, rueDe } from './Quartiers.js';
-import { surfaceMaterial } from './shared.js';
+import { surfaceMaterial, SAISON, feuillage } from './shared.js';
 
 const PAR_CAT = { ville: 'ville', habitat: 'ville', commerce: 'ville', services: 'ville', artisanat: 'ville', admin: 'ville', batiments: 'ville', agri: 'champ', industrie: 'industrie' };
 /** La famille d'un type du catalogue (def.lien, sinon d'après sa catégorie), ou undefined s'il ne se raccorde à rien. */
@@ -237,7 +237,7 @@ export class Liaisons {
             : (a === 'residentiel' || b === 'residentiel') && HABITE.includes(a) && HABITE.includes(b) ? 'parc' : 'sol';
           g.box(0.92, 0.021, 0.2, genre === 'parc' ? 0x6aa548 : genre === 'rail' ? 0x8a8478 : col, { x, y, z, ry });
           const le = (t, o) => ({ x: x - sa * t + ca * o, z: z + ca * t + sa * o }); // le long de l'arête (t), en travers (o)
-          if (genre === 'parc') for (const t of [-0.3, 0, 0.3]) arbre(g, le(t, ((t * 10) % 2 ? 0.04 : -0.04)).x, y + 0.021, le(t, 0).z, 0x5e9a3a, 0.6);
+          if (genre === 'parc') for (const t of [-0.3, 0, 0.3]) { const p = le(t, 0), [cf, sf] = feuillage(0x5e9a3a, p.x, p.z); arbre(g, p.x, y + 0.021, p.z, cf, 0.6 * Math.max(sf, 0.6)); }
           if (genre === 'rail') { for (const o of [-0.025, 0.025]) g.box(0.92, 0.006, 0.006, 0x4a4654, { ...le(0, o), y: y + 0.021, ry }); for (let t = -0.42; t <= 0.42; t += 0.06) g.box(0.012, 0.004, 0.08, 0x6a4a32, { ...le(t, 0), y: y + 0.02, ry }); }
           if (genre === 'mur') g.box(0.9, 0.07, 0.03, 0x9a948a, { ...le(0, 0), y, ry });
           n.joints++;
@@ -282,10 +282,10 @@ export class Liaisons {
         if (Math.hypot(x - c.x, z - c.z) > 0.74) continue;
         const dr = dRue(x, z), m = R ? 0.21 : 0.06; if (dr < m || (R && Math.hypot(x - c.x, z - c.z) < 0.34)) continue; // (carrefour : son disque et son rond-point)
         if (rng() > w0 * 0.9) { // au-delà des maisons : un jardin ouvrier de temps en temps (terre, rangs de légumes)
-          if (!plein && !R && w0 > 0.02 && w0 < 0.5 && rng() < 0.3) { const ry = rng() * 0.3; g.box(0.09, 0.006, 0.065, 0x7a5a3a, { x, y, z, ry }); for (const o of [-0.02, 0, 0.02]) g.box(0.08, 0.008, 0.008, 0x6aa548, { x: x - Math.sin(ry) * o, y, z: z + Math.cos(ry) * o, ry }); pris.push([x, z]); }
+          if (!plein && !R && w0 > 0.02 && w0 < 0.5 && rng() < 0.3) { const ry = rng() * 0.3; g.box(0.09, 0.006, 0.065, 0x7a5a3a, { x, y, z, ry }); if (SAISON.v) for (const o of [-0.02, 0, 0.02]) g.box(0.08, 0.008, 0.008, [0, 0x9fd35a, 0x6aa548, 0xc9a13a][SAISON.v], { x: x - Math.sin(ry) * o, y, z: z + Math.cos(ry) * o, ry }); pris.push([x, z]); } // (rangs de légumes : rien l'hiver, tendres au printemps, dorés à l'automne)
           continue;
         }
-        if (rng() < 0.15 || dr > m + 0.2) { if (rng() < 0.35) arbre(g, x, y, z, rng() < 0.5 ? 0x6aa548 : 0x8fbf4a, 0.75); pris.push([x, z]); continue; }
+        if (rng() < 0.15 || dr > m + 0.2) { const vert = rng() < 0.5 ? 0x6aa548 : 0x8fbf4a; if (rng() < 0.35) { const [cf, sf] = feuillage(vert, x, z); arbre(g, x, y, z, cf, 0.75 * Math.max(sf, 0.6)); } pris.push([x, z]); continue; } // (arbres de jardin aux couleurs de la saison)
         const w = (0.062 + rng() * 0.016) * (entrepots ? 1.5 : 1), d = 0.05 + rng() * 0.01, h = (0.034 + rng() * 0.018) * (entrepots ? 0.8 : 1), ry = rng() < 0.5 ? 0 : Math.PI / 2, mur = murs[Math.floor(rng() * murs.length)], toit = toits[Math.floor(rng() * toits.length)];
         if (ep === 'gaulois') { g.cyl(w * 0.5, w * 0.55, h, 7, mur, { x, y, z }); g.cone(w * 0.68, 0.045, 7, toit, { x, y: y + h, z }); }
         else if (entrepots || (moderne && rng() < 0.3)) { g.box(w, h, d, mur, { x, y, z, ry }); g.box(w + 0.006, 0.006, d + 0.006, entrepots ? toit : 0xd8d6d0, { x, y: y + h, z, ry }); } // (toit plat)
@@ -312,7 +312,10 @@ export class Liaisons {
     }
   }
 
-  update() { if (this.dirty) this.rebuild(); }
+  update() {
+    if (this.dirty) this.rebuild();
+    this.group.visible = !(this.e.rig?.dist > 150); // au dézoom, maisons et raccords ne font plus qu'un pixel : on les masque
+  }
 }
 
 /** Couleurs des bonus d'adjacence : science, production, or, foi, culture, agrément. */

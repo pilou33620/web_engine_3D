@@ -39,15 +39,22 @@ export class Vehicles {
     this.trains.push({ curve: line.curve, L, u: 0.3, dir: 1, speed: 1.1, parts, wait: 0 });
   }
 
-  addCars(n, rng) {
+  /** n véhicules sur les routes ; modele(i) : une géométrie à la place de la camionnette (un véhicule d'époque), mise à sa longueur. */
+  addCars(n, rng, modele) {
     const roads = this.e.grid.cells.filter(c => c.road);
     if (roads.length < 2) return;
     for (let i = 0; i < n; i++) {
       const a = rng.pick(roads);
       const nbs = a.n.filter(x => voie(a, x));
       if (!nbs.length) continue;
-      this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: 0.7 + rng() * 0.5, g: this.mesh('van', i) });
+      this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: (0.7 + rng() * 0.5) * (modele ? 0.6 : 1), g: modele ? this.meshGeo(modele(i)) : this.mesh('van', i) }); // (attelages : plus lents)
     }
+  }
+
+  meshGeo(geo) {
+    const g = new THREE.Group(), b = new THREE.Mesh(geo, this.bodyMat), L = (x) => { x.computeBoundingBox(); const s = x.boundingBox; return Math.max(s.max.x - s.min.x, s.max.z - s.min.z) || 1; };
+    b.castShadow = true; g.add(b); g.userData.base = L(this.geos.van.body) / L(geo); this.group.add(g);
+    return g;
   }
 
   addShip(cells, kind = 'cargo') {
@@ -119,7 +126,7 @@ export class Vehicles {
       const L = Math.hypot(mx, mz) || 1;
       c.g.position.set(x - mz / L * 0.075 * k, ici.h + (q ? 0.026 : 0.016), z + mx / L * 0.075 * k); // conduite à droite
       c.g.rotation.y = Math.atan2(mx, mz);
-      c.g.scale.setScalar(k);
+      c.g.scale.setScalar(k * (c.g.userData.base || 1));
     }
     // Cargos : aller-retour sur leur route maritime
     for (const s of this.ships) {

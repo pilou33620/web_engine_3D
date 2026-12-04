@@ -9,6 +9,7 @@ import { HexGrid, hexDistance } from '../engine/hex.js';
 import { Geo, STYLE } from '../engine/models.js';
 import { CATALOG } from '../engine/Buildings.js';
 import { poserQuartiers, elaguer } from '../engine/Populate.js';
+import { vehicule } from '../engine/Quartiers.js';
 import '../engine/Quartiers.js';
 import { REFAITS } from '../engine/Empire.js';
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from '../engine/noise.js';
@@ -215,6 +216,7 @@ export function villesArchipel(e, g, epoque = 'moderne') {
   if (Q) { elaguer(g); for (const v of ILES) v.avenues = v.avenues?.map(av => { const k = av.findIndex((c, i) => i > 0 && !c.road); return k < 0 ? av : av.slice(0, k); }); } // (les avenues s'arrêtent où la route s'arrête)
   if (!moderne) mondeAncien(e, g, epoque);
   e.roads.rebuild();
+  e.vehicles?.addCars(Math.round(g.cells.filter(c => c.road).length / 5), rng, moderne ? null : k => vehicule(epoque, k)); // le trafic des villes : voitures, ou charrettes et carrosses
   return { bilan, towns: ILES.filter(v => v.cell).map(v => v.cell) };
 }
 

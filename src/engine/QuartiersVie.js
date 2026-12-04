@@ -11,6 +11,7 @@ import { CATALOG } from './Buildings.js';
 import { geoDe, passant } from './models.js';
 import { QUARTIERS, ETATS, MOB } from './Quartiers.js';
 import { smoothstep } from './noise.js';
+import { BONUS } from './Liaisons.js';
 
 /** Les événements, et le quartier où chacun se joue. */
 export const EVENEMENTS = { match: 'divertissement', marche: 'centre', cortege: 'gouvernement', lancement: 'spatioport' };
@@ -27,6 +28,7 @@ export class QuartiersVie {
     this.group = new THREE.Group(); this.group.name = 'quartiersVie'; engine.scene.add(this.group);
     this.carte = new THREE.Group(); this.carte.name = 'carteQuartiers'; engine.scene.add(this.carte);
     this.actifs = [];
+    this.croissance = 0; // 0 : pas de croissance ; n : un niveau toutes les n secondes ; ou (it) => niveau voulu (1 à 3), donné par le jeu
     this.jour = 0; this.marcheAuto = true; // le jour de la semaine (jour % 7 : 0 lundi … 5 samedi) ; le marché revient chaque samedi
     this.vueCarte = true; // la vue « carte » au dézoom (de 45 à 75 de distance)
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -56,6 +58,16 @@ export class QuartiersVie {
     const it = this.e.buildings.add(cell, type, { variant: ETATS.indexOf('chantier'), rot });
     if (it) { it.fin = this.e.time + duree; it.apres = niveau - 1; }
     return it;
+  }
+
+  /** Ce qu'il faut savoir d'un quartier (pour une bulle d'information) : nom, époque, niveau ou état, bonus d'adjacence reçus. */
+  infos(cell) {
+    const it = cell?.building, d = it && CATALOG[it.type];
+    if (d?.cat !== 'quartiers') return null;
+    const id = (c) => { const x = c?.building && CATALOG[c.building.type]; return x?.cat === 'quartiers' ? x.quartier : null; }, bonus = [];
+    for (const r of BONUS) if (r.q === d.quartier) for (const b of cell.n) if (b && r.si(b, id(b))) bonus.push({ genre: r.genre, de: b.building ? CATALOG[b.building.type].name : b.river ? 'fleuve' : b.h >= 1 ? 'montagne' : b.biome });
+    const etat = ETATS[it.variant];
+    return { nom: d.name, quartier: d.quartier, epoque: d.epoque, niveau: it.variant <= 2 ? it.variant + 1 : null, etat, chantier: etat === 'chantier' ? Math.max(0, Math.ceil(it.fin - this.e.time)) : null, bonus };
   }
 
   // ── Événements
@@ -117,6 +129,12 @@ export class QuartiersVie {
       if (this.marcheAuto && this.jour % 7 === SAMEDI && this.h0 < 8 && h >= 8) for (const it of this.quartiers('centre')) if (it.variant <= 2) this.evenement('marche', it.cell);
     }
     this.h0 = h;
+    // croissance : un quartier qui doit grandir passe par un court chantier, puis gagne un niveau
+    if (this.croissance) for (const it of this.quartiers()) {
+      if (it.variant >= 2 || it.fin) continue; // (niveau 3, chantier en cours, ruine ou friche)
+      const voulu = typeof this.croissance === 'function' ? this.croissance(it) : t - it.born >= this.croissance ? 3 : 0;
+      if (voulu > it.variant + 1) { it.apres = it.variant + 1; it.variant = ETATS.indexOf('chantier'); it.fin = t + 4; it.born = t; this.e.buildings.dirty.add(it.type); this.e.emit('buildings', { changed: it }); }
+    }
     // vue « carte » : apparaît en fondu quand on s'éloigne
     if (this.sale) this.refaireCarte();
     const f = this.vueCarte ? smoothstep(45, 75, this.e.rig?.dist ?? 0) : 0;
