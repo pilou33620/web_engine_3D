@@ -203,7 +203,11 @@ function barrage(m, ep) {
 }
 function bassin(m, ep, x, z, w, d) { const P = palDe(ep); box(m, w + 0.05, 0.02, d + 0.05, ep === 'moderne' ? 0xf0ece4 : P.pierre, x, z); m.body.box(w, 0.006, d, ep === 'moderne' ? 0x48c8e8 : P.eau, { x, y: Y0 + 0.016, z }); }
 function stade(m) {
-  box(m, 0.62, 0.008, 0.4, 0x5ea84a, 0, 0); for (const x of [-0.31, 0, 0.31]) box(m, 0.006, 0.002, 0.4, 0xf4f4f0, x, 0, Y0 + 0.009);
+  // terrain de rugby : en-buts aux deux bouts, lignes d'essai, des 22 mètres et médiane, poteaux en H sur les lignes d'essai
+  box(m, 0.62, 0.008, 0.4, 0x5ea84a, 0, 0); for (const x of [-0.285, 0.285]) box(m, 0.05, 0.0085, 0.4, 0x4f9a3e, x, 0);
+  for (const x of [-0.26, -0.15, 0, 0.15, 0.26, -0.31, 0.31]) box(m, 0.006, 0.002, 0.4, 0xf4f4f0, x, 0, Y0 + 0.009);
+  for (const z of [-0.2, 0.2]) box(m, 0.62, 0.002, 0.006, 0xf4f4f0, 0, z, Y0 + 0.009);
+  for (const x of [-0.26, 0.26]) { for (const z of [-0.03, 0.03]) m.body.box(0.005, 0.14, 0.005, 0xf4f4f0, { x, y: Y0, z }); m.body.box(0.005, 0.005, 0.065, 0xf4f4f0, { x, y: Y0 + 0.04, z: 0 }); }
   for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, x = Math.cos(a) * 0.48, z = Math.sin(a) * 0.34;
     for (let r = 0; r < 3; r++) m.body.box(0.12, 0.03 + r * 0.03, 0.05, r % 2 ? 0xd8d4cc : [0x3a6fd8, 0xd8433a, 0xf2c94c][k % 3], { x: x * (1 + r * 0.08), y: Y0, z: z * (1 + r * 0.1), ry: -a + Math.PI / 2 }); }
   for (const [x, z] of [[-0.62, -0.42], [0.62, -0.42], [-0.62, 0.42], [0.62, 0.42]]) floodlight(m, x, z, Y0, 0.4);
@@ -406,7 +410,7 @@ export const QUARTIERS = [
     gaulois: { n: 'Arène des jeux', c: '-', d: 'arene', r: ['taverne', null, 'marcheG', null, 'taverne', null], R: 0.6 },
     romain: { n: 'Amphithéâtre', c: 'amphi', cs: 0.5, R: 0.66, rs: 0.26, r: [null, 'insula', null, 'pistrinum', null, 'insula'] },
     xviii: { n: 'Jardins et guinguettes', vert: true, c: 'jardin', r: ['taverne', 'statue', 'fontaine', '-', 'taverne', null], d: 'manege' },
-    moderne: { n: 'Complexe sportif (stade)', c: '-', d: 'stade', r: [], rues: false } } },
+    moderne: { n: 'Complexe sportif (stade de rugby)', c: '-', d: 'stade', r: [], rues: false } } },
   { id: 'port', nom: 'Port', couleur: 0x3a7fd8, cote: true, par: {
     gaulois: { n: 'Port de pêche', p: [['pecheurs', 0, 0.28, 0.5], ['hutte', -0.45, -0.3, 0.32], ['grenier', 0.45, -0.3, 0.32], ['hutte', 0, -0.6, 0.3]] },
     romain: { n: 'Port fluvial', d: 'quaiRomain', p: [['macellum', -0.42, -0.4, 0.32], ['insula', 0.42, -0.4, 0.32]] },
