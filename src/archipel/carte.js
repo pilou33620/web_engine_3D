@@ -209,7 +209,10 @@ function mondeAncien(e, g, epoque) {
   const large = eau.find(c => g.within(c, 2).every(n => n.h < -0.3) && hexDistance(c, P.cell) >= 8);
   const defense = P.avenues.slice().sort((a, b) => b.length - a.length)[0];
   // l'enceinte fait le tour de toute la ville (les terres à moins de R + 1 du centre), avec une porte sur chaque avenue
-  const enceinte = (v) => g.within(v.cell, v.R + 1).filter(c => c.h >= 0 && c.h <= 0.5 && !c.river && !c.mont);
+  // le fleuve compte à moitié : terre pour l'enceinte (elle le franchit par une porte d'eau), eau pour le port (pas de mur entre le quai et le fleuve) ;
+  // le port, plus loin sur la côte, est enclos avec ses abords
+  const enceinte = (v) => { const ville = g.within(v.cell, v.R + 1), port = g.within(v.cell, v.R + 3).find(c => /_q_port$/.test(c.building?.type || ''));
+    return [...new Set([...ville, ...(port ? [port, ...port.n] : [])])].filter(c => c && c.h >= 0 && c.h <= 0.5 && !c.mont); };
   A.poser({ epoque, capitale: P.cell, routes: P.avenues, fort, mer, large, agents, defense, enceinte: enceinte(P) });
   if (fort) for (const c of g.within(fort, 2)) c.reserve = true; // (la végétation, semée ensuite, laisse le fort et son camp dégagés)
   const pris = new Set([fort, ...(fort ? g.within(fort, 2) : [])]), rng = makeRng(GRAINE + ':forts:' + epoque), antique = epoque === 'gaulois' || epoque === 'romain';

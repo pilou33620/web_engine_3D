@@ -333,15 +333,25 @@ function vehicule(ep, k) {
   return taille(ep !== 'gaulois' && ep !== 'romain' && ep !== 'ancien' && k % 2 ? KIT.carrosse(ep === 'industrie' ? 0x3a2a2a : 0x2a2a2a) : KIT.charrette(0xd8c9a0), MOB);
 }
 /** Une pièce animée qui suit un trajet (décalé de dt secondes, pour que deux passants du même trajet ne marchent pas ensemble). */
-function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003, abri) {
+function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003, parapluie) {
   const f = trajet(pts, v, y, opt);
-  m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, abri, move: (t, o) => f(t + dt, o) });
+  m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, parapluie, move: (t, o) => f(t + dt, o) });
 }
 /** Les gens et les véhicules qui vont et viennent sur les rues du quartier (voies : [[x0, z0], [x1, z1]]). */
+/** Le parapluie d'un passant g, à sa taille : une baleine tenue sur le côté, une toile colorée au-dessus de la tête. */
+function PARAPLUIE(g, k) {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const h = g.boundingBox.max.y, x = h * 0.18, c = [0xd8433a, 0x2f3446, 0x3a6fd8, 0xf2c94c, 0x6bbf59][k % 5];
+  return geoDe(p => { p.cyl(h * 0.025, h * 0.025, h * 0.6, 4, 0x2a2a2a, { x, y: h * 0.55 }); p.cone(h * 0.55, h * 0.22, 8, c, { x, y: h * 1.1 }); });
+}
 function circulation(m, ep, voies, rng, nGens, nVeh) {
   if (!voies.length) return;
   const voie = (k, d) => { const [[x0, z0], [x1, z1]] = voies[k % voies.length], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * d, nz = (x1 - x0) / L * d; return [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz]]; };
-  for (let k = 0; k < nGens; k++) anime(m, gens(ep, k), voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), 0.025 + rng() * 0.025, {}, rng() * 30, undefined, rng()); // abri : le passant rentre quand la pluie dépasse ce seuil
+  for (let k = 0; k < nGens; k++) {
+    const g = gens(ep, k), pts = voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), v = 0.025 + rng() * 0.025, dt = rng() * 30, seuil = rng();
+    anime(m, g, pts, v, {}, dt);
+    anime(m, PARAPLUIE(g, k), pts, v, {}, dt, undefined, seuil); // son parapluie, ouvert quand la pluie dépasse ce seuil (Buildings.update)
+  }
   for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.01 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
 }
 const CERF = () => geoDe(g => { g.box(0.03, 0.022, 0.06, 0x8a5a32, { y: 0.03 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.box(0.006, 0.03, 0.006, 0x5a3a22, { x: a * 0.011, z: b * 0.022 }); g.box(0.014, 0.03, 0.014, 0x8a5a32, { y: 0.045, z: 0.032 }); for (const s of [-1, 1]) g.seg([s * 0.004, 0.075, 0.034], [s * 0.022, 0.1, 0.03], 0.002, 0xd8c8a8); });
