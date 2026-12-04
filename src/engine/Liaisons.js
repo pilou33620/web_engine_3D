@@ -205,41 +205,60 @@ export class Liaisons {
         }
       }
     }
-    this.banlieues(g);
+    this.banlieues(g, win);
     for (const [x, y, z, k, f, grand, moderne] of coins) if (!pris.has(cle(x, z))) decor(g, win, f, x, y + 0.02, z, k, grand, moderne); // au cœur des îlots : un jardin
     if (!g.empty) { const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; this.group.add(m); }
     if (!win.empty) this.group.add(new THREE.Mesh(win.build(), B.winMat));
   }
 
-  /** Autour des quartiers (Quartiers.js) : le sol raccordé entre deux quartiers voisins (plus de bande d'herbe entre leurs dalles), et une
-   *  petite banlieue sur les cases libres qui les touchent : maisons miniatures le long de ruelles, jardins ; pleine entre deux quartiers
-   *  ou plus, sur la moitié tournée vers le quartier sinon, de plus en plus clairsemée en s'en éloignant. Les arbres de ces cases s'écartent. */
-  banlieues(g) {
+  /** Autour des quartiers (Quartiers.js) :
+   *  - entre deux quartiers voisins, un raccord selon leur nature : parc entre quartiers d'habitation, voie ferrée de fret entre
+   *    l'industrie et le port (ou un autre quartier de production), mur autour du camp militaire, sinon le sol des quartiers ;
+   *  - sur les cases libres (et les bords des cases de route) qui touchent un quartier de niveau 2 ou 3, une petite banlieue :
+   *    pavillons près des quartiers d'habitation, entrepôts près de l'industrie et du port, jardins ouvriers vers la campagne ;
+   *    pleine entre deux quartiers, sur la moitié tournée vers le quartier sinon ; fenêtres allumées et réverbères la nuit ;
+   *  - les bonus d'adjacence (this.bonus), voir BONUS. */
+  banlieues(g, win) {
     const grid = this.e.grid, V = this.e.vegetation, n = this.n;
-    const epQ = (c) => { const d = c?.building && CATALOG[c.building.type]; return d?.cat === 'quartiers' ? d.epoque : null; };
+    const def = (c) => { const d = c?.building && CATALOG[c.building.type]; return d?.cat === 'quartiers' ? d : null; };
+    const epQ = (c) => def(c)?.epoque, idQ = (c) => def(c)?.quartier;
     const plat = (a, b) => Math.abs(a.h - b.h) < 0.05, dir = (i) => [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)];
-    n.banlieues = 0;
-    // le sol entre deux quartiers voisins (une arête : une fois), et l'angle commun à trois quartiers
+    n.banlieues = 0; n.bonus = 0;
+    // ── raccords entre quartiers voisins (une arête : une fois), et l'angle commun à trois quartiers
+    const HABITE = ['residentiel', 'centre', 'gouvernement', 'diplomatique', 'theatre', 'campus', 'culte', 'commerce'], PROD = ['port', 'industrie', 'camp', 'aerodrome', 'spatioport', 'barrage', 'canal'];
     for (const c of grid.cells) {
       const ep = epQ(c); if (!ep) continue;
       const col = palDe(ep).sol;
       for (let i = 0; i < 6; i++) {
         const v = c.n[i], u = c.n[(i + 5) % 6];
-        if (i < 3 && epQ(v) && plat(c, v)) { const [ca, sa] = dir(i); g.box(0.92, 0.021, 0.2, col, { x: c.x + ca * 0.866, y: Math.min(c.h, v.h), z: c.z + sa * 0.866, ry: -(i * Math.PI / 3 + Math.PI / 2) }); n.joints++; }
+        if (i < 3 && epQ(v) && plat(c, v)) {
+          const [ca, sa] = dir(i), ry = -(i * Math.PI / 3 + Math.PI / 2), x = c.x + ca * 0.866, z = c.z + sa * 0.866, y = Math.min(c.h, v.h), a = idQ(c), b = idQ(v);
+          const genre = (a === 'camp') !== (b === 'camp') ? 'mur' : (a === 'industrie' || b === 'industrie') && PROD.includes(a) && PROD.includes(b) ? 'rail'
+            : (a === 'residentiel' || b === 'residentiel') && HABITE.includes(a) && HABITE.includes(b) ? 'parc' : 'sol';
+          g.box(0.92, 0.021, 0.2, genre === 'parc' ? 0x6aa548 : genre === 'rail' ? 0x8a8478 : col, { x, y, z, ry });
+          const le = (t, o) => ({ x: x - sa * t + ca * o, z: z + ca * t + sa * o }); // le long de l'arête (t), en travers (o)
+          if (genre === 'parc') for (const t of [-0.3, 0, 0.3]) arbre(g, le(t, ((t * 10) % 2 ? 0.04 : -0.04)).x, y + 0.021, le(t, 0).z, 0x5e9a3a, 0.6);
+          if (genre === 'rail') { for (const o of [-0.025, 0.025]) g.box(0.92, 0.006, 0.006, 0x4a4654, { ...le(0, o), y: y + 0.021, ry }); for (let t = -0.42; t <= 0.42; t += 0.06) g.box(0.012, 0.004, 0.08, 0x6a4a32, { ...le(t, 0), y: y + 0.02, ry }); }
+          if (genre === 'mur') g.box(0.9, 0.07, 0.03, 0x9a948a, { ...le(0, 0), y, ry });
+          n.joints++;
+        }
         if (epQ(u) && epQ(v) && plat(c, u) && plat(c, v) && c.i < u.i && c.i < v.i) g.cyl(0.14, 0.14, 0.021, 6, col, { x: c.x + CORNERS[i][0], y: c.h, z: c.z + CORNERS[i][1] });
       }
     }
+    // ── la banlieue
     let ote = false;
     for (const c of grid.cells) {
       if (c.building || c.rail || c.river || c.lava || c.h < 0 || c.biome === 'marsh' || c.mont) continue;
-      const q = []; c.n.forEach((v, i) => { if (epQ(v) && plat(c, v)) q.push(i); });
+      const q = [], force = []; // les quartiers voisins de niveau 2 ou 3 (le 3 étend sa banlieue plus loin)
+      c.n.forEach((v, i) => { if (epQ(v) && plat(c, v) && (v.building.variant === 1 || v.building.variant === 2)) { q.push(i); force.push(v.building.variant === 2 ? 1 : 0.55); } });
       if (!q.length) continue;
       n.banlieues++;
-      const ep = epQ(c.n[q[0]]), P = palDe(ep), rng = makeRng('banlieue:' + c.i), plein = q.length >= 2, y = c.h;
-      const murs = ep === 'moderne' ? [0xf2efe8, 0xe8dcc4, 0xdce4ea, 0xf0e0d0] : ep === 'industrie' ? [0xb06a50, 0xc08a6a, 0xd8ccb8] : [P.mur, 0xe2d6bc, 0xd4c4a4];
-      const toits = ep === 'moderne' ? [0xa8553a, 0x6a6a72, 0xb86a48] : ep === 'ancien' ? [0x9a5a3a, P.toit] : [P.toit];
+      const ep = epQ(c.n[q[0]]), P = palDe(ep), rng = makeRng('banlieue:' + c.i), plein = q.length >= 2, y = c.h, moderne = ep === 'moderne';
+      const ids = q.map(i => idQ(c.n[i])), entrepots = ids.filter(id => PROD.includes(id)).length > ids.length / 2;
+      const murs = entrepots ? [0xb8b4ac, 0xa8a49c, 0xc8c0b0] : moderne ? [0xf2efe8, 0xe8dcc4, 0xdce4ea, 0xf0e0d0] : ep === 'industrie' ? [0xb06a50, 0xc08a6a, 0xd8ccb8] : [P.mur, 0xe2d6bc, 0xd4c4a4];
+      const toits = entrepots ? [0x6a6e78, 0x8a8e96] : moderne ? [0xa8553a, 0x6a6a72, 0xb86a48] : ep === 'ancien' ? [0x9a5a3a, P.toit] : [P.toit];
       // vers où la banlieue s'étend : toute la case, ou le côté du quartier (poids : 1 au bord du quartier, 0 au milieu de la case)
-      const poids = (x, z) => plein ? 1 : Math.max(...q.map(i => { const [ca, sa] = dir(i); return ((x - c.x) * ca + (z - c.z) * sa) / 0.75; }));
+      const poids = (x, z) => Math.max(...q.map((i, k) => { const [ca, sa] = dir(i); return force[k] * (plein ? 1 : ((x - c.x) * ca + (z - c.z) * sa) / 0.75); }));
       // ruelles : du centre (ou du milieu, côté quartier) vers les quartiers voisins, et vers les routes voisines (sous la chaussée)
       const rues = [], R = c.road; // une case de route : les maisons se mettent de part et d'autre de la chaussée, à bonne distance
       for (let i = 0; i < 6; i++) {
@@ -249,29 +268,73 @@ export class Liaisons {
         const [ca, sa] = dir(i), d0 = plein ? 0 : 0.3, d1 = route ? 1.2 : 0.87;
         g.box(d1 - d0, route ? 0.012 : 0.008, 0.05, rueDe(ep).c, { x: c.x + ca * (d0 + d1) / 2, y, z: c.z + sa * (d0 + d1) / 2, ry: -i * Math.PI / 3 });
         rues.push([c.x + ca * d0, c.z + sa * d0, c.x + ca * 0.87, c.z + sa * 0.87]);
+        for (let d = d0 + 0.2; d < 0.8; d += 0.3) { // réverbères (lanternes avant 1900), allumés la nuit
+          const x = c.x + ca * d - sa * 0.04, z = c.z + sa * d + ca * 0.04;
+          g.box(0.006, 0.075, 0.006, moderne ? 0xd8d8de : 0x2b2b30, { x, y, z }); win.box(0.014, 0.012, 0.014, 0xfff0c0, { x, y: y + 0.075, z });
+        }
       }
       if (plein && !R) g.cyl(0.04, 0.04, 0.008, 8, rueDe(ep).c, { x: c.x, y, z: c.z });
       const dRue = (x, z) => Math.min(...rues.map(([x0, z0, x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = clamp(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); }));
-      // maisons sur une trame lâche, tournées vers la ruelle la plus proche ; quelques arbres de jardin
+      // maisons sur une trame lâche, tournées vers la ruelle la plus proche ; arbres de jardin ; jardins ouvriers vers la campagne
       const pris = [];
       for (let gx = -0.72; gx <= 0.72; gx += 0.12) for (let gz = -0.72; gz <= 0.72; gz += 0.12) {
-        const x = c.x + gx + (rng() - 0.5) * 0.05, z = c.z + gz + (rng() - 0.5) * 0.05;
-        if (Math.hypot(x - c.x, z - c.z) > 0.74 || rng() > poids(x, z) * 0.9) continue;
+        const x = c.x + gx + (rng() - 0.5) * 0.05, z = c.z + gz + (rng() - 0.5) * 0.05, w0 = poids(x, z);
+        if (Math.hypot(x - c.x, z - c.z) > 0.74) continue;
         const dr = dRue(x, z), m = R ? 0.21 : 0.06; if (dr < m || (R && Math.hypot(x - c.x, z - c.z) < 0.34)) continue; // (carrefour : son disque et son rond-point)
+        if (rng() > w0 * 0.9) { // au-delà des maisons : un jardin ouvrier de temps en temps (terre, rangs de légumes)
+          if (!plein && !R && w0 > 0.02 && w0 < 0.5 && rng() < 0.3) { const ry = rng() * 0.3; g.box(0.09, 0.006, 0.065, 0x7a5a3a, { x, y, z, ry }); for (const o of [-0.02, 0, 0.02]) g.box(0.08, 0.008, 0.008, 0x6aa548, { x: x - Math.sin(ry) * o, y, z: z + Math.cos(ry) * o, ry }); pris.push([x, z]); }
+          continue;
+        }
         if (rng() < 0.15 || dr > m + 0.2) { if (rng() < 0.35) arbre(g, x, y, z, rng() < 0.5 ? 0x6aa548 : 0x8fbf4a, 0.75); pris.push([x, z]); continue; }
-        const w = 0.062 + rng() * 0.016, d = 0.05 + rng() * 0.01, h = 0.034 + rng() * 0.018, ry = rng() < 0.5 ? 0 : Math.PI / 2, mur = murs[Math.floor(rng() * murs.length)], toit = toits[Math.floor(rng() * toits.length)];
+        const w = (0.062 + rng() * 0.016) * (entrepots ? 1.5 : 1), d = 0.05 + rng() * 0.01, h = (0.034 + rng() * 0.018) * (entrepots ? 0.8 : 1), ry = rng() < 0.5 ? 0 : Math.PI / 2, mur = murs[Math.floor(rng() * murs.length)], toit = toits[Math.floor(rng() * toits.length)];
         if (ep === 'gaulois') { g.cyl(w * 0.5, w * 0.55, h, 7, mur, { x, y, z }); g.cone(w * 0.68, 0.045, 7, toit, { x, y: y + h, z }); }
-        else if (ep === 'moderne' && rng() < 0.3) { g.box(w, h, d, mur, { x, y, z, ry }); g.box(w + 0.006, 0.006, d + 0.006, 0xd8d6d0, { x, y: y + h, z, ry }); } // (toit plat)
+        else if (entrepots || (moderne && rng() < 0.3)) { g.box(w, h, d, mur, { x, y, z, ry }); g.box(w + 0.006, 0.006, d + 0.006, entrepots ? toit : 0xd8d6d0, { x, y: y + h, z, ry }); } // (toit plat)
         else { g.box(w, h, d, mur, { x, y, z, ry }); g.roof(w + 0.01, d + 0.012, 0.028, toit, { x, y: y + h, z, ry }); }
+        if (ep !== 'gaulois' && !entrepots) win.box(w * 0.55, 0.009, d + 0.003, 0xfff0c0, { x, y: y + h * 0.45, z, ry }); // une bande de fenêtres, allumées la nuit
         pris.push([x, z]);
       }
       // les arbres de la carte laissent la place aux maisons et aux ruelles
       if (V) { const avant = V.items.length; V.items = V.items.filter(it => it.cell !== c || (dRue(c.x + it.dx, c.z + it.dz) > 0.06 && !pris.some(([x, z]) => Math.hypot(c.x + it.dx - x, c.z + it.dz - z) < 0.1))); ote ||= V.items.length !== avant; }
     }
     if (ote) V.rebuild();
+    // ── bonus d'adjacence : un liseré lumineux le long de l'arête et un losange au-dessus, de la couleur du bonus
+    this.bonusListe = this.bonus === true ? bonusAdjacence(grid) : Array.isArray(this.bonus) ? this.bonus : [];
+    if (this.bonusListe.length) {
+      const lum = new Geo();
+      for (const { a, b, genre } of this.bonusListe) {
+        const i = a.n.indexOf(b); if (i < 0) continue;
+        const [ca, sa] = dir(i), col = BONUS_COULEUR[genre] || 0xffffff, x = a.x + ca * 0.75, z = a.z + sa * 0.75;
+        lum.box(0.78, 0.016, 0.05, col, { x, y: a.h + 0.024, z, ry: -(i * Math.PI / 3 + Math.PI / 2) }); // (sur le liseré du quartier, au bord de la dalle)
+        lum.add(new THREE.OctahedronGeometry(0.09), col, { x: a.x + ca * 0.6, y: a.h + 0.8, z: a.z + sa * 0.6 });
+        n.bonus++;
+      }
+      this.group.add(new THREE.Mesh(lum.build(), this.lumMat ||= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+    }
   }
 
   update() { if (this.dirty) this.rebuild(); }
+}
+
+/** Couleurs des bonus d'adjacence : science, production, or, foi, culture, agrément. */
+export const BONUS_COULEUR = { science: 0x4aa8ff, production: 0xff8a3a, or: 0xffd54a, foi: 0xd8c8ff, culture: 0xff5aa8, agrement: 0x6ad86a };
+/** Les règles par défaut, à la Civilization (un jeu peut donner les siennes : e.liaisons.bonus = [{ a, b, genre }], a : la case du quartier
+ *  qui reçoit le bonus, b : sa voisine qui le donne) : quartier, ce qui le renforce (case voisine, id du quartier voisin), genre. */
+export const BONUS = [
+  { q: 'campus', si: (v, id) => v.h >= 1 || v.biome === 'jungle' || id === 'gouvernement', genre: 'science' },
+  { q: 'industrie', si: (v, id) => ['aqueduc', 'canal', 'barrage'].includes(id), genre: 'production' },
+  { q: 'commerce', si: (v, id) => v.river || id === 'port', genre: 'or' },
+  { q: 'port', si: (v, id) => id === 'centre' || id === 'commerce', genre: 'or' },
+  { q: 'centre', si: (v) => v.river, genre: 'or' },
+  { q: 'culte', si: (v) => v.h >= 1, genre: 'foi' },
+  { q: 'theatre', si: (v, id) => id === 'gouvernement' || id === 'divertissement', genre: 'culture' },
+  { q: 'divertissement', si: (v, id) => id === 'residentiel', genre: 'agrement' },
+  { q: 'residentiel', si: (v, id) => id === 'reserve' || id === 'parc', genre: 'agrement' },
+];
+/** Les bonus d'adjacence de la carte selon BONUS : [{ a, b, genre }]. */
+export function bonusAdjacence(grid) {
+  const out = [], id = (c) => { const d = c?.building && CATALOG[c.building.type]; return d?.cat === 'quartiers' ? d.quartier : null; };
+  for (const a of grid.cells) { const q = id(a); if (!q) continue; for (const r of BONUS) if (r.q === q) for (const b of a.n) if (b && r.si(b, id(b))) out.push({ a, b, genre: r.genre }); }
+  return out;
 }
 
 /** Distance, depuis le milieu de l'arête entre la case de ville c et la case de route v, jusqu'au bord de la chaussée de v (voir Roads.rebuild :

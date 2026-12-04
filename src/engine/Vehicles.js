@@ -2,7 +2,7 @@
 //  Véhicules animés : trains sur rails, camionnettes sur les routes,
 //  cargos et voiliers sur l'eau, montgolfières portées par le vent.
 // ─────────────────────────────────────────────────────────────
-import { routeLiee } from './hex.js';
+import { voie } from './Buildings.js';
 import * as THREE from 'three';
 import { vehicleGeo } from './models.js';
 import { makeRng } from './noise.js';
@@ -44,7 +44,7 @@ export class Vehicles {
     if (roads.length < 2) return;
     for (let i = 0; i < n; i++) {
       const a = rng.pick(roads);
-      const nbs = a.n.filter(x => routeLiee(a, x));
+      const nbs = a.n.filter(x => voie(a, x));
       if (!nbs.length) continue;
       this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: 0.7 + rng() * 0.5, g: this.mesh('van', i) });
     }
@@ -91,15 +91,17 @@ export class Vehicles {
       c.t += dt * c.speed / 1.73;
       if (c.t >= 1) {
         c.t -= 1;
-        const nbs = c.b.n.filter(x => routeLiee(c.b, x));
+        const nbs = c.b.n.filter(x => voie(c.b, x)); // (y compris à travers les quartiers)
         const fwd = nbs.filter(x => x !== c.a);
         const prev = c.b;
         c.b = (fwd.length ? fwd : nbs)[Math.floor(Math.random() * (fwd.length || nbs.length || 1))] || c.a;
         c.a = prev;
       }
       const dx = c.b.x - c.a.x, dz = c.b.z - c.a.z, L = Math.hypot(dx, dz) || 1;
-      const px = -dz / L * 0.075, pz = dx / L * 0.075; // conduite à droite
-      c.g.position.set(c.a.x + dx * c.t + px, (c.t < 0.5 ? c.a.h : c.b.h) + 0.016, c.a.z + dz * c.t + pz);
+      const ici = c.t < 0.5 ? c.a : c.b, q = !ici.road && !!ici.building, k = q ? 0.45 : 1; // dans un quartier : à l'échelle des miniatures, sur sa dalle
+      const px = -dz / L * 0.075 * k, pz = dx / L * 0.075 * k; // conduite à droite
+      c.g.position.set(c.a.x + dx * c.t + px, ici.h + (q ? 0.026 : 0.016), c.a.z + dz * c.t + pz);
+      c.g.scale.setScalar(k);
       c.g.rotation.y = Math.atan2(dx, dz);
     }
     // Cargos : aller-retour sur leur route maritime

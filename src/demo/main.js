@@ -27,6 +27,7 @@ import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.j
 const typesPalette = (ep) => typesDe(ep, e.contenu); // la palette suit le réglage du moteur : quartiers seuls, bâtiments seuls, ou les deux
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
+import { QuartiersVie, EVENEMENTS } from '../engine/QuartiersVie.js';
 import { STYLE } from '../engine/models.js';
 import '../engine/Quartiers.js'; // les quartiers à la Civilization VI de chaque époque (catégorie « Quartiers »)
 import { Rivers } from '../engine/Rivers.js';
@@ -63,6 +64,7 @@ e.horizon = new Horizon(e);
 e.ambient = e.add(new Ambient(e));
 e.liaisons = e.add(new Liaisons(e)); // villes, champs, usines voisines raccordées en un seul ensemble
 e.anciens = e.add(new Anciens(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
+e.quartiersVie = e.add(new QuartiersVie(e)); // événements, niveaux et états, vue « carte » des quartiers
 const tool = new BuildTool(e);
 window.hexa = e; window.genre = genre; // accès console pour expérimenter (genre(type) : quartier, batiment ou unite)
 e.THREE = THREE;
@@ -303,6 +305,10 @@ seg($('#missions'), Anciens.MISSIONS.map(t => [t, MISSION[t] || t]), '', (v) => 
   if (c) { e.rig.focus(c.x, c.z + 0.5, 5); closePanels(); }
   toast(c ? `Mission : ${MISSION[v] || v}${ratee ? ' (manquée)' : ''}` : 'Les missions se jouent aux époques passées');
 });
+const NOM_EVQ = { match: 'Match', marche: 'Marché', cortege: 'Cortège', lancement: 'Lancement' };
+if ($('#evq')) seg($('#evq'), Object.keys(EVENEMENTS).map(k => [k, NOM_EVQ[k]]), '', (v) => { if (e.quartiersVie.evenement(v)) { const it = e.quartiersVie.quartiers(EVENEMENTS[v])[0]; closePanels(); e.rig.focus(it.cell.x, it.cell.z, 9); toast(NOM_EVQ[v]); } else toast('Aucun quartier pour cet événement'); });
+$('#opt-bonus')?.addEventListener('change', (ev) => { e.liaisons.bonus = ev.target.checked; e.liaisons.dirty = true; });
+$('#opt-carteq')?.addEventListener('change', (ev) => { e.quartiersVie.vueCarte = ev.target.checked; });
 seg($('#evenements'), [['incendie', 'Incendie'], ['couronnement', 'Sacre'], ['fete', 'Fête'], ['revolte', 'Révolte'], ['epidemie', 'Épidémie'], ['calme', 'Calme']], 'calme', (v) => {
   const brulables = [...e.buildings.items.values()].filter(it => CATALOG[it.type + '_ruine'] && !/_hotel$/.test(it.type));
   const ok = v === 'incendie' ? brulables.length > 0 && incendier(brulables[Math.floor(Math.random() * brulables.length)].cell) : e.anciens.evenement(v);
@@ -357,13 +363,19 @@ e.on('select', (c) => {
     <h3>${head}</h3>
     ${it ? `<p class="en ${en < 0 ? 'neg' : ''}">${en > 0 ? '+' : ''}${en} <small>énergie</small></p>` : ''}
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    <div class="row">${it?.type === 'fusee' ? '<button class="btn" data-a="launch">Relancer</button>' : ''}${it && CATALOG[it.type + '_ruine'] ? '<button class="btn ghost" data-a="burn">Incendier</button>' : ''}${it ? '<button class="btn ghost" data-a="del">Démolir</button>' : ''}<button class="btn ghost" data-a="focus">Centrer</button></div>`;
+    <div class="row">${it?.type === 'fusee' ? '<button class="btn" data-a="launch">Relancer</button>' : ''}${it && CATALOG[it.type + '_ruine'] ? '<button class="btn ghost" data-a="burn">Incendier</button>' : ''}${it && CATALOG[it.type].cat === 'quartiers' ? `<button class="btn ghost" data-a="niv-">Niveau −</button><button class="btn ghost" data-a="niv+">Niveau +</button><button class="btn ghost" data-a="chantier">Rebâtir</button><button class="btn ghost" data-a="ruine">Incendier</button><button class="btn ghost" data-a="friche">Abandonner</button>${it.variant > 2 ? '<button class="btn ghost" data-a="niveau3">Réparer</button>' : ''}${Object.entries(EVENEMENTS).filter(([, q]) => q === CATALOG[it.type].quartier).map(([k]) => `<button class="btn" data-a="ev:${k}">${NOM_EVQ[k]}</button>`).join('')}` : ''}${it ? '<button class="btn ghost" data-a="del">Démolir</button>' : ''}<button class="btn ghost" data-a="focus">Centrer</button></div>`;
   $('#info').classList.add('on');
   $('#info .close').onclick = () => $('#info').classList.remove('on');
   $$('#info [data-a]').forEach(btn => btn.onclick = () => {
     const a = btn.dataset.a;
     if (a === 'del') { e.buildings.remove(c); tool.undoStack.push({ kind: 'remove', cell: c, it }); $('#info').classList.remove('on'); updateStats(); }
     if (a === 'burn') { incendier(c); $('#info').classList.remove('on'); }
+    const QV = e.quartiersVie; // les quartiers : niveaux, chantier, ruine, friche, événements
+    if (a === 'niv-' || a === 'niv+') QV.niveau(c, a === 'niv+' ? 1 : -1);
+    if (a === 'ruine' || a === 'friche' || a === 'niveau3') QV.etat(c, a);
+    if (a === 'chantier') { const { type, rot } = it; e.buildings.remove(c); QV.batir(c, type, { rot, niveau: 3 }); }
+    if (a.startsWith('ev:')) QV.evenement(a.slice(3), c);
+    if (/^(niv|ruine|friche|niveau3|chantier|ev:)/.test(a)) $('#info').classList.remove('on');
     if (a === 'focus') e.rig.focus(c.x, c.z, Math.min(e.rig.dist, 22));
     if (a === 'launch') e.buildings.launch(c) && toast('Décollage dans 2 secondes…');
   });

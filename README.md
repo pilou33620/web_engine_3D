@@ -48,6 +48,7 @@ src/engine/                   le moteur (réutilisable)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
+tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
@@ -82,6 +83,15 @@ new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'b
 - `genre(type)` rend `'quartier'`, `'batiment'` ou `'unite'` ; `accepte(contenu, type)` dit si un type est permis ; `CONTENUS` donne les trois réglages et leurs noms.
 - `typesDe(epoque, contenu)` ne liste que les types permis ; `populateEpoque`, `populateDemo` et `villesArchipel` peuplent selon `e.contenu` (avec « tous », les quartiers au cœur, les bâtiments seuls en lisière et à l'écart).
 - **Autour des quartiers :** une route qui touche un quartier y entre (ses rues sortent au milieu de chaque bord, `quartierVoisin`) ; les bouts d'avenue en impasse qui ne mènent à aucun quartier sont ôtés (`elaguer(grid)`, démo et archipel) ; deux quartiers collés ont leur sol raccordé (plus de bande d'herbe) ; et les cases libres qui les touchent, comme les bords des cases de route, prennent une petite banlieue de maisons miniatures dans le style de l'époque (huttes, pavillons…), le long de ruelles qui rejoignent quartiers et routes : pleine entre deux quartiers, clairsemée vers la campagne (`Liaisons.banlieues`).
+- **La vie des quartiers (`QuartiersVie.js`, `e.quartiersVie = e.add(new QuartiersVie(e))`) :**
+  - *voitures* : elles entrent dans les quartiers dont les rues sortent par chaque bord et les traversent, à l'échelle des miniatures (`voie(a, b)`) ;
+  - *heures de pointe* : passants et véhicules des quartiers nombreux de 7 h à 9 h 30 et de 16 h 30 à 19 h 30, rares la nuit (`buildings.affluence`) ;
+  - *événements* : `evenement('match' | 'marche' | 'cortege' | 'lancement', case?)` (`EVENEMENTS`) : la foule entre au stade puis feu d'artifice, étals et chalands sur la place du centre-ville, cortège à drapeaux à travers la place du gouvernement, décollage de la fusée du spatioport ;
+  - *niveaux et états* (`ETATS`, la variante du quartier) : `etat(case, 'niveau1' | 'niveau2' | 'niveau3' | 'chantier' | 'ruine' | 'friche')`, `niveau(case, ±1)`, `batir(case, type, { duree, niveau })` (chantier à grues, puis le quartier). Niveau 1 : un bâtiment sur deux est un jardin, des rues clairsemées ; niveau 2 : plus bas, sans second rang ; niveau 3 (par défaut) : complet. Ruine : calcinée, fumante, sans vie ni lumière ; friche : délavée, envahie de broussailles ;
+  - *vue « carte »* : de loin (distance 45 à 75), chaque quartier devient un hexagone de sa couleur avec son icône (`ICONES`, `vueCarte`).
+- **Raccords et banlieue (`Liaisons.banlieues`) :** entre deux quartiers collés, parc entre quartiers d'habitation, voie ferrée de fret entre l'industrie et le port, mur autour du camp militaire ; la banlieue (des quartiers de niveau 2 ou 3 seulement, plus large au niveau 3) prend des entrepôts près des quartiers de production, des pavillons ailleurs, des jardins ouvriers vers la campagne, et s'allume la nuit (fenêtres, réverbères).
+- **Bonus d'adjacence :** `e.liaisons.bonus = true` affiche ceux des règles par défaut (`BONUS`, à la Civilization : campus près d'une montagne, port à côté du centre-ville…) par un liseré lumineux et un losange de la couleur du bonus (`BONUS_COULEUR`) ; un jeu peut donner sa propre liste `[{ a, b, genre }]`. `bonusAdjacence(grid)` les calcule.
+- Dans la démo : panneau Carte (« Événement des quartiers », « Bonus d'adjacence », « Vue carte ») et fiche d'un quartier (Niveau −/+, Rebâtir, Incendier, Abandonner, Réparer, son événement). `node tests/vie.mjs` vérifie le tout.
 - La démo : `?contenu=quartiers|batiments|tous` ou le champ « Contenu » du panneau Carte (quartiers par défaut). `node tests/contenu.mjs` vérifie les trois réglages.
 
 ## Époques
