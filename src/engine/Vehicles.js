@@ -2,7 +2,7 @@
 //  Véhicules animés : trains sur rails, camionnettes sur les routes,
 //  cargos et voiliers sur l'eau, montgolfières portées par le vent.
 // ─────────────────────────────────────────────────────────────
-import { routeLiee } from './hex.js';
+import { voie } from './Buildings.js';
 import * as THREE from 'three';
 import { vehicleGeo } from './models.js';
 import { makeRng } from './noise.js';
@@ -39,15 +39,22 @@ export class Vehicles {
     this.trains.push({ curve: line.curve, L, u: 0.3, dir: 1, speed: 1.1, parts, wait: 0 });
   }
 
-  addCars(n, rng) {
+  /** n véhicules sur les routes ; modele(i) : une géométrie à la place de la camionnette (un véhicule d'époque), mise à sa longueur. */
+  addCars(n, rng, modele) {
     const roads = this.e.grid.cells.filter(c => c.road);
     if (roads.length < 2) return;
     for (let i = 0; i < n; i++) {
       const a = rng.pick(roads);
-      const nbs = a.n.filter(x => routeLiee(a, x));
+      const nbs = a.n.filter(x => voie(a, x));
       if (!nbs.length) continue;
-      this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: 0.7 + rng() * 0.5, g: this.mesh('van', i) });
+      this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: (0.7 + rng() * 0.5) * (modele ? 0.6 : 1), g: modele ? this.meshGeo(modele(i)) : this.mesh('van', i) }); // (attelages : plus lents)
     }
+  }
+
+  meshGeo(geo) {
+    const g = new THREE.Group(), b = new THREE.Mesh(geo, this.bodyMat), L = (x) => { x.computeBoundingBox(); const s = x.boundingBox; return Math.max(s.max.x - s.min.x, s.max.z - s.min.z) || 1; };
+    b.castShadow = true; g.add(b); g.userData.base = L(this.geos.van.body) / L(geo); this.group.add(g);
+    return g;
   }
 
   addShip(cells, kind = 'cargo') {
@@ -59,6 +66,18 @@ export class Vehicles {
   addBoat(cx, cz, r) { this.boats.push({ cx, cz, r, a: Math.random() * 6.28, speed: 0.2 + Math.random() * 0.15, g: this.mesh('voilier') }); }
 
   addBalloon(x, z, y) { const g = this.mesh('ballon'); g.scale.setScalar(1.6); this.balloons.push({ x, z, y, ph: Math.random() * 6.28, g }); }
+
+  /** La rue du quartier de la case c qui mène vers sa voisine v, du carrefour au bord, en coordonnées de la carte (null hors des quartiers). */
+  rueVers(c, v) {
+    const it = c.building, B = this.e.buildings;
+    if (c.road || !it || !B) return null;
+    const rues = B.model(it.type, it.variant).rues; if (!rues) return null;
+    const co = Math.cos(it.rot), si = Math.sin(it.rot), w = ([x, z]) => [c.x + x * co + z * si, c.z - x * si + z * co]; // (la rotation du quartier, comme Buildings.baseMatrix)
+    const dx = v.x - c.x, dz = v.z - c.z;
+    let best = null, bd = -Infinity;
+    for (const r of rues) { const [ex, ez] = w(r[r.length - 1]), d = (ex - c.x) * dx + (ez - c.z) * dz; if (d > bd) { bd = d; best = r; } }
+    return best.map(w);
+  }
 
   update(dt, t) {
     // Trains : aller-retour avec arrêt en gare
@@ -91,16 +110,23 @@ export class Vehicles {
       c.t += dt * c.speed / 1.73;
       if (c.t >= 1) {
         c.t -= 1;
-        const nbs = c.b.n.filter(x => routeLiee(c.b, x));
+        const nbs = c.b.n.filter(x => voie(c.b, x)); // (y compris à travers les quartiers)
         const fwd = nbs.filter(x => x !== c.a);
         const prev = c.b;
         c.b = (fwd.length ? fwd : nbs)[Math.floor(Math.random() * (fwd.length || nbs.length || 1))] || c.a;
         c.a = prev;
       }
-      const dx = c.b.x - c.a.x, dz = c.b.z - c.a.z, L = Math.hypot(dx, dz) || 1;
-      const px = -dz / L * 0.075, pz = dx / L * 0.075; // conduite à droite
-      c.g.position.set(c.a.x + dx * c.t + px, (c.t < 0.5 ? c.a.h : c.b.h) + 0.016, c.a.z + dz * c.t + pz);
-      c.g.rotation.y = Math.atan2(dx, dz);
+      if (c.seg !== c.a.i + ':' + c.b.i) { c.seg = c.a.i + ':' + c.b.i; c.pa = this.rueVers(c.a, c.b); c.pb = this.rueVers(c.b, c.a); } // les rues des quartiers traversés
+      const ici = c.t < 0.5 ? c.a : c.b, q = !ici.road && !!ici.building, k = q ? 0.45 : 1; // dans un quartier : à l'échelle des miniatures, sur sa dalle
+      // dans un quartier : du carrefour au bord par sa rue (en sortant), du bord au carrefour (en entrant) ; sinon de centre à centre
+      let x, z, mx = c.b.x - c.a.x, mz = c.b.z - c.a.z;
+      if (c.t < 0.5 && c.pa) [x, z, mx, mz] = suivre(c.pa, c.t * 2);
+      else if (c.t >= 0.5 && c.pb) { [x, z, mx, mz] = suivre(c.pb, (1 - c.t) * 2); mx = -mx; mz = -mz; }
+      else { x = c.a.x + mx * c.t; z = c.a.z + mz * c.t; }
+      const L = Math.hypot(mx, mz) || 1;
+      c.g.position.set(x - mz / L * 0.075 * k, ici.h + (q ? 0.026 : 0.016), z + mx / L * 0.075 * k); // conduite à droite
+      c.g.rotation.y = Math.atan2(mx, mz);
+      c.g.scale.setScalar(k * (c.g.userData.base || 1));
     }
     // Cargos : aller-retour sur leur route maritime
     for (const s of this.ships) {
@@ -136,4 +162,14 @@ export class Vehicles {
       if (b.burn < 0) { if (b.burn < -0.8) b.burn = 3 + Math.random() * 6; else if (this.e.particles && Math.random() < 0.6) this.e.particles.emit('fire', b.g.position.x, b.g.position.y + 0.22, b.g.position.z, 0, 1.4, 0); }
     }
   }
+}
+
+/** Point et direction à la fraction s (0 → 1) de la polyligne pl : [x, z, dx, dz]. */
+function suivre(pl, s) {
+  const lg = []; let L = 0;
+  for (let i = 1; i < pl.length; i++) { lg.push(Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1])); L += lg[i - 1]; }
+  let d = Math.max(0, Math.min(1, s)) * L, i = 0;
+  while (i < lg.length - 1 && d > lg[i]) d -= lg[i++];
+  const [x0, z0] = pl[i], [x1, z1] = pl[i + 1], u = lg[i] ? d / lg[i] : 0;
+  return [x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, x1 - x0, z1 - z0];
 }
