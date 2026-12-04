@@ -6,7 +6,7 @@ import { Engine, QUALITY } from '../engine/Engine.js';
 import { generateMap, SHAPES } from '../engine/MapGen.js';
 import { Terrain } from '../engine/Terrain.js';
 import { Vegetation } from '../engine/Vegetation.js';
-import { Buildings, Roads, Rails, PowerLines, CATALOG, CATEGORIES } from '../engine/Buildings.js';
+import { Buildings, Roads, Rails, PowerLines, CATALOG, CATEGORIES, CONTENUS, genre } from '../engine/Buildings.js';
 import { Ambiance, PRESETS, KEYS } from '../engine/Ambiance.js';
 import { Weather, WEATHERS } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
@@ -24,7 +24,7 @@ import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
 import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
-const typesPalette = (ep) => typesDe(ep).filter(id => CATALOG[id].cat === 'quartiers'); // on ne bâtit plus que des quartiers (les bâtiments seuls restent dans le moteur : les quartiers en sont faits)
+const typesPalette = (ep) => typesDe(ep, e.contenu); // la palette suit le réglage du moteur : quartiers seuls, bâtiments seuls, ou les deux
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
 import { STYLE } from '../engine/models.js';
@@ -40,7 +40,8 @@ const store = {
 };
 
 // ── Moteur et systèmes
-const e = new Engine($('#app'), { quality: store.get('quality', 'haute') });
+const contenuVoulu = new URLSearchParams(location.search).get('contenu') || store.get('contenu', 'quartiers'); // ?contenu=quartiers|batiments|tous
+const e = new Engine($('#app'), { quality: store.get('quality', 'haute'), contenu: CONTENUS[contenuVoulu] ? contenuVoulu : 'quartiers' });
 e.weather = e.add(new Weather(e));
 e.ambiance = e.add(new Ambiance(e));
 e.ambiance.setShadowSize(e.q.shadow);
@@ -63,7 +64,7 @@ e.ambient = e.add(new Ambient(e));
 e.liaisons = e.add(new Liaisons(e)); // villes, champs, usines voisines raccordées en un seul ensemble
 e.anciens = e.add(new Anciens(e)); // remparts, fort, flottes, agents, tours et événements des époques passées
 const tool = new BuildTool(e);
-window.hexa = e; // accès console pour expérimenter
+window.hexa = e; window.genre = genre; // accès console pour expérimenter (genre(type) : quartier, batiment ou unite)
 e.THREE = THREE;
 e.weathers = WEATHERS; e.U = U;
 
@@ -280,6 +281,7 @@ seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
   setTimeout(() => buildTray(thumbnails()), 80);
 });
 $$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
+if ($('#contenu')) seg($('#contenu'), Object.entries(CONTENUS), e.contenu, (v) => { e.contenu = v; store.set('contenu', v); closePanels(); setMode('explore'); newMap(); setTimeout(() => buildTray(thumbnails()), 80); });
 if ($('#carte-type')) seg($('#carte-type'), [['ile', 'Île générée'], ['archipel', 'France en archipel']], ARCHIPEL ? 'archipel' : 'ile', (v) => { store.set('carte', v); if (location.search.includes('carte=')) location.replace(location.pathname); else location.reload(); }); // (on recharge : l'archipel a ses propres systèmes ; l'adresse l'emporterait sur le choix)
 seg($('#saison'), [['0', 'Hiver'], ['1', 'Printemps'], ['2', 'Été'], ['3', 'Automne']], '2', (v) => { setSaison(e, +v); setTimeout(() => buildTray(thumbnails()), 30); });
 // Événements de web_royaumes, joués sur la capitale (de 1700 à 1816)

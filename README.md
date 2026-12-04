@@ -47,6 +47,7 @@ src/engine/                   le moteur (réutilisable)
   InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
+tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
@@ -71,6 +72,16 @@ e.on('tap', ({ x, y }) => console.log(e.pickCell(x, y)));
 e.start();
 ```
 Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `CATALOG` (Buildings.js).
+
+### Quartiers, bâtiments seuls, ou les deux (`contenu`)
+Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
+```js
+new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'batiments' : bâtiments seuls · 'tous' (par défaut) : les deux
+```
+- `e.buildings.add` / `canPlace` refusent ce que le réglage exclut ; les unités (troupes, agents) vont partout.
+- `genre(type)` rend `'quartier'`, `'batiment'` ou `'unite'` ; `accepte(contenu, type)` dit si un type est permis ; `CONTENUS` donne les trois réglages et leurs noms.
+- `typesDe(epoque, contenu)` ne liste que les types permis ; `populateEpoque`, `populateDemo` et `villesArchipel` peuplent selon `e.contenu` (avec « tous », les quartiers au cœur, les bâtiments seuls en lisière et à l'écart).
+- La démo : `?contenu=quartiers|batiments|tous` ou le champ « Contenu » du panneau Carte (quartiers par défaut). `node tests/contenu.mjs` vérifie les trois réglages.
 
 ## Époques
 La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),

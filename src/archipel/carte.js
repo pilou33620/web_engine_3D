@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { HexGrid, hexDistance } from '../engine/hex.js';
 import { Geo, STYLE } from '../engine/models.js';
+import { CATALOG } from '../engine/Buildings.js';
 import { poserQuartiers } from '../engine/Populate.js';
 import '../engine/Quartiers.js';
 import { REFAITS } from '../engine/Empire.js';
@@ -162,9 +163,18 @@ function pont(e, c, a) {
 }
 
 /** Les villes : un réseau de rues d'abord, puis quelques quartiers (Quartiers.js) le long de ces rues (après Terrain.build et Rivers.build). Rend les centres. */
+// Les bâtiments seuls (engine.contenu 'batiments' ou 'tous') selon la distance au centre, par époque : [centre, cœur, faubourg, lisière], un type tiré dans chaque liste
+const BATIS = {
+  gaulois: [['chef'], ['longue', 'marcheG', 'taverne', 'sanctuaire'], ['hutte', 'hutte', 'forge', 'potier', 'longue'], ['hutte', 'grenier', 'ferme']],
+  romain: [['forum'], ['insula', 'temple', 'thermes', 'macellum', 'insula'], ['domus', 'domus', 'insula', 'pistrinum', 'theatre'], ['domus', 'villa', 'moulin']],
+  passe: [['hotel_particulier'], ['immeuble', 'immeuble', 'marche', 'banque', 'hotel_particulier'], ['maison_pierre', 'maison', 'boulangerie', 'forge', 'tisserand'], ['maison', 'cabane', 'ferme', 'moulin']],
+};
+const USINES = new Set(['Bordeaux', 'Lyon', 'Toulouse', 'Lille', 'Paris']); // les villes de l'électronique (époque moderne)
+
 export function villesArchipel(e, g, epoque = 'moderne') {
   const rng = makeRng(GRAINE + ':villes:' + epoque), B = e.buildings, bilan = [];
-  const moderne = epoque === 'moderne';
+  const moderne = epoque === 'moderne', contenu = e.contenu || 'tous', Q = contenu !== 'batiments', Bat = contenu !== 'quartiers', L = BATIS[epoque] || BATIS.passe;
+  const bati = (d, R) => { const l = L[d === 0 ? 0 : d <= 1 ? 1 : d < R ? 2 : 3], id = epoque + '_' + l[Math.floor(rng() * l.length)]; return CATALOG[id] ? id : epoque + '_' + L[2][0]; };
   const terre = (c) => c && c.h >= 0 && c.h <= 0.5, sol = (c) => terre(c) && !c.river;
   for (const v of ILES) {
     const centre = v.cell; if (!centre) continue;
@@ -185,9 +195,22 @@ export function villesArchipel(e, g, epoque = 'moderne') {
     for (const c of g.within(centre, anneau)) if (c.road && c !== centre && !c.n.some(n => n && n.road && Math.abs(n.h - c.h) <= 0.3)) c.road = false;
     // quelques quartiers, de proche en proche depuis les chaussées (Paris en a plus ; un port si la côte est à portée)
     const libre = (c) => sol(c) && !c.road && !c.building && hexDistance(c, centre) <= (c.coast ? R + 3 : R); // (le port va chercher la côte un peu plus loin)
-    centre.road = false; B.add(centre, epoque + '_q_centre', { animate: false, rng }); // le centre-ville au carrefour des avenues
-    const poses = 1 + poserQuartiers(e, centre, epoque, paris ? 11 : v.pop >= 0.29 ? 6 : 4, rng, { libre, R: R + 3, debut: 1 }).length;
-    bilan.push({ ville: v.nom, quartiers: poses, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
+    let quartiers = 0, batiments = 0, usines = 0;
+    if (Q) { centre.road = false; B.add(centre, epoque + '_q_centre', { animate: false, rng }); quartiers = 1 + poserQuartiers(e, centre, epoque, paris ? 11 : v.pop >= 0.29 ? 6 : 4, rng, { libre, R: R + 3, debut: 1 }).length; } // le centre-ville au carrefour des avenues
+    if (Bat) { // bâtiments seuls de proche en proche depuis les chaussées, à la même hauteur (une marche coupe la ruelle) ; avec les quartiers, seulement en lisière
+      const file = [], vu = new Set(), pousse = (c) => { if (libre(c) && hexDistance(c, centre) <= R && !vu.has(c)) { vu.add(c); file.push(c); } };
+      for (const c of g.within(centre, R + 2)) if ((c.road || (Q && c.building)) && !c.river) for (const n of c.n) if (n && Math.abs(n.h - c.h) < 0.05) pousse(n);
+      for (let k = 0; k < file.length; k++) {
+        const c = file[k], d = hexDistance(c, centre);
+        if (d === R && rng() < 0.2) continue; // lisière clairsemée (et la ruelle ne va pas plus loin par là)
+        if (Q && d < R - 1) { for (const n of c.n) if (n && Math.abs(n.h - c.h) < 0.05) pousse(n); continue; }
+        let type = !moderne ? bati(d, R) : paris ? (d <= 1 ? (rng() < 0.5 ? 'gratteciel' : 'tours') : d === 2 ? (rng() < 0.5 ? 'tours' : 'immeubles') : rng() < 0.6 ? 'immeubles' : 'maisons') : d <= 1 ? 'immeubles' : 'maisons';
+        if (moderne && USINES.has(v.nom) && usines < 2 && d >= R - 1 && CATALOG.composants && CATALOG.cartes) type = ['composants', 'cartes'][usines++]; // en bordure de ville
+        if (B.add(c, type, { animate: false, rng })) batiments++;
+        for (const n of c.n) if (n && Math.abs(n.h - c.h) < 0.05) pousse(n);
+      }
+    }
+    bilan.push({ ville: v.nom, quartiers, batiments, usines, rues: g.within(centre, R + 2).filter(c => c.road).length, ponts, hors: g.within(centre, R).filter(c => libre(c)).length });
   }
   if (!moderne) mondeAncien(e, g, epoque);
   e.roads.rebuild();

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 //  Peuplement automatique de la carte de démonstration :
-//  villes faites de quartiers (Quartiers.js) reliées par des routes, train,
+//  villes reliées par des routes (quartiers, bâtiments seuls ou les deux selon engine.contenu), train,
 //  port et cargos, spatioport, ponts, montgolfières, voiliers.
 // ─────────────────────────────────────────────────────────────
 import { hexDistance, DIRS } from './hex.js';
@@ -24,6 +24,7 @@ export function poserQuartiers(engine, T, epoque, n, rng, { libre = () => true, 
 
 export function populateDemo(engine, rng) {
   const { grid, buildings: B, roads, rails, power, vehicles: V } = engine;
+  const contenu = engine.contenu || 'tous', Q = contenu !== 'batiments', Bat = contenu !== 'quartiers'; // quartiers, bâtiments seuls, ou les deux (engine.contenu)
   const land = grid.cells.filter(c => c.h >= 0 && !c.lava);
   const free = (c) => c && c.h >= 0 && !c.lava && !c.building && !c.road && !c.rail;
   const low = (c) => c.h < 0.5;
@@ -59,7 +60,19 @@ export function populateDemo(engine, rng) {
         nx.road = true; cur = nx;
       }
     }
-    poserQuartiers(engine, T, 'moderne', k === 0 ? 10 : k === 1 ? 6 : 4, rng); // la ville : quelques quartiers le long de ses rues
+    if (Q) poserQuartiers(engine, T, 'moderne', k === 0 ? 10 : k === 1 ? 6 : 4, rng); // la ville : quelques quartiers le long de ses rues
+    else {
+      // Bâtiments par anneaux
+      for (const c of grid.within(T, R)) {
+        if (!free(c) || c.biome === 'marsh') continue;
+        const d = hexDistance(c, T);
+        let type = 'maisons';
+        if (k === 0) type = d === 0 ? 'gratteciel' : d === 1 ? (rng() < 0.5 ? 'gratteciel' : 'tours') : d === 2 ? (rng() < 0.65 ? 'immeubles' : 'tours') : 'maisons';
+        else if (k === 1) type = d <= 1 ? (rng() < 0.6 ? 'immeubles' : 'maisons') : 'maisons';
+        if (rng() < 0.12 && d === R) continue;
+        B.add(c, type, { animate: false, rng });
+      }
+    }
   });
   // Routes entre les villes
   for (let i = 1; i < towns.length; i++) roadPath(towns[i - 1], towns[i]);
@@ -80,8 +93,62 @@ export function populateDemo(engine, rng) {
   }
 
   // ── 3. Quartiers à l'écart des villes : zone industrielle, aérodrome, réserve
+  if (Q) {
   place(big, 4, 7, 'moderne_q_industrie', low); place(towns[1] || big, 3, 6, 'moderne_q_aerodrome', low);
   place(towns[2] || big, 3, 7, 'moderne_q_reserve', c => low(c) && /forest|jungle|meadow|grass/.test(c.biome));
+  }
+
+  // ── 3 bis. Bâtiments seuls (énergie, industrie, agriculture)
+  if (Bat) {
+  // Énergie
+  const plant = place(big, 4, 7, 'centrale', low);
+  if (plant) { goalRef = big; const p = grid.path(plant.cell, big, (a, b) => b.h < 0 ? Infinity : b.building ? 12 : b.road || b.rail ? 3 : 1) /* la ligne contourne les bâtiments : ses pylônes ont besoin de cases libres */; if (p) power.add(p); }
+  let nTurb = 0;
+  for (const c of land.filter(c => (c.h >= 0.5 || c.coast) && ['grass', 'meadow', 'tundra', 'beach', 'savanna', 'rock'].includes(c.biome)).sort(() => rng() - 0.5)) {
+    if (nTurb >= 10) break;
+    if (!free(c) || [...B.items.values()].some(it => it.type === 'eolienne' && hexDistance(it.cell, c) < 2)) continue;
+    B.add(c, 'eolienne', { animate: false, rng }); nTurb++;
+  }
+  const desert = land.filter(c => c.biome === 'desert' && low(c)).sort(() => rng() - 0.5)[0];
+  if (desert) {
+    let n = 0;
+    for (const c of near(desert, 0, 3, c => free(c) && (c.biome === 'desert' || c.biome === 'savanna'))) { if (n++ >= 7) break; B.add(c, 'solaire', { animate: false, rng }); }
+    place(desert, 3, 7, 'raffinerie');
+    const town = towns.slice().sort((a, b) => hexDistance(a, desert) - hexDistance(b, desert))[0];
+    if (town) { const p = grid.path(desert, town, (a, b) => b.h < 0 ? Infinity : b.building ? 12 : b.road || b.rail ? 3 : 1) /* la ligne contourne les bâtiments : ses pylônes ont besoin de cases libres */; if (p) power.add(p); }
+  }
+  // Réacteurs compacts alignés le long d'une route
+  // (cherche une rangée de 4 cases plates libres, de plus en plus loin des villes)
+  let reactorsDone = false;
+  for (const T of [towns[1], towns[0], towns[2]].filter(Boolean)) {
+    for (const startR of near(T, 3, 9, c => free(c) && low(c)).slice(0, 40)) {
+      for (let d = 0; d < 6 && !reactorsDone; d++) {
+        const line = [startR]; let cur = startR;
+        for (let s = 0; s < 3; s++) { cur = cur.n[d]; if (!free(cur) || Math.abs(cur.h - startR.h) > 0.01 || cur.biome === 'marsh') break; line.push(cur); }
+        if (line.length === 4) { line.forEach(c => B.add(c, 'reacteur', { animate: false, rng })); reactorsDone = true; }
+      }
+      if (reactorsDone) break;
+    }
+    if (reactorsDone) break;
+  }
+  if (grid.volcano) place(grid.volcano, 4, 6, 'geothermie');
+
+  // ── 4. Industrie
+  place(big, 3, 6, 'usine', low); place(big, 3, 6, 'usine', low); place(big, 4, 7, 'chimie', low);
+  place(towns[1] || big, 2, 5, 'labo', low);
+  const hill = land.filter(c => (c.biome === 'rock' || c.h > 1.4) && free(c)).sort(() => rng() - 0.5)[0];
+  if (hill) B.add(hill, 'mine', { animate: false, rng });
+
+  // ── 5. Agriculture
+  const farmT = towns[2] || towns[1] || big;
+  const farm = near(farmT, 3, 7, c => free(c) && low(c) && ['grass', 'meadow', 'savanna', 'forest'].includes(c.biome))[0];
+  if (farm) {
+    B.add(farm, 'ferme', { animate: false, rng });
+    const plan = ['champ', 'champ', 'pivot', 'champ', 'verger', 'champ', 'pivot', 'serre', 'champ', 'verger', 'pivot', 'serre', 'champ'];
+    let i = 0;
+    for (const c of near(farm, 1, 4, c => free(c) && low(c) && c.biome !== 'marsh')) { if (i >= plan.length) break; B.add(c, plan[i++], { animate: false, rng }); }
+  }
+  }
 
   // ── 6. Port + cargos
   // Le port doit donner sur une vraie étendue d'eau (pas une mare) pour que les cargos naviguent
@@ -94,7 +161,7 @@ export function populateDemo(engine, rng) {
   const portCell = near(big, 1, 9, c => free(c) && c.coast && low(c) && c.n.some(n => n && n.h < -0.3) && openWater(c) >= 90)[0]
     || near(big, 1, 6, c => free(c) && c.coast && low(c) && c.n.some(n => n && n.h < -0.3))[0];
   if (portCell) {
-    B.add(portCell, 'moderne_q_port', { animate: false, rng });
+    B.add(portCell, Q ? 'moderne_q_port' : 'port', { animate: false, rng });
     const sea = portCell.n.find(n => n && n.h < -0.3);
     // Eau accessible depuis le port (parcours en largeur), puis routes vers le large
     const seen = new Map([[sea.i, 0]]), queue = [sea], wet = (c) => c && c.h < -0.2 && c.biome !== 'marsh';
@@ -107,9 +174,21 @@ export function populateDemo(engine, rng) {
       if (p && p.length > 3) { V.addShip(p, 'cargo'); for (const c of p) for (const n of [c, ...c.n]) if (n) n.chenal = true; if (++ships >= 2) break; } // (chenal : pas de pont ici)
     }
   }
+  if (Bat) { // Phare sur une pointe éloignée
+  const lh = land.filter(c => c.coast && free(c) && towns.every(t => hexDistance(t, c) > 6)).sort((a, b) => b.h - a.h + (rng() - 0.5))[0];
+  if (lh) B.add(lh, 'phare', { animate: false, rng });
+  }
+
   // ── 7. Spatioport (zone chaude, plate)
   const space = land.filter(c => free(c) && low(c) && c.temp > 0.6 && towns.every(t => hexDistance(t, c) > 5) && grid.within(c, 1).every(n => n.h >= 0 && Math.abs(n.h - c.h) < 0.01)).sort(() => rng() - 0.5)[0];
-  if (space) B.add(space, 'moderne_q_spatioport', { animate: false, rng });
+  if (space && Q) B.add(space, 'moderne_q_spatioport', { animate: false, rng });
+  else if (space) {
+    B.add(space, 'fusee', { animate: false, rng });
+    place(space, 1, 3, 'dome', low); place(space, 1, 3, 'antennes', low); place(space, 1, 3, 'antennes', low); place(space, 1, 3, 'labo', low);
+  }
+  place(towns[1] || big, 2, 5, 'meteo', low);
+  place(big, 2, 4, 'dome', low);
+
 
   // ── 8. Pont au-dessus d'un bras de mer
   let bridge = null;
