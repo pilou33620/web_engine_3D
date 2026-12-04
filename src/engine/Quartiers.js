@@ -338,10 +338,15 @@ function anime(m, geo, pts, v, opt = {}, dt = 0, y = Y0 + 0.003, parapluie) {
   m.parts.push({ id: 'a' + m.parts.length, geo, pivot: [0, 0, 0], axis: 'y', speed: 0, parapluie, move: (t, o) => f(t + dt, o) });
 }
 /** Les gens et les véhicules qui vont et viennent sur les rues du quartier (voies : [[x0, z0], [x1, z1]]). */
-/** Le parapluie d'un passant g, à sa taille : une baleine tenue sur le côté, une toile colorée au-dessus de la tête. */
-function PARAPLUIE(g, k) {
+/** Ce qui protège un passant g de la pluie, à sa taille : avant 1700 une cape de laine à capuche (sagum gaulois, paenula romaine),
+ *  ensuite un parapluie (une baleine tenue sur le côté, une toile colorée au-dessus de la tête). */
+function PARAPLUIE(g, k, ep) {
   if (!g.boundingBox) g.computeBoundingBox();
   const h = g.boundingBox.max.y, x = h * 0.18, c = [0xd8433a, 0x2f3446, 0x3a6fd8, 0xf2c94c, 0x6bbf59][k % 5];
+  if (ep === 'gaulois' || ep === 'romain') {
+    const laine = (ep === 'gaulois' ? [0x7a5a3a, 0x5a6a3a, 0x8a6a42, 0x6a4a3a] : [0x8a6a4a, 0x6a5a48, 0x9a7a52, 0x5a4a3a])[k % 4];
+    return geoDe(p => { p.cyl(h * 0.16, h * 0.24, h * 0.5, 8, laine, { y: h * 0.32 }); p.cone(h * (ep === 'gaulois' ? 0.38 : 0.3), h * 0.46, 8, laine, { y: h * 0.66 }); /* (le capuchon gaulois couvre aussi le chapeau) */ });
+  }
   return geoDe(p => { p.cyl(h * 0.025, h * 0.025, h * 0.6, 4, 0x2a2a2a, { x, y: h * 0.55 }); p.cone(h * 0.55, h * 0.22, 8, c, { x, y: h * 1.1 }); });
 }
 function circulation(m, ep, voies, rng, nGens, nVeh) {
@@ -350,7 +355,7 @@ function circulation(m, ep, voies, rng, nGens, nVeh) {
   for (let k = 0; k < nGens; k++) {
     const g = gens(ep, k), pts = voie(k * 2 + 1, k % 2 ? 0.031 : -0.031), v = 0.025 + rng() * 0.025, dt = rng() * 30, seuil = rng();
     anime(m, g, pts, v, {}, dt);
-    anime(m, PARAPLUIE(g, k), pts, v, {}, dt, undefined, seuil); // son parapluie, ouvert quand la pluie dépasse ce seuil (Buildings.update)
+    anime(m, PARAPLUIE(g, k, ep), pts, v, {}, dt, undefined, seuil); // son parapluie (sa capuche), ouvert quand la pluie dépasse ce seuil (Buildings.update)
   }
   for (let k = 0; k < nVeh; k++) anime(m, vehicule(ep, k), voie(k * 3, 0.01 * (k % 2 ? 1 : -1)), 0.05 + rng() * 0.03, {}, rng() * 30);
 }
