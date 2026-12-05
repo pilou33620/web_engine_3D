@@ -16,7 +16,9 @@ import { majMarine, sceneNavale } from '../lib/rendu/marine.js';
 import { majQuartiers } from '../lib/rendu/quartiers.js';
 import { maillageCache, fantassin, canon, PALIERS } from '../lib/rendu/modeles.js';
 import { ANT } from '../lib/rendu/antiques.js';
-import { modele, animer, BAT, QBAT, bFerme } from '../lib/rendu/modernes.js';
+import { modele, animer, BAT, QBAT, bFerme, periodeQuartiers } from '../lib/rendu/modernes.js';
+import { cables, particules, tuyau, coude, regard, matTuyau } from '../lib/rendu/reseaux.js';
+import { lot as lotT, fige as figeT } from '../lib/rendu/toon.js';
 const l = 20, h = 14, N = l * h, z = () => new Array(N).fill(0), C = { l, h, terrain: z(), fertile: z(), riviere: z(), foret: z(), arbres: z(), gisement: z(), rivieres: [] };
 for (let i = 0; i < N; i++) {
   const c = i % l, r = (i / l) | 0, bord = Math.min(c, r, l - 1 - c, h - 1 - r);
@@ -63,6 +65,12 @@ try {
   majQuartiers({ ...E, batiments: [[10, 4, 'maison'], [11, 4, 'maison'], [10, 5, 'marche'], [11, 5, 'taverne']].map(([c, r, cle], id) => ({ id: id + 1, case: ix(c, r), cle, proprio: 0, reste: 0 })) }); monde.quartier = S.moteur.scene.getObjectByName('anciens').children.length;
   const pieces = m => { let n = 0, tri = 0; m.groupe.traverse(x => { if (x.isMesh) { n++; tri += x.geometry.attributes.position.count / 3; } }); return [n, Math.round(tri)]; };
   monde.modernes = Object.fromEntries([...Object.keys(BAT).map(k => [k, BAT[k]]), ...Object.keys(QBAT).map(k => ['q_' + k, QBAT[k]]), ['fermeE', (L, ex) => bFerme(L, true, ex)]].map(([k, d]) => [k, pieces(modele(d, 1))]));
+  // les quartiers d'avant 1946 (moteur, époque « industrie ») ; fige() garde les unités du lot (10 par case) ; les réseaux de web_power
+  for (const an of [1905, 1930]) for (const k of Object.keys(QBAT)) monde.modernes[`q_${k}_${an}`] = pieces(modele((L, ex) => QBAT[k](L, ex, an), 1));
+  const Lf = lotT(), ef = {}; QBAT.centre(Lf, ef, 1905); const gf = figeT(Lf); gf.updateMatrixWorld(true); const bf = new S.THREE.Box3().setFromObject(gf);
+  const att = [0, 1, 2].map(i => ({ x: i * 10, y: i % 2 ? 8 : 4.5, z: 0, px: 0, pz: 1, extr: i !== 1 })), cab = cables(att, 225);
+  monde.reseaux = { periodes: [1905, 1930, 1960, undefined].map(periodeQuartiers), figeLargeur: +(bf.max.x - bf.min.x).toFixed(1), cables: cab.geometry.attributes.position.count, flecheBas: (cab.geometry.computeBoundingBox(), +cab.geometry.boundingBox.min.y.toFixed(2)),
+    particules: particules(5, 0xfff1a0).count, conduite: [tuyau(new S.THREE.Vector3(), new S.THREE.Vector3(10, 0, 0), .5, matTuyau(0x3f7fb5)), coude(new S.THREE.Vector3(), .5, matTuyau(0x3f7fb5)), regard(new S.THREE.Vector3(), .5)].every(m => m.isMesh && m.geometry.attributes.position.count > 0) };
   const soldats = maillageCache('essai', L => { for (let p = 0; p < 6; p++) fantassin(L, PALIERS[p], p, 0, '#2f5fa8'); canon(L, PALIERS[2], 0, 2); }); S.scene.add(soldats); monde.soldats = soldats.children[0].geometry.attributes.position.count;
 } catch (err) { erreurs.push(String(err.stack || err).slice(0, 400)); }
 setTimeout(() => {
