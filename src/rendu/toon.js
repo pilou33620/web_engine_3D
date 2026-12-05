@@ -76,9 +76,10 @@ export function put(L, geo, col, x = 0, y = 0, z = 0, ry = 0) {
   couleur(g, col); L.g.push(g);
   return g;
 }
-/** Fige un lot en un groupe, ajouté à parent s'il est donné ; un lot qui porte un modèle du moteur (L.refait) rend ce modèle tel quel. */
+/** Fige un lot en un groupe, ajouté à parent s'il est donné ; un lot qui porte un modèle du moteur (L.refait) rend ce modèle,
+ *  comme tout lot en unités de 10 par case (un jeu qui pose ses lots dans son propre groupe à l'échelle × 0,1, web_power, les veut ainsi). */
 export function fige(L, parent = null, mat = MAT) {
-  if (L.refait) { const g = refait(L.refait.cle, L.refait.fabrique, 0, mat === MAT ? undefined : mat); parent?.add(g); return g; }
+  if (L.refait) { const g = refait(L.refait.cle, L.refait.fabrique, 0, mat === MAT ? undefined : mat); g.scale.setScalar(1); parent?.add(g); return g; }
   const grp = new THREE.Group();
   if (L.g.length) { const m = new THREE.Mesh(fusion(L.g), mat); m.castShadow = m.receiveShadow = true; grp.add(m); }
   if (parent) parent.add(grp);
