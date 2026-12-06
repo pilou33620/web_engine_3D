@@ -5,7 +5,7 @@
 // (Ce fichier n'importe que le moteur : il se charge aussi dans Node, pour vérifier chaque fabrique.)
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
-import { KIT } from '../engine/Empire.js';
+import { KIT } from '../engine/epoques/kit.js';
 
 const QT = Math.PI / 2, PEAU = 0xf0c8a0, BOIS = 0x8a5a3a, BRUN = 0x5b3a1e, FER = 0x4a4654, ACIER = 0xb8bcc6, PAILLE = 0xd9b45a, TOILE = 0xe8e2d0, BLANC = 0xf6f2ea, NOIR = 0x2a2622, ROUGE = 0xc8102e, PIERRE = 0x9a9488;
 

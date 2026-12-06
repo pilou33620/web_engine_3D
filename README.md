@@ -41,12 +41,21 @@ src/engine/                   le moteur (réutilisable)
   Volcano.js     lave animée, coulées, lueur, panache, braises, éruptions
   shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
-  Empire.js      les bâtiments des six époques passées redessinés pour ce moteur (variantes, détails, animations) : 71 de 1700 à 1816, dans le style de chaque époque, 12 gaulois, 13 romains ; ils remplacent ceux de web_engine
-  Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : le catalogue des bâtiments, armées, agents et défenses d'Empire.js, et la capitale de la démo
+  Epoques.js     le registre des trois époques (EPOQUES : Antiquité, Révolution, Moderne, et leurs périodes ; PERIODES, CHARGEES),
+                 types d'une époque ou d'une période, couleurs d'un royaume, saison, capitale d'époque ; n'en charge aucune
+  epoques/       une époque par module, à importer selon le jeu ; chacune s'inscrit au catalogue (bâtiments, troupes, quartiers)
+    antiquite.js   Gaule (−52) et Rome (50)
+    revolution.js  1700, 1750, 1789, 1816 (bâtiments, ruines, couleurs d'un royaume)
+    moderne.js     les bâtiments du moteur (batiments_modernes.js), les installations d'énergie et d'eau, les quartiers modernes
+    kit.js         le kit commun (palettes de chaque période, aides de dessin, personnages, figurines, navires, REFAITS)
+    troupes.js     armées, agents, défenses (Antiquité et Révolution)
+    patrimoine.js  huit monuments de 1816, prêtés aux quartiers modernes sans charger la Révolution
+  Empire.js      l'ancien point d'entrée des époques passées : charge l'Antiquité et la Révolution
   Anciens.js     monde vivant des époques passées, dessiné et animé par ce moteur : remparts, fort assiégé, flottes, agents, tours de défense, événements
-  InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
+  InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier ; époque Moderne)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
-tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
+tests/separation.mjs          chaque époque se charge seule, sans les autres (npm test)
+tests/epoques.mjs             ouvre la démo à chaque période dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
 tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
@@ -58,7 +67,8 @@ outils/jeu/                   maj-graphismes.sh et graphismes.yml, modèles pour
 
 ## Utiliser le moteur dans un nouveau jeu
 ```js
-import { Engine, generateMap, Terrain, Vegetation, Ambiance, Weather, Buildings } from './src/engine/index.js';
+import { Engine, generateMap, Terrain, Vegetation, Ambiance, Weather, Buildings } from './src/engine/index.js'; // le noyau, sans époque
+import './src/engine/epoques/moderne.js'; // les époques du jeu, et elles seules (antiquite.js, revolution.js, moderne.js)
 const e = new Engine(document.getElementById('app'), { quality: 'haute' });
 e.weather = e.add(new Weather(e));
 e.ambiance = e.add(new Ambiance(e));
@@ -72,10 +82,10 @@ e.buildings.add(e.grid.cells[100], 'eolienne');
 e.on('tap', ({ x, y }) => console.log(e.pickCell(x, y)));
 e.start();
 ```
-Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `CATALOG` (Buildings.js).
+Un nouveau bâtiment = une fonction dans `MODELS` + une ligne dans `CATALOG`, dans le module de son époque (`epoques/batiments_modernes.js` pour le moderne).
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
-Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
+Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, epoques/…). Un jeu choisit ce qu'il veut :
 ```js
 new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'batiments' : bâtiments seuls · 'tous' (par défaut) : les deux
 ```
@@ -99,16 +109,23 @@ new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'b
 - La démo : `?contenu=quartiers|batiments|tous` ou le champ « Contenu » du panneau Carte (quartiers par défaut). `node tests/contenu.mjs` vérifie les trois réglages.
 
 ## Époques
-La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),
-`empire` (1789), `industrie` (1816) et `moderne` (les bâtiments du moteur). Les époques modernes de web_engine (1900 → 2035) ne sont pas reprises.
+Trois époques, chacune faite de périodes : **Antiquité** (`gaulois` −52, `romain` 50), **Révolution** (`ancien` 1700, `lumieres` 1750,
+`empire` 1789, `industrie` 1816) et **Moderne** (`moderne`, les bâtiments du moteur). Les époques modernes de web_engine (1900 → 2035) ne sont pas reprises.
 
-- **Bâtiments (`Epoques.js`) :** les 71 bâtiments de 1700 à 1816 dans le style de chaque époque, leur version incendiée, leur armée, les quatre agents,
+- **Chargées séparément :** le noyau (`index.js`) n'en charge aucune ; un jeu importe celles qu'il veut, et rien des autres n'est chargé
+  (`import './src/engine/epoques/moderne.js'`). Chacune inscrit en se chargeant ses bâtiments, troupes et quartiers au catalogue
+  (`CHARGEES` les liste, `periodesChargees()` leurs périodes). Les types gardent l'identifiant de leur période (`romain_temple`, `empire_q_campus`).
+- **Registre (`Epoques.js`) :** `EPOQUES` (les trois, et leurs `periodes`), `PERIODES` (les sept à plat, avec leur `epoque`), `epoqueDe('romain')` → `'antiquite'`,
+  `typesDe('revolution')` ou `typesDe('empire')` (une époque entière ou une période).
+- **La démo** les charge toutes : panneau « Carte », « Époque » puis « Période » ; `index.html?epoque=empire` (une période) ou `?epoque=revolution` (sa dernière).
+
+- **Bâtiments (`epoques/revolution.js`, `epoques/antiquite.js`) :** les 71 bâtiments de 1700 à 1816 dans le style de chaque époque, leur version incendiée, leur armée, les quatre agents,
   et les 40 modèles de l'Antiquité ; les tours, pièges et ennemis du tower defense de chaque ère. Ils sont instanciés comme les bâtiments du moteur.
 - **Vie :** artisans, passants, charrettes et bêtes de chaque bâtiment, ailes du moulin, drapeaux, fumées, barrière de la douane qui s'ouvre, phare qui éclaire la nuit.
 - **Monde vivant (`Anciens.js`) :** remparts de la capitale selon l'époque (palissade, muraille crénelée, remparts bastionnés ; une porte sur chaque
   route, des sentinelles), fort assiégé (oppidum, castrum ou citadelle) avec ses batteries qui tirent, ses tentes et ses tranchées, trois flottes
   (galères, vaisseaux, frégates, flûtes, corvette corsaire, vapeur en 1816), quatre agents, quatre tours qui tirent sur une colonne d'ennemis.
-  Tout est dessiné par ce moteur avec le kit d'`Empire.js` (`KIT`) ; plus aucun module de web_engine n'y tourne.
+  Tout est dessiné par ce moteur avec le kit commun (`epoques/kit.js`, `KIT`) ; `Anciens` est exporté par `antiquite.js` et `revolution.js` ; plus aucun module de web_engine n'y tourne.
 - **Marine (panneau « Carte ») :** bataille navale (deux lignes, bordées, un navire coulé), abordage d'un marchand par le corsaire, départ d'une flotte
   vers l'horizon, interception en chaloupes (`e.anciens.marine(genre)`).
 - **Missions d'agent :** douze scènes, réussies ou manquées (`e.anciens.mission(type, reussite)`, `Anciens.MISSIONS`).
@@ -154,7 +171,7 @@ Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antique
 - **6 cases et plus :** réverbères ou lanternes le long des rues (allumés la nuit), puits, épouvantails.
 
 `familleDe(type)` donne la famille d'un type ; `lien: 'champ'` (ou `null` pour ne rien raccorder) dans le catalogue la fixe. Le tout tient en deux maillages,
-refaits quand un bâtiment est posé ou retiré. Les quartiers suivent la saison et la météo comme le reste de la carte : leurs arbres feuillus prennent les couleurs de la saison (`SAISON`, `saisonne` et `feuillage` de `shared.js`, lus aussi par les arbres d'`Empire.js` et de `models.js` ; conifères et jardinières restent verts), leurs pales tournent avec le vent, la neige blanchit leurs toits en une vingtaine de secondes, et sous la pluie, la neige ou l'orage les passants ouvrent leur parapluie, ou rabattent leur capuche de laine chez les Gaulois et les Romains (`parapluie` des pièces animées : tous sous une forte pluie, une partie sous la neige) ; la maquette `quartiers.html` a un bouton « météo » et un bouton « saison ». La démo et l'archipel ne posent et ne proposent plus que des quartiers (`populateDemo`, `populateEpoque`, palette de construction) : les bâtiments seuls restent au catalogue pour les jeux, et les quartiers en sont faits.
+refaits quand un bâtiment est posé ou retiré. Les quartiers suivent la saison et la météo comme le reste de la carte : leurs arbres feuillus prennent les couleurs de la saison (`SAISON`, `saisonne` et `feuillage` de `shared.js`, lus aussi par les arbres d'`epoques/kit.js` et de `models.js` ; conifères et jardinières restent verts), leurs pales tournent avec le vent, la neige blanchit leurs toits en une vingtaine de secondes, et sous la pluie, la neige ou l'orage les passants ouvrent leur parapluie, ou rabattent leur capuche de laine chez les Gaulois et les Romains (`parapluie` des pièces animées : tous sous une forte pluie, une partie sous la neige) ; la maquette `quartiers.html` a un bouton « météo » et un bouton « saison ». La démo et l'archipel ne posent et ne proposent plus que des quartiers (`populateDemo`, `populateEpoque`, palette de construction) : les bâtiments seuls restent au catalogue pour les jeux, et les quartiers en sont faits.
 
 ## Audit des superpositions (`tests/audit.mjs`)
 Sur plusieurs cartes (graines et formes) et à chaque époque, vérifie que rien n'est posé là où il ne faut pas : bâtiment sur une route,
@@ -182,7 +199,7 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
   les gisements, les pics des montagnes, les liserés et les surbrillances), `meteo.js` (les temps du jeu → les douze météos du
   moteur, le cycle du jour → l'heure de `Ambiance`), `brouillard.js` (le brouillard de guerre du moteur, avec les terres connues
   à demi voilées), `toon.js` (les matériaux du moteur à la place de l'ombrage toon et des contours).
-- **Relais vers les modèles du moteur (`Empire.js`), sans changer les appels des jeux :**
+- **Relais vers les modèles du moteur (`engine/epoques/`), sans changer les appels des jeux :**
   - `modeles.js` : `maillageBatiment` de la Gaule à 1816, `maillageArmee`, `maillageGarde`, `maillageTroupe` (composée selon ses armes, elle marque
     le pas quand `userData.avance` est vrai), `fantassin` et `canon` (les soldats et les pièces que sièges, marine et bivouacs dessinent un à un) ;
   - `quartiers_moteur.js` : les bâtiments de clé `q_<id>` (`q_centre`, `q_residentiel`, `q_port`…) sont posés par le système de bâtiments

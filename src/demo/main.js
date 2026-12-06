@@ -23,13 +23,15 @@ import { populateDemo } from '../engine/Populate.js';
 import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
-import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
+import { EPOQUES, PERIODES, epoqueDe, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
+// la démo charge les trois époques ; un jeu n'importe que les siennes
+import '../engine/epoques/antiquite.js';
+import { Anciens } from '../engine/epoques/revolution.js';
+import '../engine/epoques/moderne.js';
 const typesPalette = (ep) => typesDe(ep, e.contenu); // la palette suit le réglage du moteur : quartiers seuls, bâtiments seuls, ou les deux
-import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
 import { QuartiersVie, EVENEMENTS } from '../engine/QuartiersVie.js';
 import { STYLE } from '../engine/models.js';
-import '../engine/Quartiers.js'; // les quartiers à la Civilization VI de chaque époque (catégorie « Quartiers »)
 import { Rivers } from '../engine/Rivers.js';
 import { carteArchipel, villesArchipel, nomsArchipel } from '../archipel/carte.js';
 
@@ -74,7 +76,7 @@ e.buildings.setPlotStyle(store.get('plots', 'herbe'));
 e.buildings.setHouseStyle(new URLSearchParams(location.search).get('maisons') || 'moderne'); // ?maisons=classique|villa|cube|patio|duplex|pente
 // Époque : celle de l'adresse (?epoque=empire), sinon la dernière choisie
 const voulue = new URLSearchParams(location.search).get('epoque') || store.get('epoque', 'moderne');
-let epoque = EPOQUES.some(x => x.id === voulue) ? voulue : 'moderne';
+let epoque = PERIODES.some(x => x.id === voulue) ? voulue : EPOQUES.find(E => E.id === voulue)?.periodes.at(-1).id || 'moderne'; // une période (?epoque=empire), ou une époque (?epoque=revolution : sa dernière période)
 // ?carte=archipel (ou le choix « Archipel » du panneau Carte) : la carte de test « France en archipel », en lecture seule (réglages et i/s, sans outils de construction)
 const carteVoulue = new URLSearchParams(location.search).get('carte') || store.get('carte', 'ile'), ARCHIPEL = carteVoulue === 'archipel'; // (?carte=… dans l'adresse, sinon le dernier choix du panneau « Carte »)
 if (ARCHIPEL) { document.body.classList.add('lecture'); e.rivers = e.add(new Rivers(e)); e.rig.maxDist = 520; nomsArchipel(e); }
@@ -87,7 +89,7 @@ function newMap() {
   setTimeout(() => {
     e.bridge = null; e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
     const grid = ARCHIPEL ? carteArchipel() : generateMap(opts);
-    const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
+    const passe = epoque !== 'moderne', ere = PERIODES.find(x => x.id === epoque);
     STYLE.roads = passe ? 'terre' : 'goudron';
     $('#ere').textContent = `${ere.an} · ${ere.nom}`;
     e.grid = grid;
@@ -278,11 +280,16 @@ $('#seed').value = opts.seed;
 $('#dice').addEventListener('click', () => { const w = ['ile', 'baie', 'cap', 'lagon', 'roc', 'dune', 'fjord', 'atoll', 'delta', 'mesa']; $('#seed').value = w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(Math.random() * 999); });
 seg($('#size'), [['22', 'Petite'], ['30', 'Moyenne'], ['38', 'Grande']], String(opts.radius), (v) => { opts.radius = +v; });
 seg($('#shape'), Object.entries(SHAPES), opts.shape, (v) => { opts.shape = v; });
-seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
-  epoque = v; store.set('epoque', v); closePanels(); setMode('explore'); newMap();
-  setTimeout(() => buildTray(thumbnails()), 80);
-});
-$$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
+// Époque (Antiquité, Révolution, Moderne), puis la période dans l'époque
+const choisirPeriode = (v) => { epoque = v; store.set('epoque', v); closePanels(); setMode('explore'); newMap(); setTimeout(() => buildTray(thumbnails()), 80); };
+function periodes() {
+  const E = EPOQUES.find(x => x.id === epoqueDe(epoque));
+  seg($('#periode'), E.periodes.map(x => [x.id, x.an]), epoque, choisirPeriode);
+  $$('#periode button').forEach((b, i) => { b.title = E.periodes[i].nom; });
+  $('#periode').closest('.field').hidden = E.periodes.length < 2;
+}
+seg($('#epoque'), EPOQUES.map(x => [x.id, x.nom]), epoqueDe(epoque), (v) => { choisirPeriode(EPOQUES.find(x => x.id === v).periodes.at(-1).id); periodes(); });
+periodes();
 if ($('#contenu')) seg($('#contenu'), Object.entries(CONTENUS), e.contenu, (v) => { e.contenu = v; store.set('contenu', v); closePanels(); setMode('explore'); newMap(); setTimeout(() => buildTray(thumbnails()), 80); });
 if ($('#carte-type')) seg($('#carte-type'), [['ile', 'Île générée'], ['archipel', 'France en archipel']], ARCHIPEL ? 'archipel' : 'ile', (v) => { store.set('carte', v); if (location.search.includes('carte=')) location.replace(location.pathname); else location.reload(); }); // (on recharge : l'archipel a ses propres systèmes ; l'adresse l'emporterait sur le choix)
 seg($('#saison'), [['0', 'Hiver'], ['1', 'Printemps'], ['2', 'Été'], ['3', 'Automne']], '2', (v) => { setSaison(e, +v); setTimeout(() => buildTray(thumbnails()), 30); });

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Maquette des quartiers (quartiers.html) : une ligne par époque, une colonne par quartier (Quartiers.js), sur une carte plate.
+//  Maquette des quartiers (quartiers.html) : une ligne par période (les sept des trois époques), une colonne par quartier (Quartiers.js), sur une carte plate.
 //  Les quartiers qui n'existent pas encore à une époque (aérodrome avant 1789, spatioport avant l'époque moderne…) laissent leur case vide.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -12,7 +12,10 @@ import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
-import { EPOQUES, setSaison } from '../engine/Epoques.js';
+import { PERIODES, setSaison } from '../engine/Epoques.js';
+import '../engine/epoques/antiquite.js'; // (la maquette montre les trois époques)
+import '../engine/epoques/revolution.js';
+import '../engine/epoques/moderne.js';
 import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
 
@@ -20,7 +23,7 @@ import { CATALOG } from '../engine/Buildings.js';
 const H3 = Math.sqrt(3) / 2, FORMES = { ew: [[[-H3, 0], [H3, 0]]], chevron: [[[-H3 / 2, -0.75], [-0.18, 0]], [[-0.18, 0], [-H3 / 2, 0.75]]] };
 // la voie ferrée, à l'échelle des quartiers (les rails du moteur sont à celle de la démo) : double voie d'un bout à l'autre de sa rangée,
 // deux trains qui vont sur l'une et reviennent sur l'autre ; un seul modèle, posé sur la première case de la rangée
-const PAS = 2, MARGE = 1, L = QUARTIERS.length * PAS + MARGE * 2, H = EPOQUES.length * PAS + MARGE * 2 + 1, LONG = Math.sqrt(3) * (L - 1);
+const PAS = 2, MARGE = 1, L = QUARTIERS.length * PAS + MARGE * 2, H = PERIODES.length * PAS + MARGE * 2 + 1, LONG = Math.sqrt(3) * (L - 1);
 CATALOG.maquette_rail = { name: 'Voie ferrée', cat: 'liaisons', energy: 0, lien: null };
 MODELS.maquette_rail = () => {
   const m = nouveauModele(), x0 = -0.9, x1 = LONG + 0.9, E = 0.07, y = 0.022; m.height = 0.2;
@@ -37,7 +40,7 @@ MODELS.maquette_rail = () => {
   });
   return m;
 };
-for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
+for (const ep of PERIODES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
 
 const $ = s => document.querySelector(s);
 const e = new Engine($('#app'), { quality: new URLSearchParams(location.search).get('qualite') || 'haute' });
@@ -56,13 +59,13 @@ window.hexa = e;
 const grid = rectGrid(L, H, 'quartiers');
 for (const c of grid.cells) c.h = 0.05;
 const caseDe = (i, j) => grid.cells[(MARGE + j * PAS) * L + MARGE + i * PAS];
-QUARTIERS.forEach((q, i) => { if (q.cote) EPOQUES.forEach((_, j) => { caseDe(i, j).coast = true; }); }); // (le port dessine son eau ; ici, pas de mer à côté)
+QUARTIERS.forEach((q, i) => { if (q.cote) PERIODES.forEach((_, j) => { caseDe(i, j).coast = true; }); }); // (le port dessine son eau ; ici, pas de mer à côté)
 e.grid = grid;
 e.terrain.build(grid);
 
 // les quartiers, et leurs étiquettes
 const calque = $('#noms'), noms = [], poses = [];
-EPOQUES.forEach((ep, j) => QUARTIERS.forEach((q, i) => {
+PERIODES.forEach((ep, j) => QUARTIERS.forEach((q, i) => {
   const c = caseDe(i, j), id = `${ep.id}_q_${q.id}`;
   if (!specDe(q, ep.id)) return;
   if (e.buildings.add(c, id, { animate: false, variant: 0, rot: 0 })) poses.push(id);
@@ -73,19 +76,19 @@ EPOQUES.forEach((ep, j) => QUARTIERS.forEach((q, i) => {
 // toutes les trois colonnes (par la case en quinconce de la rangée intermédiaire, en chevron) ; puis une voie ferrée et son train
 // entre la révolution industrielle et l'époque moderne (posée après les routes : elle les croise à niveau)
 const route = (c, ep, forme) => { if (c && !c.building) e.buildings.add(c, `${ep}_lien_${forme}`, { animate: false, variant: 0, rot: 0 }); };
-EPOQUES.forEach((ep, j) => {
+PERIODES.forEach((ep, j) => {
   const ici = QUARTIERS.map((q, i) => !!specDe(q, ep.id)), r = MARGE + j * PAS;
   QUARTIERS.forEach((q, i) => {
     if (i < QUARTIERS.length - 1) route(grid.cells[r * L + MARGE + i * PAS + 1], ep.id, 'ew');
-    if (i % 3 === 0 && j < EPOQUES.length - 1 && ici[i] && specDe(q, EPOQUES[j + 1].id)) route(grid.cells[(r + 1) * L + MARGE + i * PAS + 1], ep.id, 'chevron');
+    if (i % 3 === 0 && j < PERIODES.length - 1 && ici[i] && specDe(q, PERIODES[j + 1].id)) route(grid.cells[(r + 1) * L + MARGE + i * PAS + 1], ep.id, 'chevron');
   });
 });
 e.buildings.add(grid.cells[(MARGE + 5 * PAS + 1) * L], 'maquette_rail', { animate: false, variant: 0, rot: 0 });
 
-EPOQUES.forEach((ep, j) => { const c = caseDe(0, j), el = document.createElement('div'); el.className = 'nom ere'; el.textContent = `${ep.an} · ${ep.nom}`; calque.appendChild(el); noms.push({ el, c, dx: -2.2 }); });
+PERIODES.forEach((ep, j) => { const c = caseDe(0, j), el = document.createElement('div'); el.className = 'nom ere'; el.textContent = `${ep.an} · ${ep.nom}`; calque.appendChild(el); noms.push({ el, c, dx: -2.2 }); });
 QUARTIERS.forEach((q, i) => { const c = caseDe(i, 0), el = document.createElement('div'); el.className = 'nom titre'; el.textContent = q.nom; calque.appendChild(el); noms.push({ el, c, dz: -1.6 }); });
 window.voir = (i, j, d = 6) => { const c = caseDe(i, j); e.rig.focus(c.x, c.z, d); };
-window.quartiers = { poses: poses.length, attendus: EPOQUES.reduce((n, ep) => n + QUARTIERS.filter(q => specDe(q, ep.id)).length, 0) };
+window.quartiers = { poses: poses.length, attendus: PERIODES.reduce((n, ep) => n + QUARTIERS.filter(q => specDe(q, ep.id)).length, 0) };
 
 const v = new THREE.Vector3();
 e.on('frame', () => {
@@ -101,7 +104,7 @@ e.on('frame', () => {
 // réglages : aller à une époque, jour / nuit
 const barre = $('#epoques');
 const viser = j => { const a = caseDe(0, j), b = caseDe(QUARTIERS.length - 1, j); e.rig.focus((a.x + b.x) / 2, a.z, 40); };
-EPOQUES.forEach((ep, j) => { const b = document.createElement('button'); b.textContent = ep.an; b.title = ep.nom; b.onclick = () => viser(j); barre.appendChild(b); });
+PERIODES.forEach((ep, j) => { const b = document.createElement('button'); b.textContent = ep.an; b.title = ep.nom; b.onclick = () => viser(j); barre.appendChild(b); });
 const tout = document.createElement('button'); tout.textContent = 'Tout'; tout.onclick = () => e.rig.focus(grid.cx, grid.cz, 95); barre.prepend(tout);
 let nuit = false; $('#nuit').onclick = () => { nuit = !nuit; e.ambiance.setHour?.(nuit ? 22 : 11); $('#nuit').textContent = nuit ? 'Jour' : 'Nuit'; };
 e.ambiance.setHour?.(11);
@@ -112,5 +115,5 @@ tourne('#saison', [[2, 'Été'], [3, 'Automne'], [0, 'Hiver'], [1, 'Printemps']]
 e.rig.bulle(); // bulle d'orientation : tourner / incliner, toucher pour la vue de haut
 e.rig.maxDist = 140; e.rig.bounds = grid.extent;
 const ere = Number(new URLSearchParams(location.search).get('ere'));
-if (Number.isInteger(ere) && ere >= 0 && ere < EPOQUES.length && new URLSearchParams(location.search).has('ere')) viser(ere); else e.rig.focus(grid.cx, grid.cz, 95);
+if (Number.isInteger(ere) && ere >= 0 && ere < PERIODES.length && new URLSearchParams(location.search).has('ere')) viser(ere); else e.rig.focus(grid.cx, grid.cz, 95);
 e.start();

@@ -20,8 +20,6 @@ import { surfaceMaterial, SAISON, feuillage } from './shared.js';
 const PAR_CAT = { ville: 'ville', habitat: 'ville', commerce: 'ville', services: 'ville', artisanat: 'ville', admin: 'ville', batiments: 'ville', agri: 'champ', industrie: 'industrie' };
 /** La famille d'un type du catalogue (def.lien, sinon d'après sa catégorie), ou undefined s'il ne se raccorde à rien. */
 export const familleDe = (type) => { const d = CATALOG[type]; return d && ('lien' in d ? d.lien : PAR_CAT[d.cat]); };
-CATALOG.solaire.lien = 'solaire';
-for (const t of ['serre', 'eolienne', 'centrale', 'reacteur', 'geothermie', 'mine', 'fusee', 'antennes', 'meteo', 'dome', 'labo']) if (CATALOG[t]) CATALOG[t].lien = null;
 
 // le sol de chaque famille, par époque (moderne : d'après le style des parcelles)
 const PAVE = { gaulois: 0xb39a72, romain: 0xcdbf9e, ancien: 0xc9b488, lumieres: 0xcfbd92, empire: 0xc4b596, industrie: 0xb0a690 }; // rues en terre claire, pas en pavé blanc

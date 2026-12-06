@@ -1,4 +1,4 @@
-// Les pièces de la guerre redessinées par le moteur (géométries Geo de ../engine/models.js, aides KIT de ../engine/Empire.js) pour
+// Les pièces de la guerre redessinées par le moteur (géométries Geo de ../engine/models.js, aides KIT de ../engine/epoques/kit.js) pour
 // remparts.js et sieges.js : la logique de web_engine (tracé de l'enceinte, portes, brèche, plan du siège) reste la leur, seules
 // les pièces posées changent. Chaque fonction ajoute une géométrie au lot L, dans le repère et les unités de l'appelant :
 //  - remparts, échafaudages, tranchées, gabions : unités du monde (1 = une case), comme le moteur ;
@@ -7,7 +7,7 @@
 // Ce fichier n'importe ni scene.js ni toon.js : il se charge dans Node.
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
-import { KIT } from '../engine/Empire.js';
+import { KIT } from '../engine/epoques/kit.js';
 import { LUEUR } from '../engine/Maquette.js';
 
 

@@ -10,8 +10,7 @@ import { Geo, STYLE } from '../engine/models.js';
 import { CATALOG } from '../engine/Buildings.js';
 import { poserQuartiers, elaguer } from '../engine/Populate.js';
 import { vehicule } from '../engine/Quartiers.js';
-import '../engine/Quartiers.js';
-import { REFAITS } from '../engine/Empire.js';
+import { REFAITS } from '../engine/epoques/kit.js'; // (les époques sont chargées par la page : la démo les charge toutes)
 import { makeRng, makeNoise2D, fbm, clamp, smoothstep } from '../engine/noise.js';
 
 const GRAINE = 'archipel-france';

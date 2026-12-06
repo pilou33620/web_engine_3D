@@ -16,7 +16,7 @@ import { flaqueRefaite, matFlaque } from './refaits_voies.js';
 import { piecesMarche, casesMarelle, ETALS, ROND, QUARTIER } from './modeles.js';
 import { MODELES_QUARTIERS, modeleQuartier } from './refaits_vie.js';
 import { vivant } from './refaits.js';
-import { REFAITS } from '../engine/Empire.js';
+import { REFAITS } from '../engine/epoques/kit.js';
 
 const ECH = 0.04, ECH_BAT = 0.1, DALLE = 0.025;
 const RAYON = 2.6, MAX_BATS = 10, D_MAX = 30; // le voisinage du regard : bâtiments à moins de RAYON du centre, les MAX_BATS plus proches, caméra à moins de D_MAX

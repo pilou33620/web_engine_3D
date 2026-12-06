@@ -11,7 +11,7 @@ import { bouffee, climat, MONDE } from './vie.js';
 import { trace, humidite } from './boue.js';
 import { toitsDe } from './ambiance.js';
 import { feuPhare } from './nuit.js';
-import { modele, animer } from './modernes.js';
+import { modele, animer } from './assembleur.js';
 import { chantierVivant } from './chantiers.js';
 import { envol } from './faune.js';
 import { majRemparts } from './remparts.js';

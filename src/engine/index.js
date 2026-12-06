@@ -1,3 +1,6 @@
+// Le noyau du moteur, sans aucune époque. Charger ensuite celles du jeu (chacune s'inscrit au catalogue) :
+//   epoques/antiquite.js, epoques/revolution.js, epoques/moderne.js (un import chacune, à côté de celui du noyau)
+// (Anciens, le monde vivant des époques passées, est exporté par antiquite.js et revolution.js.)
 // Point d'entrée du moteur : tout ce qu'un jeu peut importer.
 export { Engine, QUALITY } from './Engine.js';
 export { CameraRig } from './CameraRig.js';
@@ -24,8 +27,7 @@ export { LightPools } from './Lights.js';
 export { Horizon } from './Horizon.js';
 export { Ambient } from './Ambient.js';
 export { Volcano } from './Volcano.js';
-export { EPOQUES, typesDe, populateEpoque, setSaison, teinter } from './Epoques.js';
-export { Anciens } from './Anciens.js';
+export { EPOQUES, PERIODES, CHARGEES, periodesChargees, epoqueDe, periodesDe, typesDe, populateEpoque, setSaison, teinter } from './Epoques.js';
 export { Liaisons, familleDe, BONUS, BONUS_COULEUR, bonusAdjacence } from './Liaisons.js';
-export { QUARTIERS, quartiersDe, specDe, incruster, ETATS } from './Quartiers.js';
+export { QUARTIERS, quartiersDe, specDe, incruster, ETATS, SOURCES } from './Quartiers.js';
 export { QuartiersVie, EVENEMENTS, ICONES, SAMEDI } from './QuartiersVie.js';

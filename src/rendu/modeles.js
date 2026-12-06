@@ -1,8 +1,10 @@
 // Les bâtiments (1700 → 1816), les armées, les troupes, les soldats et les canons servis aux jeux : ce sont ceux du moteur 3D
-// (../engine/Empire.js) ; ce module garde l'interface de web_engine (mêmes noms, mêmes appels), en unités de 10 par case ramenées à
+// (../engine/epoques/revolution.js, chargée ici : importer ce module charge l'époque Révolution, et elle seule) ; ce module garde l'interface de web_engine (mêmes noms, mêmes appels), en unités de 10 par case ramenées à
 // l'échelle du plateau par ECH_BAT, et ses données de placement (étals du marché, pièces animées des bâtiments, paliers militaires).
 import * as THREE from 'three';
-import { troupesDe, KIT } from '../engine/Empire.js';
+import '../engine/epoques/revolution.js';
+import { KIT } from '../engine/epoques/kit.js';
+import { troupesDe } from '../engine/epoques/troupes.js';
 import { makeRng } from '../engine/noise.js';
 import { geoDe } from '../engine/models.js';
 import { MAT, lot, fusion } from './toon.js';

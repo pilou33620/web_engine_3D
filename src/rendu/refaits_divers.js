@@ -4,7 +4,7 @@
 // (Ne dépend que du moteur : s'importe dans Node pour être vérifié.)
 import * as THREE from 'three';
 import { Geo, geoDe } from '../engine/models.js';
-import { KIT, REFAITS } from '../engine/Empire.js';
+import { KIT, REFAITS } from '../engine/epoques/kit.js';
 
 const BOIS = 0x7a5236, BRUN = 0x5b3a1e, NOIR = 0x24222a, FER = 0x4a4e58, TOILE = 0xf0ead8, PEAU = 0xf0c8a0, OR = 0xd8b24a, VITRE = 0x2f3446, Q = Math.PI / 2;
 /** Le dessin (sur un Geo) ajouté à un lot de web_engine, tel quel (rend vrai). */

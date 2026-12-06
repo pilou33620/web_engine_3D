@@ -1,6 +1,7 @@
 // Les agents sur la carte (espion, gentilhomme, prêtre, diplomate) et les scènes courtes de mission, servis aux jeux avec l'interface de
-// web_engine : figurines du moteur 3D (../engine/Empire.js), scènes du moteur (../engine/Anciens.js).
-import { REFAITS, troupesDe } from '../engine/Empire.js';
+// web_engine : figurines du moteur 3D (../engine/epoques/), scènes du moteur (../engine/Anciens.js).
+import { REFAITS } from '../engine/epoques/kit.js';
+import { troupesDe } from '../engine/epoques/troupes.js';
 import { MAT } from '../engine/Maquette.js';
 import { makeRng } from '../engine/noise.js';
 import { refait, vivant } from './refaits.js';

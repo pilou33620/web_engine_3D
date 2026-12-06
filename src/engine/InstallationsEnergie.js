@@ -4,6 +4,7 @@
 //  Les clés sont celles de l'ancien rendu (BAT, QBAT, bFerme de src/rendu/modernes.js).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import './epoques/batiments_modernes.js'; // (MODELS.solaire, maisons, gratteciel)
 import { MODELS, PAL, nouveauModele as M, animer as A, geoDe, passant, trajet, tour6, monte, balance, helice, rot,
   plot, windows, immeuble, lamp, crate, barrels, car, treeS, hedge, railing, ladder, fenceHex, parking, bench, planter, floodlight, hazard, cabinet,
   auto, camion, gyro, ventilo, METAL, DARKM, WOOD } from './models.js';

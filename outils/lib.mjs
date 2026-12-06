@@ -1,6 +1,6 @@
 // Assemble la bibliothèque des jeux dans lib/ (npm run lib) : ce que les jeux recopient dans leur dossier graphismes/.
 //   lib/rendu/   la couche des jeux (src/rendu : l'interface de web_engine sur le moteur 3D), avec rendu.css, img/ et icons/
-//   lib/engine/  les fichiers du moteur (src/engine) dont la couche a besoin, et seulement ceux-là
+//   lib/engine/  les fichiers du moteur (src/engine) dont la couche a besoin, et seulement ceux-là, plus les trois époques (engine/epoques/)
 //   lib/three/   three.js (three.module.js, three.core.js, addons/utils/BufferGeometryUtils.js) et les modules d'exemples
 //                qu'importe le moteur (post-traitements), sous examples/jsm/
 // Les imports « three » et « three/examples/jsm/… » deviennent des chemins relatifs : la page n'a pas besoin d'importmap.
@@ -38,6 +38,9 @@ function copier(src) {
   mkdirSync(dirname(dst), { recursive: true }); writeFileSync(dst, code);
 }
 for (const f of readdirSync(join(SRC, 'rendu'))) if (f.endsWith('.js')) copier(join(SRC, 'rendu', f));
+// les époques : un jeu importe celles qu'il veut (engine/epoques/antiquite.js, revolution.js, moderne.js) ; Empire.js : l'ancien point d'entrée
+for (const f of ['antiquite', 'revolution', 'moderne']) copier(join(SRC, 'engine/epoques', f + '.js'));
+copier(join(SRC, 'engine/Empire.js'));
 for (const f of ['rendu.css', 'img', 'icons']) cpSync(join(SRC, 'rendu', f), join(LIB, 'rendu', f), { recursive: true });
 copier(join(THREE, 'build/three.module.js'));
 copier(join(THREE, 'examples/jsm/utils/BufferGeometryUtils.js'));
