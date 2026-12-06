@@ -198,9 +198,7 @@ mais les branche sur ce moteur. Un jeu n'a donc presque rien à changer.
     fort et citadelle du moteur ; leur logique (flottes, blocus, batailles, travaux, prise) reste celle de web_engine.
   Chaque relais réexporte le module d'origine (`modeles0.js`, `agents0.js`, `antiques0.js`, `quartiers0.js`) pour tout le reste.
   - `modernes.js` : `BAT`, `QBAT`, `bFerme` — les 46 installations et quartiers modernes (`engine/InstallationsEnergie.js`,
-    `engine/InstallationsEau.js`), et les supports des lignes électriques ; `QBAT[cle](L, ex, annee)` suit l'époque du jeu : avant 1946,
-    les quartiers « industrie » du moteur (`Quartiers.js` : brique, ardoise, usines ; niveau 2 avant 1920) et l'Hôtel-Dieu
-    (`periodeQuartiers(annee)` : 1, 2 ou 3) ;
+    `engine/InstallationsEau.js`), et les supports des lignes électriques ;
   - `reseaux.js` : les réseaux des jeux de gestion aux matériaux du moteur — `cables(attaches, kv)` (conducteurs en chaînette),
     `particules(n, couleur)` (courant, eau qui coule), `tuyau`, `coude`, `regard`, `matTuyau` (conduites d'eau et de chaleur) ;
   - `toon.js` : `translucide(opacité, couleur?)`, le matériau du moteur en transparence (fantôme de construction, chantier) ;

@@ -1,6 +1,6 @@
 {
   "name": "hexa3d",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Hexa 3D — moteur de jeu web hexagonal (maquette)",
   "main": "index.js",
   "scripts": {
