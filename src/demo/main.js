@@ -86,7 +86,7 @@ function newMap() {
   $('#info').classList.remove('on');
   setTimeout(() => {
     e.bridge = null; e.anciens.clear(); e.buildings.clear(); e.rails.clear(); e.power.clear(); e.vehicles.clear(); e.props.clear();
-    const grid = ARCHIPEL ? carteArchipel() : generateMap(opts);
+    const grid = ARCHIPEL ? carteArchipel({ terrasses: new URLSearchParams(location.search).has('terrasses') }) : generateMap(opts); // (?terrasses : l'archipel en relief à paliers)
     const passe = epoque !== 'moderne', ere = EPOQUES.find(x => x.id === epoque);
     STYLE.roads = passe ? 'terre' : 'goudron';
     $('#ere').textContent = `${ere.an} · ${ere.nom}`;
