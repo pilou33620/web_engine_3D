@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pollution</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e0; font: 12px/1.3 system-ui, sans-serif; }
+  #app, #noms { position: fixed; inset: 0; } #noms { pointer-events: none; }
+  .nom { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 6px; border-radius: 8px; background: rgba(255,255,255,.88); color: #222; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/examples/jsm/": "./node_modules/three/examples/jsm/", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+</head>
+<body><div id="app"></div><div id="noms"></div>
+<script type="module" src="src/demo/pollution.js"></script>
+</body>
+</html>

@@ -29,6 +29,7 @@ src/engine/                   le moteur (réutilisable)
   Ambiance.js    ambiances lumineuses + cycle jour/nuit
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
+  Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
   Clouds.js      nappes de brume et cumulus
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
@@ -49,6 +50,7 @@ src/engine/                   le moteur (réutilisable)
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
 tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
+tests/pollution.mjs, pollution.html  le banc d'essai de la pollution (captures avant / après)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
@@ -158,6 +160,20 @@ Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antique
 
 `familleDe(type)` donne la famille d'un type ; `lien: 'champ'` (ou `null` pour ne rien raccorder) dans le catalogue la fixe. Le tout tient en deux maillages,
 refaits quand un bâtiment est posé ou retiré. Les quartiers suivent la saison et la météo comme le reste de la carte : leurs arbres feuillus prennent les couleurs de la saison (`SAISON`, `saisonne` et `feuillage` de `shared.js`, lus aussi par les arbres d'`Empire.js` et de `models.js` ; conifères et jardinières restent verts), leurs pales tournent avec le vent, la neige blanchit leurs toits en une vingtaine de secondes, et sous la pluie, la neige ou l'orage les passants ouvrent leur parapluie, ou rabattent leur capuche de laine chez les Gaulois et les Romains (`parapluie` des pièces animées : tous sous une forte pluie, une partie sous la neige) ; la maquette `quartiers.html` a un bouton « météo » et un bouton « saison ». La démo et l'archipel ne posent et ne proposent plus que des quartiers (`populateDemo`, `populateEpoque`, palette de construction) : les bâtiments seuls restent au catalogue pour les jeux, et les quartiers en sont faits.
+
+## Pollution (`Pollution.js`)
+Ce qu'un jeu de gestion (web_cites) montre de sa pollution, case par case. Rien n'est dessiné ni changé tant que le jeu n'appelle pas l'API.
+```js
+e.pollution = e.add(new Pollution(e));                     // après Vegetation et Rivers (si le jeu les a)
+e.pollution.set([{ i: 120, air: 0.8, eau: 0, sol: 0.4 }]); // i = indice dans e.grid.cells, valeurs 0..1 ; remplace tout (cases absentes : 0)
+e.pollution.vent(Math.PI / 2, 0.6);                        // angle en radians : 0 = vers le nord (−z), sens horaire vu du ciel (π/2 = vers l'est +x, π = vers le sud +z) ; force 0..1
+e.pollution.vider();                                       // tout à zéro, vent compris
+```
+- **air :** brume brunâtre en bouffées (billboards, un seul appel de dessin pour la carte) au-dessus de la case, plus dense avec la valeur ; les bouffées naissent, dérivent avec le vent et s'effacent.
+- **eau :** surcouche brun-vert avec plaques d'écume sur les cases d'eau (elle suit la crue), et ruban sale sur le tracé des rivières (`Rivers`) ; les cases voisines se fondent l'une dans l'autre.
+- **sol :** surcouche terne sur la case et feuillage jauni de la végétation (`Vegetation.rebuild` lit `pollution.salir`, par-dessus la couleur de la saison : `setSeason` la garde).
+- **vent :** s'ajoute à celui de la météo pour toutes les fumées de `Particles` (bâtiments, quartiers, installations) et pousse la brume ; force 0 = comportement d'origine.
+- Coût : `set()` ne refait les surcouches que si une valeur change d'un vingtième, et la végétation que si le sol change d'un dixième. Banc d'essai : `pollution.html`, `node tests/pollution.mjs [dossier des captures]`.
 
 ## Audit des superpositions (`tests/audit.mjs`)
 Sur plusieurs cartes (graines et formes) et à chaque époque, vérifie que rien n'est posé là où il ne faut pas : bâtiment sur une route,
