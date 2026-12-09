@@ -478,20 +478,14 @@ export const QUARTIERS = [
     romain: { n: 'Thermes et bassins', d: 'bassinThermes', p: [['thermes', 0, -0.25, 0.48]] },
     xviii: { n: 'Bains publics', d: 'bains', p: [['taverne', -0.45, -0.4, 0.3], ['fontaine', 0.45, -0.4, 0.28]] },
     moderne: { d: 'aquapark', p: [['n:immeuble', -0.55, -0.5]] } } },
-  // ── Quartiers modernes des jeux de gestion (web_cites) : énergie, eau, déchets, services, tourisme, spécialités industrielles
-  { id: 'centrale', nom: 'Centrale thermique', couleur: 0x8a6a5a, par: { moderne: { p: [['e:gaz', -0.1, 0.1, 0.5], ['e:tac', 0.5, -0.35, 0.3], ['e:poste', -0.5, -0.45, 0.28]] } } },
-  { id: 'eolien', nom: 'Parc éolien', couleur: 0xa8d8e8, par: { moderne: { rues: 'acces', p: [['e:eolien', -0.4, 0.3, 0.4], ['e:eolien', 0.35, 0.4, 0.4], ['e:eolien', 0.45, -0.3, 0.4], ['e:eolien', -0.25, -0.4, 0.4], ['e:poste', 0, 0, 0.24]] } } },
-  { id: 'solaire', nom: 'Ferme solaire', couleur: 0x3a5a8a, par: { moderne: { rues: 'acces', p: [['e:solaire', -0.3, 0.25, 0.42], ['e:solaire', 0.3, 0.25, 0.42], ['e:solaire', 0, -0.3, 0.42], ['e:batterie', 0.55, -0.35, 0.24]] } } },
-  { id: 'nucleaire', nom: 'Centrale nucléaire', couleur: 0xd8d0b0, par: { moderne: { rues: 'acces', p: [['e:nucleaire', 0, 0, 0.78]] } } },
+  // ── Quartiers modernes des jeux de gestion (web_cites) : énergie, eau, déchets, services, tourisme (leurs spécialités : Specialites.js)
+  { id: 'energie', nom: 'Zone énergétique', couleur: 0x8a6a5a, par: { moderne: { c: 'e:poste', cs: 0.32, r: ['e:tac', null, null, null, null, null] } } }, // (ses spécialités : centrales, éolien, solaire… voir specialites/)
   { id: 'dechets', nom: 'Pôle déchets', couleur: 0x7a8a4a, par: { moderne: { p: [['w:incin', -0.15, 0.2, 0.42], ['w:tri', 0.45, -0.25, 0.32], ['w:decheterie', -0.45, -0.4, 0.3], ['w:compost', 0.45, 0.4, 0.28]] } } },
   { id: 'dessalement', nom: 'Usine de dessalement', couleur: 0x5ab8d8, cote: true, par: { moderne: { p: [['w:dessal', 0, 0.1, 0.55], ['w:reservoir', -0.45, -0.4, 0.3], ['w:pompage', 0.45, -0.4, 0.3]] } } },
   { id: 'epuration', nom: 'Station d’épuration', couleur: 0x6a9a7a, par: { moderne: { p: [['w:step', 0, 0.05, 0.6], ['w:lagunage', 0.45, -0.45, 0.3], ['n:immeuble', -0.5, -0.45]] } } },
   { id: 'hopital', nom: 'Centre hospitalier', couleur: 0xe85a6a, par: { moderne: { c: 'e:hopital', cs: 0.5, r: ['n:immeuble', null, 'n:immeuble', '-', 'n:immeuble', null], d: 'parking' } } },
   { id: 'securite', nom: 'Police et pompiers', couleur: 0x3a4ab8, par: { moderne: { c: 'industrie:caserne', cs: 0.4, r: ['w:garage', 'n:immeuble', null, 'n:immeuble', 'w:garage', null] } } },
   { id: 'tourisme', nom: 'Station balnéaire', couleur: 0xf0c878, cote: true, par: { moderne: { d: 'plage', p: [['n:gratteciel', -0.45, -0.35], ['n:gratteciel', 0.1, -0.5], ['n:immeuble', 0.55, -0.2]] } } },
-  { id: 'vignoble', nom: 'Domaine viticole', couleur: 0x8a3a5a, par: { moderne: { rues: 'acces', d: 'vignes', p: [['e:ferme', -0.45, -0.4, 0.34]] } } },
-  { id: 'electronique', nom: 'Pôle électronique', couleur: 0x5a7ad8, par: { moderne: { c: 'm:composants', r: ['m:cartes', 'm:labo', null, 'm:cartes', 'm:composants', null] } } },
-  { id: 'chimie', nom: 'Pôle chimique', couleur: 0xb8a83a, par: { moderne: { c: 'm:raffinerie', r: ['m:chimie', null, 'm:chimie', 'm:usine', null, 'm:chimie'] } } },
 ];
 
 /** Assemble le quartier q (une ligne de QUARTIERS) à l'époque ep. */
@@ -580,6 +574,7 @@ function construire(q, s, ep, rng, niveau = 3) {
   if (s.etals && ep !== 'moderne') { kitStyle(ep); for (let k = 1; k < 6; k += 2) { const a = (k + 0.5) * Math.PI / 3; KIT.etal(m, Math.sin(a) * 0.45 + Math.cos(a) * 0.08, Math.cos(a) * 0.45 - Math.sin(a) * 0.08, -a, [0xd8433a, 0xf2c94c, 0x3a6fd8][k % 3]); } } // jour de marché
   const vif = { centre: [7, 2], residentiel: [6, 2], commerce: [8, 1], gouvernement: [4, 1], industrie: [3, 2], port: [4, 1] }[q.id] || [4, 1];
   circulation(m, ep, voies, rng, ...vif.map(n => Math.max(1, Math.round(n * niveau / 3))));
+  for (const [sp, k] of s._dessins || []) sp.dessin?.(m, rng, k, niveau, OUTILS); // les spécialités qui dessinent elles-mêmes (Specialites.js)
   for (const rf of m.roofs) roofProps(m, rf, rng); // les toits des bâtiments natifs : clims, antennes, comme dans la démo
   m.height = Math.max(m.height, ...m.roofs.map(rf => rf.y));
   return m;
@@ -649,4 +644,51 @@ for (const ep of ['gaulois', 'romain', ...XVIII, 'moderne']) for (const q of QUA
   const id = `${ep}_q_${q.id}`;
   CATALOG[id] = { name: s.n || q.nom, cat: 'quartiers', epoque: ep, energy: 0, lien: null, quartier: q.id, variants: ETATS.length, traverse: s.rues !== false && !!(s.c || s.r?.length), ...(q.cote && { rule: 'coast', quai: 0 }) };
   MODELS[id] = (rng, v = 2) => ETATS[v] === 'chantier' ? chantier(q, ep, rng) : abime(construire(q, s, ep, rng, v < 3 ? v + 1 : 3), ETATS[v], rng);
+}
+
+// ── Spécialités (époque moderne) ───────────────────────────────
+// Un quartier de base reçoit jusqu'à deux spécialités (deux emplacements : les jeux les ouvrent aux niveaux 2 et 3). Chaque spécialité
+// prend trois des six secteurs autour du carrefour : l'emplacement 0 les secteurs 0, 2, 4, l'emplacement 1 les secteurs 1, 3, 5.
+// Au catalogue : `moderne_q_<base>~<spé>` et `moderne_q_<base>~<spé1>~<spé2>` (dans l'ordre d'inscription), `specialites` : [ids].
+/** base → [{ id, nom, r?, p?, d?, dessin? }] dans l'ordre d'inscription. */
+export const SPECIALITES = {};
+/** Ce dont un dessin de spécialité a besoin (voir specialites/LISEZMOI.md). */
+export const OUTILS = { Y0, MOB, box, arbre, eau, garnir, bassin, rue, anime, taille, incruster, palDe, modeleDe, natif, geoDe, passant, auto, parking, lamp, bench, camion, floodlight, nageurs, drapeaux, maisonnette,
+  /** Les trois secteurs d'un emplacement : [{ x, z, a }] à la distance R du carrefour (a : l'angle, façade tournée vers le carrefour avec ry = a + π). */
+  secteurs: (k, R = 0.55) => [0, 2, 4].map(j => { const a = (j + k) * Math.PI / 3; return { x: Math.sin(a) * R, z: Math.cos(a) * R, a }; }),
+  /** Ajoute un décor nommé, utilisable dans `d` (dessin (m, ep, rng) sur toute la case). */
+  decor: (nom, f) => { DECOR[nom] = f; },
+};
+/** Change la spécification moderne d'un quartier de base (pour faire de la place aux spécialités). */
+export function baseModerne(base, patch) { const q = QUARTIERS.find(x => x.id === base); if (!q?.par.moderne) throw new Error(`Quartiers : pas de quartier moderne ${base}`); Object.assign(q.par.moderne, patch); }
+/** Inscrit une spécialité du quartier base. def : { nom, r: [3 éléments, comme ceux de QUARTIERS] , p: [[clé, x, z, échelle, ry]] (miroir pour l'emplacement 1),
+ *  d: décor(s) de DECOR, dessin(m, rng, emplacement, niveau, OUTILS) }. */
+export function specialite(base, id, def) {
+  const q = QUARTIERS.find(x => x.id === base); if (!q?.par.moderne) throw new Error(`Quartiers : pas de quartier moderne ${base}`);
+  const liste = (SPECIALITES[base] ||= []); if (liste.some(x => x.id === id)) throw new Error(`Quartiers : spécialité ${base}~${id} déjà inscrite`);
+  const sp = { id, ...def }; liste.push(sp);
+  inscrireCombo(q, [sp]);
+  for (const autre of liste.slice(0, -1)) inscrireCombo(q, [autre, sp]);
+  return sp;
+}
+/** L'identifiant au catalogue d'un quartier et de ses spécialités (dans n'importe quel ordre ; [] : le quartier de base). */
+export function typeSpecialise(base, ids = []) {
+  const l = SPECIALITES[base] || [], tri = [...ids].sort((a, b) => l.findIndex(x => x.id === a) - l.findIndex(x => x.id === b));
+  return `moderne_q_${base}` + tri.map(x => '~' + x).join('');
+}
+function inscrireCombo(q, specs) {
+  const id = typeSpecialise(q.id, specs.map(x => x.id)), base = CATALOG[`moderne_q_${q.id}`];
+  CATALOG[id] = { ...base, name: `${base.name} · ${specs.map(x => x.nom).join(' · ')}`, specialites: specs.map(x => x.id) };
+  MODELS[id] = (rng, v = 2) => ETATS[v] === 'chantier' ? chantier(q, 'moderne', rng) : abime(construire(q, fusion(q, specs), 'moderne', rng, v < 3 ? v + 1 : 3), ETATS[v], rng);
+}
+/** La spécification du quartier avec ses spécialités : leurs secteurs dans la couronne, leurs pièces, leurs décors et leurs dessins. */
+function fusion(q, specs) {
+  const s = specDe(q, 'moderne'), r = s.r || specs.some(x => x.r) ? Array.from({ length: 6 }, (_, i) => s.r?.[i] ?? null) : undefined;
+  const p = [...(s.p || [])], d = [].concat(s.d || []);
+  specs.forEach((sp, k) => {
+    if (sp.r) sp.r.forEach((e, j) => { r[2 * j + k] = e; });
+    for (const [cle, x, z, sc, ry = 0] of sp.p || []) p.push(k ? [cle, -x, -z, sc, ry + Math.PI] : [cle, x, z, sc, ry]);
+    d.push(...[].concat(sp.d || []));
+  });
+  return { ...s, r, p: p.length ? p : undefined, d: d.length ? d : undefined, _dessins: specs.map((sp, k) => [sp, k]) };
 }

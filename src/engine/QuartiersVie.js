@@ -20,7 +20,7 @@ export const SAMEDI = 5;
 /** L'icône de chaque quartier dans la vue « carte ». */
 export const ICONES = { centre: '🏛️', campus: '🎓', culte: '⛪', theatre: '🎭', commerce: '💰', industrie: '🏭', divertissement: '🏉', port: '⚓', camp: '⚔️', aerodrome: '✈️',
   spatioport: '🚀', aqueduc: '💧', residentiel: '🏠', gouvernement: '👑', diplomatique: '🤝', canal: '🚤', barrage: '🌊', reserve: '🌲', parc: '🏊',
-  centrale: '🔥', eolien: '🌬️', solaire: '☀️', nucleaire: '☢️', dechets: '♻️', dessalement: '🚰', epuration: '🫧', hopital: '🏥', securite: '🚒', tourisme: '🏖️', vignoble: '🍇', electronique: '💻', chimie: '⚗️' };
+  energie: '⚡', dechets: '♻️', dessalement: '🚰', epuration: '🫧', hopital: '🏥', securite: '🚒', tourisme: '🏖️' };
 const COULEUR = Object.fromEntries(QUARTIERS.map(q => [q.id, q.couleur]));
 
 export class QuartiersVie {
