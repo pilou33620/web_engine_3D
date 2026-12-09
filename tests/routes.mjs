@@ -29,17 +29,26 @@ const R = await p.evaluate(() => {
     quartiers++; sautQ = Math.max(sautQ, Math.hypot(a.at(-1)[0] - r.at(-1)[0], a.at(-1)[1] - r.at(-1)[1]));
   }
   e.liaisons.dirty = true; e.liaisons.update(); e.vehicles.update(0.5, 1);
-  // une voiture sur une case de route roule près de la chaussée (à moins d'une demi-largeur de l'axe, décalage à droite compris)
+  // une voiture sur une case de route roule sur la chaussée, dans sa voie : son centre à moins d'une demi-largeur de l'axe (décalage à droite : W / 2)
   const dSeg = (x, z, [x0, z0], [x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
-  let autos = 0, horsRoute = 0;
+  let autos = 0, horsRoute = 0, tropLarge = 0; const W = 0.025;
   for (const car of e.vehicles.cars) {
     const c = G.at(car.g.position.x, car.g.position.z), T = c && Rd.traces.get(c); if (!T || !c.road) continue;
     autos++; const d = Math.min(...T.pieces.flatMap(pts => pts.slice(1).map((q, k) => dSeg(car.g.position.x, car.g.position.z, pts[k], q))));
-    if (d > 0.15) horsRoute++;
+    if (d > W * 0.75) horsRoute++;
+    const lv = car.g.scale.x * 0.094; if (lv > W * 0.95) tropLarge++; // (la camionnette fait 0,094 de large : elle tient dans sa voie)
+  }
+  // les pavillons de banlieue : ni sur la chaussée ni sur le trottoir (coins et centre à plus de W + bordure de l'axe), aucun dans l'îlot d'un rond-point
+  let pavillons = 0, surRoute = 0, dansIlot = 0;
+  for (const { c, coins } of e.liaisons.pavillons || []) {
+    const T = Rd.traces.get(c); if (!T) continue;
+    pavillons++; if (T.ferme) dansIlot++;
+    const pts = [...coins, [coins.reduce((s, p) => s + p[0], 0) / 4, coins.reduce((s, p) => s + p[1], 0) / 4]];
+    if (pts.some(([x, z]) => T.pieces.some(P => P.slice(1).some((q, k) => dSeg(x, z, P[k], q) < W + 0.008)))) surRoute++;
   }
   const lampesSurBati = Rd.lamps.filter(l => G.at(l.x, l.z)?.building).length;
   Rd.setStyle('centre');
-  return { defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, lampesSurBati, retour: sig() };
+  return { defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig() };
 });
 await b.close();
 const tests = [
@@ -48,7 +57,8 @@ const tests = [
   ['style bords : géométrie non vide, un tracé par case de route', R.tri > 1000 && R.routes > 10 && R.apres !== R.avant],
   ['tronçons voisins raccordés au même point du côté commun', R.paires > 10 && R.ecart < 1e-3 && !R.sansChemin, `${R.paires} paires, écart ${R.ecart}`],
   ['vers un quartier : la chaussée rejoint le bout de sa rue au milieu du côté', R.quartiers > 0 && R.sautQ < 0.05, `${R.quartiers} raccords, saut ${R.sautQ}`],
-  ['voitures sur la chaussée', R.horsRoute === 0, `${R.horsRoute} / ${R.autos}`],
+  ['voitures sur la chaussée, chacune dans sa voie', R.horsRoute === 0 && R.tropLarge === 0 && R.autos > 0, `${R.horsRoute} hors route, ${R.tropLarge} trop larges / ${R.autos}`],
+  ['pavillons de banlieue hors de la chaussée et du trottoir, aucun au milieu d\'un rond-point', R.pavillons > 0 && R.surRoute === 0 && R.dansIlot === 0, `${R.surRoute} sur la route, ${R.dansIlot} dans un îlot / ${R.pavillons}`],
   ['aucun lampadaire sur un bâtiment', R.lampesSurBati === 0, R.lampesSurBati],
   ['retour au style par défaut : même géométrie', R.retour === R.avant && R.traces === 0, `${R.avant} → ${R.retour}`],
 ];

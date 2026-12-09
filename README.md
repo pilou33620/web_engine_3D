@@ -85,8 +85,10 @@ Un mode facultatif pour les quartiers **modernes** (et leurs spécialités), dé
 import { STYLE } from './engine/models.js';
 STYLE.quartiers = 'dense'; // avant de poser les quartiers (sinon : e.buildings.resetModels())
 ```
-- **Six chaussées** à la place des rues en étoile, partout où le mode normal en a : du carrefour au milieu de chaque côté de la case, de la
-  même largeur que les routes (`2 * demiLargeurRoute()`, Buildings.js), même asphalte, mêmes liserés et tirets (chemin nu en `STYLE.roads =
+- **Des chaussées** à la place des rues en étoile, partout où le mode normal en a : du carrefour au milieu des côtés **reliés** de la case
+  (une route voisine, ou un quartier traversable voisin, de plain-pied ; `Buildings.liensDe`, un modèle par variante et par côtés reliés,
+  refait quand une route ou un quartier voisin est posé ou enlevé : évènements `roads` et `buildings`). Ailleurs, des îlots ; sans aucun
+  voisin relié, une petite place plantée au milieu. Même largeur que les routes (`2 * demiLargeurRoute()`, Buildings.js), même asphalte, mêmes liserés et tirets (chemin nu en `STYLE.roads =
   'terre'`). Elles sortent au milieu des côtés, là où arrivent les routes voisines (aussi en style `'bords'`), et les voitures de la carte les
   suivent (`m.rues`, `Vehicles.rueVers` ; `CATALOG[...].traverse` comme en mode normal). Une place pavée plantée entoure le carrefour,
   l'avenue (côtés 0 et 3) a ses lampadaires. Les quartiers sans rues en étoile gardent une avenue piétonne et une place à fontaine.
@@ -126,10 +128,14 @@ e.roads.setStyle('bords'); // redessine tout de suite ; 'centre' pour revenir au
 - Ponts, neige, saisons, lampadaires et halos la nuit, chemins de terre (`STYLE.roads = 'terre'`) marchent comme avant ; voitures
   (`Roads.versBord`), banlieues et ruelles de `Liaisons.js` suivent le tracé (`e.roads.traces`). Géométrie fusionnée, moins de triangles
   que le dessin par défaut.
-- **Une seule largeur de voie** (les deux styles) : `demiLargeurRoute()` (Buildings.js, d'après `STYLE.plots` ; valeurs dans
-  `LARGEUR_ROUTE = { herbe: 0.135, autre: 0.17 }`) est la demi-largeur de la chaussée, de l'axe au bord. Routes, anneau des ronds-points,
-  tablier du pont suspendu (`makeBridge`), ruelles et embranchements de `Liaisons.js` en ont tous le double ; les voitures roulent au milieu
-  de leur voie (`demiLargeurRoute() / 2` à droite de l'axe).
+- **Une seule largeur de voie** (les deux styles, tous les modes) : `demiLargeurRoute()` (Buildings.js ; `LARGEUR_ROUTE = { herbe: 0.025,
+  autre: 0.025 }`) est la demi-largeur de la chaussée, de l'axe au bord : 5 cm de chaussée, la taille des rues des quartiers, bordée de
+  `BORDURE_ROUTE` (0,008 : trottoir ou liseré), tirets fins. Routes, anneau des ronds-points, chaussée du pont suspendu (`makeBridge`),
+  rues des quartiers, ruelles et embranchements de `Liaisons.js` en ont tous le double ; lampadaires à demi-échelle ; les voitures
+  (mises à 90 % d'une voie) roulent au milieu de la leur (`demiLargeurRoute() / 2` à droite de l'axe).
+- **Banlieues** (`Liaisons.banlieues`) : pavillons en rang le long des voies, façade sur la rue, jardin devant, allée, haie ou arbre au
+  fond, jamais sur la chaussée ni le trottoir ; au milieu d'un rond-point du style 'bords', un îlot planté (pelouse bordée, arbres,
+  massif de fleurs). `e.liaisons.pavillons` : les maisons posées (tests).
 - **Essayer :** dans la console de `index.html`, `hexa.roads.setStyle('bords')` ; `node tests/routes.mjs`.
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
