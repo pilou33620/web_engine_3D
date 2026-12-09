@@ -110,7 +110,7 @@ specialite('industrie', 'chai', {
     for (let i = 0; i < 5; i++) { const p = s1(-0.1 + i * 0.022, 0.06, O.Y0 + 0.008); B.cyl(0.009, 0.009, 0.02, 8, 0x8a5a32, { x: p.x, y: p.y, z: p.z, ry: p.ry + Math.PI / 2, rz: Math.PI / 2 }); } // (couchées côte à côte)
     for (let i = 0; i < 4; i++) { const p = s1(-0.09 + i * 0.04, -0.1); B.cyl(0.014, 0.014, 0.06, 10, 0xdfe3e8, p); B.cone(0.014, 0.012, 10, 0xc8ccd2, { ...p, y: O.Y0 + 0.06 }); }
     // la conserverie : halle blanche à bandeau rouge, silos à grain et leur tour d'élévation, convoyeur incliné, camions frigorifiques à quai
-    B.box(0.18, 0.06, 0.13, 0xf4f2ee, s2(0.04, -0.01)); B.box(0.184, 0.012, 0.134, 0xd8433a, s2(0.04, -0.01, O.Y0 + 0.048));
+    B.box(0.18, 0.06, 0.13, 0xf4f2ee, s2(0.04, -0.01)); B.box(0.184, 0.01, 0.134, 0xd8433a, s2(0.04, -0.01, O.Y0 + 0.044)); // (sous l'acrotère : le toit reste blanc)
     for (let i = 0; i < 3; i++) B.box(0.03, 0.035, 0.004, 0x6a6f78, s2(-0.01 + i * 0.045, 0.057));
     m.win.box(0.184, 0.01, 0.134, 0xfff0c8, s2(0.04, -0.01, O.Y0 + 0.03));
     for (let i = 0; i < 3; i++) { const p = s2(-0.11, -0.09 + i * 0.045); B.cyl(0.02, 0.02, 0.13, 12, 0xd8d8d0, p); B.cone(0.021, 0.02, 12, 0xbfc2c4, { ...p, y: O.Y0 + 0.13 }); B.cyl(0.0205, 0.0205, 0.004, 12, 0xd8433a, { ...p, y: O.Y0 + 0.1 }); }
