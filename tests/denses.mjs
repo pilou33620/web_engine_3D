@@ -7,7 +7,7 @@
 // navigateur, les liens suivent les routes et les quartiers voisins posés puis enlevés, et les voitures ne quittent jamais les chaussées.
 // Pour le rendu (et les captures) : node tests/specialites.mjs tout <dossier> non dense
 import * as THREE from 'three';
-import { CATALOG, Buildings, voie, demiLargeurRoute } from '../src/engine/Buildings.js';
+import { CATALOG, Buildings, voie, demiLargeurRoute, BORDURE_ROUTE } from '../src/engine/Buildings.js';
 import { Vehicles } from '../src/engine/Vehicles.js';
 import { rectGrid } from '../src/engine/hex.js';
 import { MODELS, STYLE } from '../src/engine/models.js';
@@ -55,6 +55,23 @@ for (const id of ids.filter(i => CATALOG[i].traverse && !i.includes('~'))) for (
     nLiens++;
   } catch (e) { erreurs.push(`${id} liens ${l} : ${e.message}`); }
 }
+// ── Tous les types (combinaisons comprises) : rues et chaussées dans la case (rayon 0,87, liserés compris), et seulement vers les côtés
+// reliés ; un modèle à rues en mode dense doit être au catalogue traversable à liens, sinon Buildings ne lui passe pas ses côtés reliés
+// et ses six chaussées partent sur l'herbe (le pôle déchets, dont baseModerne posait la couronne après l'inscription au catalogue).
+let nRayon = 0; const plots0 = STYLE.plots;
+for (const plots of ['herbe', 'socle']) {
+  STYLE.plots = plots; const W = demiLargeurRoute() + BORDURE_ROUTE; // (chaussees() pose l'asphalte et ses liserés le long de m.rues)
+  for (const id of ids) for (const l of [undefined, 9]) {
+    const m = MODELS[id](makeRng(id + 2), 2, l), n = [0, 1, 2, 3, 4, 5].filter(k => (l ?? 63) >> k & 1);
+    if (m.rues?.length && !(CATALOG[id].traverse && CATALOG[id].liens)) erreurs.push(`${id} : ${m.rues.length} rues en mode dense, mais au catalogue traverse ${CATALOG[id].traverse}, liens ${CATALOG[id].liens}`);
+    for (const r of m.rues || []) {
+      const p = r.find(([x, z]) => Math.hypot(Math.hypot(x, z), W) > 0.87); if (p) erreurs.push(`${id} liens ${l} : une rue ou sa chaussée sort de la case (${p.map(x => x.toFixed(2))})`);
+      if (l != null && !n.some(k => Math.hypot(r.at(-1)[0] - MILIEU(k)[0], r.at(-1)[1] - MILIEU(k)[1]) < 0.01)) erreurs.push(`${id} liens ${l} : une rue vers un côté non relié (${r.at(-1).map(x => x.toFixed(2))})`);
+    }
+    nRayon++;
+  }
+}
+STYLE.plots = plots0;
 // une petite carte, sans navigateur : un quartier au milieu, des routes et des quartiers voisins qui vont et viennent
 const ecoute = {}, e = { scene: new THREE.Scene(), time: 0, grid: rectGrid(9, 9), on: (t, f) => (ecoute[t] ||= []).push(f), emit: (t, d) => (ecoute[t] || []).forEach(f => f(d)) };
 const B = e.buildings = new Buildings(e), V = e.vehicles = new Vehicles(e, B.bodyMat, B.winMat), G = e.grid;
@@ -98,6 +115,6 @@ for (let k = 0; k < 4000; k++) {
 if (!dedans || ecart > demiLargeurRoute()) erreurs.push(`voitures dans les quartiers : ${dedans} positions, jusqu'à ${ecart.toFixed(3)} de l'axe d'une chaussée (demi-largeur ${demiLargeurRoute()})`); // (sur l'asphalte, quelle que soit la largeur des routes)
 STYLE.quartiers = 'normal';
 const ok = !erreurs.length;
-console.log(ok ? 'OK ' : 'ÉCHEC', 'quartiers denses', `${ids.length} types × ${ETATS.length} états, ${traversables} traversables à six rues`, `triangles au niveau 3 : ${somme.normal} → ${somme.dense} (×${(somme.dense / somme.normal).toFixed(2)}, au pire ×${pire.r.toFixed(2)} : ${pire.id})`, `; ${nLiens} modèles à liens, voitures dans les quartiers : ${dedans} positions, au plus ${ecart.toFixed(3)} d'une chaussée`);
+console.log(ok ? 'OK ' : 'ÉCHEC', 'quartiers denses', `${ids.length} types × ${ETATS.length} états, ${traversables} traversables à six rues`, `triangles au niveau 3 : ${somme.normal} → ${somme.dense} (×${(somme.dense / somme.normal).toFixed(2)}, au pire ×${pire.r.toFixed(2)} : ${pire.id})`, `; ${nLiens} modèles à liens, ${nRayon} dans la case, voitures dans les quartiers : ${dedans} positions, au plus ${ecart.toFixed(3)} d'une chaussée`);
 erreurs.slice(0, 10).forEach(e => console.log('  ' + e));
 process.exit(ok ? 0 : 1);
