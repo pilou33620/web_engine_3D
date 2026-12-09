@@ -28,7 +28,7 @@ specialite('industrie', 'electronique', {
   step, dessal, garage, quai, decharge, decheterie, compost, tri, incin, dangereux, metha, grue), `'n:immeuble'`, `'n:maison'`,
   `'n:gratteciel'` (bâtiments de la démo, dessinés en place), `'industrie:<bâtiment>'` (époque 1816-1900 d'Empire.js), `'d:<décor>'`
   (un décor en miniature), `null` (jardin, petits bâtiments), `'-'` (vide) ; `{ k: 'w:decharge', s: 0.85 }` : un modèle à une autre échelle.
-- **OUTILS** : `Y0` (le dessus du sol), `MOB` (échelle des gens et véhicules), `box(m, w, h, d, couleur, x, z, y?, ry?)`, `arbre(m, x, z, 'moderne', rng, s)`,
+- **OUTILS** : `Y0` (le dessus du sol), `MOB` (échelle des gens et véhicules), `bus(couleur, L)` (un bus à l'échelle des autos du quartier, articulé si L > 0,15), `box(m, w, h, d, couleur, x, z, y?, ry?)`, `arbre(m, x, z, 'moderne', rng, s)`,
   `eau(m, w, d, x, z, 'moderne')`, `bassin`, `rue(m, 'moderne', x0, z0, x1, z1)`, `anime(m, geo, points, vitesse)`, `taille(geo, s)`, `passant(couleur)`,
   `auto`, `camion`, `parking`, `lamp`, `bench`, `floodlight`, `nageurs`, `drapeaux`, `maisonnette`, `incruster(m, modele, x, z, échelle, ry)`,
   `modeleDe(clé, 'moderne', rng, k)`, `natif`, `geoDe(g => …)`, `garnir`, `palDe('moderne')`, `decor(nom, f)` (ajouter un décor).
