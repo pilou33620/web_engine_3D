@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  Banc d'essai des spécialités (specialites.html?famille=industrie) : pour chaque quartier de base de la famille, une rangée :
 //  le quartier seul, chaque spécialité seule, puis chaque paire. Sans construction : modules de src/ par importmap (tests/specialites.mjs).
+//  ?dense : le mode dense (STYLE.quartiers) ; ?niveau=1|2|3 : le niveau posé (3 par défaut).
 //  window.voir(k) : vue rapprochée du k-ième quartier posé ; window.specialites : { poses, attendus, liste: [noms] }.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -13,8 +14,10 @@ import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
 import { FAMILLES, SPECIALITES, typeSpecialise } from '../engine/Specialites.js';
+import { STYLE } from '../engine/models.js';
 
 const params = new URLSearchParams(location.search), famille = params.get('famille');
+if (params.has('dense')) STYLE.quartiers = 'dense'; // (specialites.html?dense : les quartiers en îlots serrés, avant de créer Buildings)
 const bases = famille ? FAMILLES[famille] || [] : Object.values(FAMILLES).flat();
 const rangees = bases.map(b => { const l = (SPECIALITES[b] || []).map(x => x.id), t = [[]]; l.forEach(a => t.push([a])); l.forEach((a, i) => l.slice(i + 1).forEach(c => t.push([a, c]))); return t.map(ids => typeSpecialise(b, ids)); });
 const L = Math.max(...rangees.map(r => r.length), 1) * 2 + 2, H = rangees.length * 2 + 2;
@@ -28,7 +31,7 @@ const poses = [], noms = document.getElementById('noms');
 rangees.forEach((r, j) => r.forEach((type, i) => {
   const c = grid.cells[(1 + j * 2) * L + 1 + i * 2]; c.coast = true;
   if (!CATALOG[type]) return;
-  const it = e.buildings.add(c, type, { force: true, rot: 0, animate: false });
+  const it = e.buildings.add(c, type, { force: true, rot: 0, animate: false, variant: Math.min(5, Math.max(0, Number(params.get('niveau') || 3) - 1)) });
   if (it) { const el = document.createElement('div'); el.className = 'nom'; el.textContent = CATALOG[type].name.replace(/^.*? · /, '') || type; noms.appendChild(el); poses.push({ c, el, type }); }
 }));
 const P = new THREE.Vector3();

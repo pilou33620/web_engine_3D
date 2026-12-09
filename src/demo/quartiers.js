@@ -15,6 +15,8 @@ import { LightPools } from '../engine/Lights.js';
 import { EPOQUES, setSaison } from '../engine/Epoques.js';
 import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
+import { STYLE } from '../engine/models.js';
+if (new URLSearchParams(location.search).has('dense')) STYLE.quartiers = 'dense'; // (quartiers.html?dense : les quartiers modernes en îlots serrés)
 
 // les routes entre quartiers (inscrites avant la création de Buildings, qui prépare un modèle par type du catalogue)
 const H3 = Math.sqrt(3) / 2, FORMES = { ew: [[[-H3, 0], [H3, 0]]], chevron: [[[-H3 / 2, -0.75], [-0.18, 0]], [[-0.18, 0], [-H3 / 2, 0.75]]] };
