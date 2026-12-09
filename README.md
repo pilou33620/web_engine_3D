@@ -79,6 +79,59 @@ Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `
 ### Quartiers modernes des jeux de gestion
 En plus des 19 quartiers à la Civilization VI, l'époque moderne a 13 quartiers pour les city builders (web_cites) : `centrale` (thermique), `eolien`, `solaire`, `nucleaire`, `dechets` (incinération, tri, déchèterie, compost), `dessalement` (côte), `epuration`, `hopital`, `securite` (police et pompiers), `tourisme` (station balnéaire, côte), `vignoble` (rangs de vigne et chai), `electronique`, `chimie` — au catalogue `moderne_q_<id>`, avec leurs niveaux, chantiers, ruines et friches, et leur icône dans la vue « carte ».
 
+### Quartiers denses (`STYLE.quartiers = 'dense'`)
+Un mode facultatif pour les quartiers **modernes** (et leurs spécialités), désactivé par défaut (`STYLE.quartiers = 'normal'`) :
+```js
+import { STYLE } from './engine/models.js';
+STYLE.quartiers = 'dense'; // avant de poser les quartiers (sinon : e.buildings.resetModels())
+```
+- **Six chaussées** à la place des rues en étoile, partout où le mode normal en a : du carrefour au milieu de chaque côté de la case, de la
+  même largeur que les routes (`2 * demiLargeurRoute()`, Buildings.js), même asphalte, mêmes liserés et tirets (chemin nu en `STYLE.roads =
+  'terre'`). Elles sortent au milieu des côtés, là où arrivent les routes voisines (aussi en style `'bords'`), et les voitures de la carte les
+  suivent (`m.rues`, `Vehicles.rueVers` ; `CATALOG[...].traverse` comme en mode normal). Une place pavée plantée entoure le carrefour,
+  l'avenue (côtés 0 et 3) a ses lampadaires. Les quartiers sans rues en étoile gardent une avenue piétonne et une place à fontaine.
+- Les îlots remplissent les coins entre les chaussées : d'abord des rangs le long des chaussées, façades sur la rue, moins profonds vers le
+  carrefour, puis des rangs parallèles aux bords (marge libre d'environ 0,1 le long du bord pour les routes qui le longent). Aucun lot ne
+  touche une chaussée ni un autre lot. Un bâtiment de la couronne ou d'une spécialité qui mordrait sur une chaussée glisse au milieu de son
+  coin, et rapetisse s'il n'y tient pas (`degager`, d'après son emprise réelle). Les rues `v` (quais du canal, promenades) restent des
+  allées piétonnes.
+- **Selon le niveau :** niveau 1, un rang le long de chaque chaussée et deux le long des bords, quelques jardins ; niveau 2, un rang de plus ; niveau 3,
+  rangs pleins et plus hauts.
+- **Une silhouette par genre** (`GENRE` → `FACADES` dans Quartiers.js) : immeubles à balcons de couleur, maisons de ville et toits verts (résidentiel),
+  tours de verre à couronnes (centre-ville), galeries à stores, verrières et enseignes (commerce), halles à sheds, silos et cheminées qui fument
+  (industrie), facultés de brique à coupoles (campus, spatioport), postes à transformateurs, cuves, batteries et pylônes (énergie), pavillons
+  blancs à croix rouge et hélisurfaces (santé), toits rouges des pompiers et bleus de la police (sécurité), halles de tri, bennes et tas (déchets),
+  bassins et réservoirs (eau), pavillons pointus, hôtels à piscine et parasols (loisirs), dépôts cintrés et parkings à étages (transports),
+  entrepôts et conteneurs (port), casernements et hangars (camp), bâtiments à colonnade (gouvernement, culte, théâtre, diplomatie).
+  Le barrage et la réserve n'en ont pas (un seul grand sujet).
+- Les bâtiments de la couronne et les spécialités restent à leur place (les modèles en miniature un peu plus gros) ; les jardins (`null`),
+  `n:immeuble` et `n:maison` de la couronne laissent la place aux îlots, les parkings aussi. Chantier, ruine et friche, animations, fumées et
+  événements marchent comme avant. Même nombre de matériaux, et un peu moins de triangles que le mode normal (les chaussées prennent de la place).
+- **Essayer :** `specialites.html?dense&niveau=1` (niveau 1 à 3 ; 4 à 6 : chantier, ruine, friche), `quartiers.html?dense` ;
+  `node tests/denses.mjs` (sans navigateur : tous les quartiers modernes et leurs spécialités, six états, triangles comparés au mode normal, six rues au milieu des côtés),
+  `node tests/specialites.mjs tout <dossier> non dense [niveau]` (rendu dans Chromium).
+
+### Routes le long des bords (`e.roads.setStyle('bords')`)
+Un dessin facultatif des routes, désactivé par défaut (`'centre'` : chaussée du centre de la case vers le milieu des côtés). La logique ne
+change pas (une route reste une case `c.road`, reliée à ses voisines par `routeLiee`) ; seul le dessin change :
+```js
+e.roads.setStyle('bords'); // redessine tout de suite ; 'centre' pour revenir au dessin par défaut
+```
+- L'axe de la chaussée suit le contour intérieur de l'hexagone (virages arrondis aux angles), bordé de trottoirs clairs, tirets discrets au
+  milieu : le réseau dessine les lignes entre les cases. Entre deux cases de route, la chaussée franchit le côté commun près d'un de ses
+  angles, dans le prolongement des deux contours ; vers un quartier ou un pont (case de route sur un fleuve, restée droite), au milieu du côté,
+  là où sortent leurs rues. Deux chaussées qui longent le même côté se touchent : leurs trottoirs font un terre-plein sur la ligne entre les cases.
+- La chaussée fait le tour par les côtés reliés en laissant ouvert le plus grand écart (de préférence le long d'une autre case de route) ;
+  carrefour équilibré (branches à 120° ou plus serrées) : un rond-point autour de la case ; impasse : une raquette ; case seule : une boucle.
+- Ponts, neige, saisons, lampadaires et halos la nuit, chemins de terre (`STYLE.roads = 'terre'`) marchent comme avant ; voitures
+  (`Roads.versBord`), banlieues et ruelles de `Liaisons.js` suivent le tracé (`e.roads.traces`). Géométrie fusionnée, moins de triangles
+  que le dessin par défaut.
+- **Une seule largeur de voie** (les deux styles) : `demiLargeurRoute()` (Buildings.js, d'après `STYLE.plots` ; valeurs dans
+  `LARGEUR_ROUTE = { herbe: 0.135, autre: 0.17 }`) est la demi-largeur de la chaussée, de l'axe au bord. Routes, anneau des ronds-points,
+  tablier du pont suspendu (`makeBridge`), ruelles et embranchements de `Liaisons.js` en ont tous le double ; les voitures roulent au milieu
+  de leur voie (`demiLargeurRoute() / 2` à droite de l'axe).
+- **Essayer :** dans la console de `index.html`, `hexa.roads.setStyle('bords')` ; `node tests/routes.mjs`.
+
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
 ```js
@@ -185,6 +238,19 @@ e.pollution.vider();                                       // tout à zéro, ven
 - **sol :** surcouche terne sur la case et feuillage jauni de la végétation (`Vegetation.rebuild` lit `pollution.salir`, par-dessus la couleur de la saison : `setSeason` la garde).
 - **vent :** s'ajoute à celui de la météo pour toutes les fumées de `Particles` (bâtiments, quartiers, installations) et pousse la brume ; force 0 = comportement d'origine.
 - Coût : `set()` ne refait les surcouches que si une valeur change d'un vingtième, et la végétation que si le sol change d'un dixième. Banc d'essai : `pollution.html`, `node tests/pollution.mjs [dossier des captures]`.
+
+## Relief en terrasses (archipel)
+`carteArchipel({ terrasses: true })` (démo : `index.html?carte=archipel&terrasses`) : les terres de l'archipel en paliers nets, façon maquette.
+Désactivé par défaut : sans l'option, la carte est la même qu'avant.
+- **Paliers :** les terres constructibles sur trois hauteurs (`PALIERS` = 0,05 / 0,27 / 0,49, pas `PALIER` = 0,22) — rivage bas (plage, ou petite falaise
+  sur la mer), intérieur plus haut, collines et plateaux au gré d'un bruit à graine ; la ville haute sur son replat (rayon `R`), le fleuve en contrebas ;
+  les massifs montent au-delà par pas de 0,22, avec cascades. Pentes : un palier au plus entre deux terres (une route passe toujours, `routeLiee`),
+  deux au pied d'un massif, quatre dans le massif.
+- **Règles inchangées :** mêmes cases de terre, d'eau, de côte et de massif, mêmes îles, même terre constructible pour les jeux (0 ≤ h ≤ 0,5).
+- **Rendu :** la grille porte `grid.terrasses = true`, et `Terrain` dessine alors les ruptures de niveau des terres en flancs de roche à strates
+  (bandes de 0,05 alignées sur toute la carte, plus sombres en descendant), liseré clair et chaud au bord, sol ombré au pied ; une autre carte
+  peut l'activer en posant `grid.terrasses = true` avant `terrain.build`. Coût : environ 13 % de triangles de terrain en plus.
+- Test : `node tests/terrasses.mjs` (sans navigateur).
 
 ## Audit des superpositions (`tests/audit.mjs`)
 Sur plusieurs cartes (graines et formes) et à chaque époque, vérifie que rien n'est posé là où il ne faut pas : bâtiment sur une route,

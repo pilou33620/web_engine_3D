@@ -42,6 +42,7 @@ const store = {
 
 // ── Moteur et systèmes
 const contenuVoulu = new URLSearchParams(location.search).get('contenu') || store.get('contenu', 'quartiers'); // ?contenu=quartiers|batiments|tous
+STYLE.quartiers = new URLSearchParams(location.search).get('quartiers') === 'dense' ? 'dense' : 'normal'; // ?quartiers=dense : les quartiers modernes en îlots serrés (Quartiers.js)
 const e = new Engine($('#app'), { quality: store.get('quality', 'haute'), contenu: CONTENUS[contenuVoulu] ? contenuVoulu : 'quartiers' });
 e.weather = e.add(new Weather(e));
 e.ambiance = e.add(new Ambiance(e));

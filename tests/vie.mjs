@@ -1,12 +1,13 @@
 // La vie des quartiers (QuartiersVie, Liaisons, Vehicles) : événements, niveaux et états, chantier qui s'achève, bonus d'adjacence,
 // banlieue, vue « carte », heures de pointe, voitures qui traversent les quartiers. Échoue à la moindre erreur.
+//   node tests/vie.mjs [dense]   (dense : quartiers modernes en mode dense, ?quartiers=dense)
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const b = await chromium.launch(), errs = [];
+const b = await chromium.launch(), errs = [], dense = process.argv[2] === 'dense' ? '&quartiers=dense' : '';
 const ouvrir = async (q) => {
   const p = await b.newPage({ viewport: { width: 800, height: 500 } });
   p.on('pageerror', e => errs.push(String(e)));
-  await p.goto(`${new URL('../index.html', import.meta.url)}?${q}`);
+  await p.goto(`${new URL('../index.html', import.meta.url)}?${q}${dense}`);
   await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 180000 });
   return p;
 };
@@ -50,5 +51,5 @@ await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
   && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0;
-console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers', JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
+console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

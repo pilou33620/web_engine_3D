@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { MODELS, Geo, vehicleGeo, nouveauModele as M, geoDe, lamp, bench, camion, parking, floodlight, passant, auto, trajet, tour6, immeuble, house, tour, roofProps, STYLE, PAL } from './models.js';
-import { CATALOG, CATEGORIES } from './Buildings.js';
+import { CATALOG, CATEGORIES, demiLargeurRoute } from './Buildings.js';
 import { REFAITS, KIT } from './Empire.js';
 import { ENERGIE } from './InstallationsEnergie.js';
 import { EAU } from './InstallationsEau.js';
@@ -729,12 +729,69 @@ function allees(m, p, rng) {
   }
   return voies;
 }
+const BORD = 0.866; // le milieu des côtés de la case, où les routes voisines arrivent (MID de Roads)
+/** Mode dense : six chaussées du carrefour au milieu de chaque côté, comme les routes de case (asphalte, liserés, tirets) ; m.rues pour les
+ *  voitures (Vehicles.rueVers), une place autour du carrefour, l'avenue (ALLEES) éclairée ; rend les voies des passants. */
+function chaussees(m, p, rng) {
+  const W = demiLargeurRoute(), terre = STYLE.roads === 'terre', herbe = STYLE.plots === 'herbe', s0 = 2 * W; // (en deçà de s0 : le carrefour, où les chaussées se recouvrent)
+  const asph = terre ? 0xb39a72 : herbe ? 0x807b76 : PAL.asph, peinture = herbe ? 0xf2c84a : 0xf4efe6, lisere = herbe ? 0xd8a070 : 0xffb36b; // (les couleurs de Roads)
+  const R = Math.max(p, s0 + 0.09) + 0.05, voies = [];
+  m.body.hexp(R, 0.004, PAVE_DENSE, { y: Y0 }); // la place
+  for (let k = 0; k < 6; k++) {
+    const a = (k + 0.5) * Math.PI / 3, s = Math.sin(a), c = Math.cos(a), at = (d, o, y) => ({ x: s * d + c * o, y, z: c * d - s * o, ry: a });
+    m.body.box(2 * W, 0.005, BORD, asph, at(BORD / 2, 0, Y0));
+    if (!terre) {
+      for (const o of [-1, 1]) m.neon.box(0.023, 0.002, BORD - s0, lisere, at((BORD + s0) / 2, o * (W - 0.0235), Y0 + 0.005));
+      for (let d = s0 + 0.04; d < BORD - 0.08; d += 0.22) m.body.box(0.024, 0.002, 0.09, peinture, at(d + 0.045, 0, Y0 + 0.005));
+    }
+    if (ALLEES.includes(k)) for (const o of [-1, 1]) lamp(m, at(0.5, o * (W + 0.03)).x, at(0.5, o * (W + 0.03)).z, Y0, 0.07);
+    const b = k * Math.PI / 3; arbre(m, Math.sin(b) * (R - 0.04), Math.cos(b) * (R - 0.04), 'moderne', rng, 1.3); // (entre deux chaussées)
+    const pts = [[0, 0], [s * 0.45, c * 0.45], [s * BORD, c * BORD]];
+    (m.rues ||= []).push(pts); voies.push(Object.assign([pts[0], pts[2]], { w: W + 0.012 })); // (w : la demi-largeur à laisser libre, trottoir compris)
+  }
+  return voies;
+}
+/** Le rayon au sol d'un modèle (au-dessus de sa parcelle). */
+const emprise = src => { let r = 0; const p = src.body.pos; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 0.036) r = Math.max(r, Math.hypot(p[i], p[i + 2])); return r || 0.3; };
+/** Mode dense à chaussées : la place (x, z) d'un bâtiment de rayon r, hors des chaussées ; s'il y mord, il glisse au milieu de son coin entre
+ *  deux chaussées, assez loin du carrefour, sans passer l'apothème des lots ; rend [x, z, f] (f < 1 : il rapetisse pour tenir). */
+function degager(x, z, r) {
+  const W = demiLargeurRoute() + 0.012, k = Math.PI / 3, th = Math.atan2(x, z), rho = Math.hypot(x, z);
+  if (rho * Math.abs(Math.sin(th - (Math.round(th / k - 0.5) + 0.5) * k)) >= W + r) return [x, z, 1];
+  const f = Math.min(1, (APO / Math.cos(k / 2) - 2 * W) / ((2 + 1 / Math.cos(k / 2)) * r)), b = Math.round(th / k) * k;
+  const d = Math.min(Math.max(rho, 2 * (W + r * f)), (APO - r * f) / Math.cos(k / 2)); // (entre les deux chaussées : 2 (W + r) ; dans la case : (APO - r) / cos 30°)
+  return [Math.sin(b) * d, Math.cos(b) * d, f];
+}
 /** Remplit la case d'îlots, autour de ce qui est déjà posé (pris : [x, z, rayon]) et des zones de ses décors. */
 function densifier(m, q, decors, rng, n, pris, voies) {
   const g = GENRE[q.id], F = FACADES[g], large = LARGES.includes(g) ? 1.3 : 1;
   if (!F) return;
   const w0 = (0.1 + n * 0.012) * large, hd = 0.047 + n * 0.006, place = PLACE[q.id] ?? 0.15, remplir = [0.72, 0.9, 1][n - 1];
   const zone = (x, z) => decors.some(d => (ZONES_DENSES[d] || ZONES[d])?.(x, z)) || (q.cote && z > 0.42) || (decors.includes('riviere') && Math.abs(x - XR) < 0.2);
+  const faits = []; // les coins des lots déjà posés (ou laissés en jardin)
+  /** Un lot de w × dd centré en (x, z), façade vers ry (le +z local) ; rend s'il a trouvé sa place (ni bâtiment, ni zone, ni voie, ni autre lot, ni hors de la case). */
+  const lot = (x, z, ry, w, dd, jardin) => {
+    const ux = Math.cos(ry), uz = -Math.sin(ry), vx = Math.sin(ry), vz = Math.cos(ry), rl = Math.hypot(w, dd) * 0.4;
+    const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + (ux * a * w + vx * b * dd) / 2, z + (uz * a * w + vz * b * dd) / 2]);
+    if (coins.some(([u, v]) => DEDANS.some(([nx, nz]) => u * nx + v * nz > APO + 0.002)) || pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + rl)) return false;
+    if ([...coins, [x, z]].some(([u, v]) => zone(u, v) || voies.some(s => dSeg(u, v, s) < (s.w ?? ALLEE / 2) + 0.004)) || faits.some(f => chevauche(f, coins))) return false;
+    faits.push(coins);
+    if (jardin || rng() > remplir) { if (!jardin || rng() < 0.4) arbre(m, x, z, 'moderne', rng, 1.2 + rng() * 0.4); return true; } // (un jardin)
+    m.body.box(w + 0.012, 0.005, dd + 0.012, PAVE_DENSE, { x, y: Y0, z, ry }); // le trottoir
+    const h = hauteurDense(g, n, Math.hypot(x, z), rng); F(m, repere(x, z, ry), w, dd, h, rng); m.height = Math.max(m.height, Y0 + h + 0.1);
+    return true;
+  };
+  // d'abord le long des chaussées (w : leur demi-largeur libre), de part et d'autre, façades sur la rue ; puis les rangs parallèles aux bords
+  for (const v of voies) if (v.w) {
+    const [[x0, z0], [x1, z1]] = v, L = Math.hypot(x1 - x0, z1 - z0), s = (x1 - x0) / L, c = (z1 - z0) / L;
+    for (const o of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const t0 = v.w + 0.008 + i * (2 * hd + 0.03);
+      for (let d = 0.12; d < L;) {
+        const w = w0 * (0.8 + rng() * 0.4), e = d + w / 2, dd = Math.min(2 * hd, d * T30 - t0 - 0.006), t = t0 + dd / 2; // (moins profond vers le carrefour : la moitié du coin entre deux chaussées)
+        if (dd > 0.07 && lot(x0 + s * e + o * c * t, z0 + c * e - o * s * t, Math.atan2(-o * c, o * s), w, dd, i >= n)) d += w + 0.014; else d += 0.03;
+      }
+    }
+  }
   // les rangs : profondeur du milieu du lot, et s'il tourne le dos au bord (deux rangs dos à dos, une desserte, deux autres)
   const rangs = []; for (let i = 0, d = APO - hd; i < 4; i++) { rangs.push([d, i % 2, i > n]); d -= 2 * hd + (i % 2 ? 0.05 : 0.012); } // (au-delà du niveau : des jardins)
   for (let e = 0; e < 6; e++) {
@@ -742,20 +799,23 @@ function densifier(m, q, decors, rng, n, pris, voies) {
     for (const [d, dos, jardin] of rangs) {
       if (d - hd < place) continue;
       const U = (d - hd) * T30 - 0.012; // (la demi-largeur du triangle de ce bord, côté milieu de la case)
-      const t0 = ALLEES.includes(e) ? ALLEE / 2 + 0.01 : 0; // (le long de l'avenue : de part et d'autre ; ailleurs : le rang entier)
+      const t0 = m.rues ? demiLargeurRoute() + 0.02 : ALLEES.includes(e) ? ALLEE / 2 + 0.01 : 0; // (de part et d'autre de la chaussée ou de l'avenue de ce bord ; sans : le rang entier)
       for (const cote of t0 ? [-1, 1] : [1]) for (let t = t0 || -U; ;) {
         let w = w0 * (0.8 + rng() * 0.4); if (t + w > U) { w = U - t; if (w < w0 * 0.6) break; } // (le dernier lot prend ce qui reste)
-        const c = (t + w / 2) * cote, x = nx * d + tx * c, z = nz * d + tz * c, ry = a + (dos ? Math.PI : 0), rl = Math.hypot(w / 2, hd) * 0.8;
+        const c = (t + w / 2) * cote;
         t += w + 0.014;
-        const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([u, v]) => [x + tx * u * w / 2 + nx * v * hd, z + tz * u * w / 2 + nz * v * hd]);
-        if (pris.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + rl) || coins.some(([u, v]) => zone(u, v) || voies.some(s => dSeg(u, v, s) < ALLEE / 2 + 0.004))) continue;
-        if (jardin || rng() > remplir) { if (!jardin || rng() < 0.4) arbre(m, x, z, 'moderne', rng, 1.2 + rng() * 0.4); continue; } // (un jardin)
-        m.body.box(w + 0.012, 0.005, 2 * hd + 0.012, PAVE_DENSE, { x, y: Y0, z, ry }); // le trottoir
-        const h = hauteurDense(g, n, d, rng); F(m, repere(x, z, ry), w, 2 * hd, h, rng); m.height = Math.max(m.height, Y0 + h + 0.1);
+        lot(nx * d + tx * c, nz * d + tz * c, a + (dos ? Math.PI : 0), w, 2 * hd, jardin);
       }
     }
   }
 }
+/** Les normales des six bords de la case (un point p est dedans si p · n <= apothème pour chacune). */
+const DEDANS = [0, 1, 2, 3, 4, 5].map(e => [Math.sin((e + 0.5) * Math.PI / 3), Math.cos((e + 0.5) * Math.PI / 3)]);
+/** Deux quadrilatères convexes (leurs coins dans l'ordre) se recouvrent-ils ? (axes séparateurs ; se toucher n'est pas se recouvrir) */
+const chevauche = (A, B) => ![A, B].some(P => P.some(([px, pz], i) => {
+  const [qx, qz] = P[(i + 1) % 4], ax = qz - pz, az = px - qx, a = A.map(([x, z]) => x * ax + z * az), b = B.map(([x, z]) => x * ax + z * az), l = Math.hypot(ax, az) * 0.003;
+  return Math.max(...a) <= Math.min(...b) + l || Math.max(...b) <= Math.min(...a) + l;
+}));
 
 /** Assemble le quartier q (une ligne de QUARTIERS) à l'époque ep. */
 function construire(q, s, ep, rng, niveau = 3) {
@@ -774,18 +834,21 @@ function construire(q, s, ep, rng, niveau = 3) {
   const poser = (e, x, z, sc, ry, princ) => {
     if (dense && (e === null || e === 'n:immeuble' || e === 'n:maison')) return; // (mode dense : la place d'un jardin ou d'un immeuble ordinaire revient aux îlots)
     if (dense && sc < 0.5 && !/^(d:|n:|-$)/.test(typeof e === 'string' ? e : e.k)) sc *= GRAND; // (les modèles en miniature, un peu plus gros ; pas les grands sujets, les décors ni les bâtiments natifs)
-    pris.push([x, z, (e === null ? 0.1 : e === '-' ? 0.24 : typeof e === 'string' && e.startsWith('n:') ? (dense && { 'n:gratteciel': 0.14, 'n:immeuble': 0.2 }[e]) || 0.22 : sc * (dense ? 0.52 : 0.6)) + (princ ? 0.07 : 0)]); // (le principal garde une petite place autour de lui)
+    let src, so, rp = e === null ? 0.1 : e === '-' ? 0.24 : typeof e === 'string' && e.startsWith('n:') ? (dense && { 'n:gratteciel': 0.14, 'n:immeuble': 0.2 }[e]) || 0.22 : sc * (dense ? 0.52 : 0.6);
+    if (e !== null && e !== '-' && !/^(d:|n:)/.test(typeof e === 'string' ? e : '')) { const o = typeof e === 'string' ? { k: e } : e; src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col); so = sc * (o.s ?? 1); } // (o.s : plus petit ou plus grand que les autres)
+    const dec = typeof e === 'string' && e.startsWith('d:') ? M() : null; if (dec) DECOR[e.slice(2)](dec, ep, rng);
+    if (dense && m.rues && e !== '-') { let f; [x, z, f] = degager(x, z, src ? emprise(src) * so : dec ? emprise(dec) * sc : rp * 0.85); sc *= f; so *= f; rp *= f; } // (pas sur les chaussées)
+    pris.push([x, z, rp + (princ ? 0.07 : 0)]); // (le principal garde une petite place autour de lui)
     if (e === '-') return;
     if (e === null) return garnir(m, x, z, ep, rng);
-    if (typeof e === 'string' && e.startsWith('d:')) { const t = M(); DECOR[e.slice(2)](t, ep, rng); return incruster(m, t, x, z, sc, ry); }
+    if (dec) return incruster(m, dec, x, z, sc, ry);
     if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++, q.id === 'centre'); // (les plus hautes tours au centre-ville)
-    const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col), so = sc * (o.s ?? 1); // (o.s : plus petit ou plus grand que les autres)
     incruster(m, src, x, z, so, ry, Y0 - (src.usesPlot ? 0.035 * so : 0));
   };
   // les rues : en étoile entre les bâtiments autour d'une place, ou d'un bâtiment à l'autre et vers le bord de la case
   const voies = [];
   const jx = (rng() - 0.5) * 0.16, jz = (rng() - 0.5) * 0.16; // le carrefour : un peu à côté du milieu, sans place ni monument
-  if (dense) { if (s.rues !== false && s.rues !== 'acces') voies.push(...allees(m, PLACE[q.id] ?? 0.15, rng)); } // (mode dense : des allées piétonnes, pas de rues)
+  if (dense) { if (s.rues !== false && (s.c || s.r?.length)) voies.push(...chaussees(m, PLACE[q.id] ?? 0.15, rng)); else if (s.rues !== false && s.rues !== 'acces') voies.push(...allees(m, PLACE[q.id] ?? 0.15, rng)); } // (mode dense : six chaussées là où le mode normal a ses rues en étoile, sinon des allées piétonnes)
   else if (s.rues !== false && (s.c || s.r?.length)) {
     for (let k = 0; k < 6; k++) { // de ce carrefour au milieu de chaque bord (pour se raccorder aux routes voisines) ; elle tourne un peu en chemin
       const a = (k + 0.5) * Math.PI / 3, b = a + (rng() - 0.5) * 0.25, rm = 0.45 + (rng() - 0.5) * 0.1;
@@ -911,16 +974,12 @@ export const specDe = (q, ep) => q.par[ep] || (XVIII.includes(ep) ? q.par.xviii 
 export const quartiersDe = ep => QUARTIERS.filter(q => specDe(q, ep)).map(q => `${ep}_q_${q.id}`);
 
 CATEGORIES.quartiers = 'Quartiers';
-/** Les voitures traversent un quartier moderne par ses rues (Buildings.voie) : pas en mode dense, qui n'a que des allées piétonnes. */
-const TRAVERSE = {};
-const traversee = (o, t) => Object.defineProperty(o, 'traverse', { get: () => t && STYLE.quartiers !== 'dense', enumerable: true, configurable: true });
 for (const ep of ['gaulois', 'romain', ...XVIII, 'moderne']) for (const q of QUARTIERS) {
   const s = specDe(q, ep);
   if (!s) continue;
   const id = `${ep}_q_${q.id}`;
   CATALOG[id] = { name: s.n || q.nom, cat: 'quartiers', epoque: ep, energy: 0, lien: null, quartier: q.id, variants: ETATS.length, traverse: s.rues !== false && !!(s.c || s.r?.length), ...(q.cote && { rule: 'coast', quai: 0 }) };
   MODELS[id] = (rng, v = 2) => ETATS[v] === 'chantier' ? chantier(q, ep, rng) : abime(construire(q, s, ep, rng, v < 3 ? v + 1 : 3), ETATS[v], rng);
-  if (ep === 'moderne') traversee(CATALOG[id], TRAVERSE[q.id] = CATALOG[id].traverse);
 }
 
 // ── Spécialités (époque moderne) ───────────────────────────────
@@ -955,7 +1014,7 @@ export function typeSpecialise(base, ids = []) {
 }
 function inscrireCombo(q, specs) {
   const id = typeSpecialise(q.id, specs.map(x => x.id)), base = CATALOG[`moderne_q_${q.id}`];
-  CATALOG[id] = { ...base, name: `${base.name} · ${specs.map(x => x.nom).join(' · ')}`, specialites: specs.map(x => x.id) }; traversee(CATALOG[id], TRAVERSE[q.id]);
+  CATALOG[id] = { ...base, name: `${base.name} · ${specs.map(x => x.nom).join(' · ')}`, specialites: specs.map(x => x.id) };
   MODELS[id] = (rng, v = 2) => ETATS[v] === 'chantier' ? chantier(q, 'moderne', rng) : abime(construire(q, fusion(q, specs), 'moderne', rng, v < 3 ? v + 1 : 3), ETATS[v], rng);
 }
 /** La spécification du quartier avec ses spécialités : leurs secteurs dans la couronne, leurs pièces, leurs décors et leurs dessins. */
