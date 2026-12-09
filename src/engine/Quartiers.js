@@ -508,8 +508,8 @@ function construire(q, s, ep, rng, niveau = 3) {
     if (e === null) return garnir(m, x, z, ep, rng);
     if (typeof e === 'string' && e.startsWith('d:')) { const t = M(); DECOR[e.slice(2)](t, ep, rng); return incruster(m, t, x, z, sc, ry); }
     if (typeof e === 'string' && e.startsWith('n:')) return natif(m, e.slice(2), x, z, ry, rng, k++, q.id === 'centre'); // (les plus hautes tours au centre-ville)
-    const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col);
-    incruster(m, src, x, z, sc, ry, Y0 - (src.usesPlot ? 0.035 * sc : 0));
+    const o = typeof e === 'string' ? { k: e } : e, src = modeleDe(o.k, ep, rng, o.v ?? k++, o.col), so = sc * (o.s ?? 1); // (o.s : plus petit ou plus grand que les autres)
+    incruster(m, src, x, z, so, ry, Y0 - (src.usesPlot ? 0.035 * so : 0));
   };
   // les rues : en étoile entre les bâtiments autour d'une place, ou d'un bâtiment à l'autre et vers le bord de la case
   const voies = [];
@@ -683,7 +683,7 @@ function inscrireCombo(q, specs) {
 }
 /** La spécification du quartier avec ses spécialités : leurs secteurs dans la couronne, leurs pièces, leurs décors et leurs dessins. */
 function fusion(q, specs) {
-  const s = specDe(q, 'moderne'), r = s.r || specs.some(x => x.r) ? Array.from({ length: 6 }, (_, i) => s.r?.[i] ?? null) : undefined;
+  const s = specDe(q, 'moderne'), b = s.rSpe || s.r, r = b || specs.some(x => x.r) ? Array.from({ length: 6 }, (_, i) => b?.[i] ?? null) : undefined; // (rSpe : la couronne de la base quand une spécialité est posée)
   const p = [...(s.p || [])], d = [].concat(s.d || []);
   specs.forEach((sp, k) => {
     if (sp.r) sp.r.forEach((e, j) => { r[2 * j + k] = e; });

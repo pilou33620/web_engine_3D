@@ -27,14 +27,14 @@ specialite('industrie', 'electronique', {
   village, ferme), `'w:<installation>'` (InstallationsEau.js : source, forage, forageP, prise, potab, chateau, reservoir, pompage, lagunage,
   step, dessal, garage, quai, decharge, decheterie, compost, tri, incin, dangereux, metha, grue), `'n:immeuble'`, `'n:maison'`,
   `'n:gratteciel'` (bâtiments de la démo, dessinés en place), `'industrie:<bâtiment>'` (époque 1816-1900 d'Empire.js), `'d:<décor>'`
-  (un décor en miniature), `null` (jardin, petits bâtiments), `'-'` (vide).
+  (un décor en miniature), `null` (jardin, petits bâtiments), `'-'` (vide) ; `{ k: 'w:decharge', s: 0.85 }` : un modèle à une autre échelle.
 - **OUTILS** : `Y0` (le dessus du sol), `MOB` (échelle des gens et véhicules), `box(m, w, h, d, couleur, x, z, y?, ry?)`, `arbre(m, x, z, 'moderne', rng, s)`,
   `eau(m, w, d, x, z, 'moderne')`, `bassin`, `rue(m, 'moderne', x0, z0, x1, z1)`, `anime(m, geo, points, vitesse)`, `taille(geo, s)`, `passant(couleur)`,
   `auto`, `camion`, `parking`, `lamp`, `bench`, `floodlight`, `nageurs`, `drapeaux`, `maisonnette`, `incruster(m, modele, x, z, échelle, ry)`,
   `modeleDe(clé, 'moderne', rng, k)`, `natif`, `geoDe(g => …)`, `garnir`, `palDe('moderne')`, `decor(nom, f)` (ajouter un décor).
   `m.body` est une `Geo` (models.js) : `box`, `cyl`, `cone`, `ball`, `hexp`, `roof`, `pipe`… ; `m.emitters.push({ x, y, z, type: 'smoke_q', rate })`
   pour une fumée ; `m.parts.push({ id, geo, pivot, axis, speed })` pour une pièce qui tourne.
-- **Faire de la place.** `baseModerne(base, patch)` change la spécification moderne du quartier de base (couronne `r`, `c`, `R`, `p`, `d`…).
+- **Faire de la place.** `baseModerne(base, patch)` change la spécification moderne du quartier de base (couronne `r`, `c`, `R`, `p`, `d`…) ; `rSpe` : la couronne de la base à utiliser dès qu’une spécialité est posée (facultatif).
   Les petits bâtiments de remplissage le long des rues disparaissent quand le quartier a un décor `d` hors de `REMPLIT`.
 - **Essayer.** `node tests/specialites.mjs <famille> <dossier>` : pose chaque spécialité seule et chaque paire, échoue à la moindre erreur, et fait
   une capture d'ensemble et une capture rapprochée par quartier (à regarder !). `specialites.html?famille=<famille>` dans un navigateur servi en local.
