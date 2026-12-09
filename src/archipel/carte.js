@@ -51,7 +51,8 @@ const FLEUVES = {
 const CONTOUR = [[2.4, 51.05], [1.85, 50.95], [0.1, 49.5], [-1.6, 49.65], [-1.5, 48.65], [-4.5, 48.4], [-3.4, 47.75], [-2.2, 47.25], [-1.2, 46.15], [-1.1, 45.6], [-1.2, 44.65], [-1.55, 43.5], [-0.7, 43], [1.5, 42.7], [3.15, 42.43], [3.2, 43.1], [4.5, 43.4], [5.3, 43.2], [6, 43.1], [7.5, 43.7], [7, 45], [6.8, 45.9], [6, 46.3], [7.6, 47.6], [8.2, 48.9], [6.4, 49.5], [4.2, 50], [3.2, 50.8]];
 const COTES_RECIFS = new Set([0, 2, 3, 5, 6, 8, 10, 11, 13, 15, 17, 19, 21, 24, 26]);
 
-const ILES = VILLES.map(([nom, lon, lat, pop, rot, asp, mont]) => ({ nom, pop, rot, asp, mont, rad: 10.8 + 3.4 * Math.sqrt(pop), ...place(lon, lat) }));
+/** Les îles (nom, population, centre x/z, rayon…) ; après carteArchipel, `cell` est la case du centre-ville et `R` son rayon. */
+export const ILES = VILLES.map(([nom, lon, lat, pop, rot, asp, mont]) => ({ nom, pop, rot, asp, mont, rad: 10.8 + 3.4 * Math.sqrt(pop), ...place(lon, lat) }));
 ILES.push({ nom: 'Corse', pop: 0, rot: 1.5, asp: [1.3, 0.55], rad: 9, decor: true, corse: true, mont: [[0, 0, 0.5, 3.6, 1], [0.3, 0.25, 0.35, 2.4, 0], [-0.3, -0.25, 0.35, 2.4, 0]], ...place(7.8, 42.25) });
 // les îles se repoussent jusqu'à ne plus se toucher, en restant près de leur place
 for (const v of ILES) { v.x0 = v.x; v.z0 = v.z; }

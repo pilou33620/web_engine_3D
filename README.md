@@ -52,7 +52,7 @@ tests/vie.mjs                 la vie des quartiers : événements, états, bonus
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
-lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/, three/
+lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/ (tout le moteur), archipel/ (carte France en archipel, `ILES`), three/
 outils/jeu/                   maj-graphismes.sh et graphismes.yml, modèles pour les jeux
 ```
 
@@ -73,6 +73,9 @@ e.on('tap', ({ x, y }) => console.log(e.pickCell(x, y)));
 e.start();
 ```
 Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `CATALOG` (Buildings.js).
+
+### Quartiers modernes des jeux de gestion
+En plus des 19 quartiers à la Civilization VI, l'époque moderne a 13 quartiers pour les city builders (web_cites) : `centrale` (thermique), `eolien`, `solaire`, `nucleaire`, `dechets` (incinération, tri, déchèterie, compost), `dessalement` (côte), `epuration`, `hopital`, `securite` (police et pompiers), `tourisme` (station balnéaire, côte), `vignoble` (rangs de vigne et chai), `electronique`, `chimie` — au catalogue `moderne_q_<id>`, avec leurs niveaux, chantiers, ruines et friches, et leur icône dans la vue « carte ».
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
