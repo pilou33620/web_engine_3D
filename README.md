@@ -161,6 +161,17 @@ Familles : **ville** (habitat, commerce, services, artisanat, bâtiments antique
 `familleDe(type)` donne la famille d'un type ; `lien: 'champ'` (ou `null` pour ne rien raccorder) dans le catalogue la fixe. Le tout tient en deux maillages,
 refaits quand un bâtiment est posé ou retiré. Les quartiers suivent la saison et la météo comme le reste de la carte : leurs arbres feuillus prennent les couleurs de la saison (`SAISON`, `saisonne` et `feuillage` de `shared.js`, lus aussi par les arbres d'`Empire.js` et de `models.js` ; conifères et jardinières restent verts), leurs pales tournent avec le vent, la neige blanchit leurs toits en une vingtaine de secondes, et sous la pluie, la neige ou l'orage les passants ouvrent leur parapluie, ou rabattent leur capuche de laine chez les Gaulois et les Romains (`parapluie` des pièces animées : tous sous une forte pluie, une partie sous la neige) ; la maquette `quartiers.html` a un bouton « météo » et un bouton « saison ». La démo et l'archipel ne posent et ne proposent plus que des quartiers (`populateDemo`, `populateEpoque`, palette de construction) : les bâtiments seuls restent au catalogue pour les jeux, et les quartiers en sont faits.
 
+## Ferries (`Ferries.js`)
+Des navettes maritimes entre deux cases côtières, souvent sur deux îles. `e.ferries = e.add(new Ferries(e))`, puis
+`e.ferries.set([[iA, iB], …])` (index de cases dans `e.grid.cells`) : un ferry par lien fait l'aller-retour par la mer (plus court
+chemin sur les cases d'eau, redressé en lignes droites puis lissé), ralentit et reste 4 s à quai, laisse un sillage. `set` rend le
+nombre de ferries posés (un lien sans chemin par la mer est ignoré) ; `vider()` les retire. Sans appel, rien ne change.
+
+## Pôle de transports et famille « mobilite »
+Quartier moderne `transports` (🚌) : gare routière à auvent papillon, parc relais. Spécialités (`specialites/mobilite.js`) :
+`bus` (dépôt, bus articulés, abribus), `tram` (remisage, voie engazonnée, caténaires), `metro` (station et bouches, puits
+d'aération, viaduc et trémie), `velo` (vélostation, libre-service, voie verte). `OUTILS.bus(couleur, L)` : un bus (articulé si L > 0,15).
+
 ## Pollution (`Pollution.js`)
 Ce qu'un jeu de gestion (web_cites) montre de sa pollution, case par case. Rien n'est dessiné ni changé tant que le jeu n'appelle pas l'API.
 ```js
