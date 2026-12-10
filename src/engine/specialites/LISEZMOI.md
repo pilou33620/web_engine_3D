@@ -36,5 +36,8 @@ specialite('industrie', 'electronique', {
   pour une fumée ; `m.parts.push({ id, geo, pivot, axis, speed })` pour une pièce qui tourne.
 - **Faire de la place.** `baseModerne(base, patch)` change la spécification moderne du quartier de base (couronne `r`, `c`, `R`, `p`, `d`…) ; `rSpe` : la couronne de la base à utiliser dès qu’une spécialité est posée (facultatif).
   Les petits bâtiments de remplissage le long des rues disparaissent quand le quartier a un décor `d` hors de `REMPLIT`.
+- **Une base qui dessine elle-même** (le quartier agricole, `../Agricole.js`) : `dessin(m, rng, k, niveau, O)` dans sa spécification moderne dessine
+  chaque emplacement qu'aucune spécialité ne prend (sans remplissage le long des rues) ; `sol` : la couleur du sol de la case. Ses spécialités
+  dessinent avec les mêmes outils (`atelier(m, rng, O)` : secteurs en champs, haies, serres, pivots, tours…).
 - **Essayer.** `node tests/specialites.mjs <famille> <dossier>` : pose chaque spécialité seule et chaque paire, échoue à la moindre erreur, et fait
   une capture d'ensemble et une capture rapprochée par quartier (à regarder !). `specialites.html?famille=<famille>` dans un navigateur servi en local.

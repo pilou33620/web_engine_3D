@@ -16,7 +16,20 @@ for (const v of vues) {
   await p.waitForTimeout(1500);
   await p.screenshot({ path: `${out}/quartiers-${v}.png` });
 }
-const ok = !errs.length && n.poses === n.attendus && n.poses > 100;
+// le quartier agricole : dessiné aux trois niveaux, en triangles comparables aux autres quartiers modernes ; ses champs (les plaques au ras du
+// sol) changent de couleur à chaque saison (bouton « Saison » : été, automne, hiver, printemps) ; ses engins roulent aux niveaux 1 et 2, pas au 3 ni l'hiver
+const agri = await p.evaluate(() => {
+  const B = hexa.buildings, t = 'moderne_q_agricole', tri = m => ['body', 'win', 'neon'].reduce((k, g) => k + m[g].pos.length / 9, 0) + m.parts.reduce((k, x) => k + (x.geo.index ? x.geo.index.count : x.geo.attributes.position.count) / 3, 0);
+  const champs = m => { const P = m.body.pos, C = m.body.col, s = []; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 0.023 && P[i + 1] < 0.03) s.push(C[i].toFixed(2) + C[i + 1].toFixed(2) + C[i + 2].toFixed(2)); return s.join(); };
+  const engins = v => B.model(t, v).parts.filter(x => x.engin).length, r = { tri: [0, 1, 2].map(v => Math.round(tri(B.model(t, v)))), engins: [0, 1, 2].map(engins), saisons: [champs(B.model(t, 0))] };
+  r.max = Math.max(...Object.keys(B.models).filter(id => /^moderne_q_[a-z]+$/.test(id) && id !== t).map(id => Math.round(tri(B.model(id, 2)))));
+  for (let k = 0; k < 3; k++) { document.querySelector('#saison').click(); r.saisons.push(champs(B.model(t, 0))); if (k === 1) r.hiver = engins(0) + engins(1); }
+  document.querySelector('#saison').click(); // (retour à l'été)
+  return { ...r, saisons: new Set(r.saisons).size };
+});
+const agriOk = agri.tri.every(x => x > 2000 && x <= agri.max) && agri.engins[0] > 0 && agri.engins[1] > 0 && !agri.engins[2] && !agri.hiver && agri.saisons === 4;
+const ok = !errs.length && n.poses === n.attendus && n.poses > 100 && agriOk;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'quartiers', JSON.stringify(n), errs.slice(0, 3).join(' | '));
+console.log(agriOk ? 'OK ' : 'ÉCHEC', 'quartier agricole', JSON.stringify(agri));
 await b.close();
 process.exit(ok ? 0 : 1);
