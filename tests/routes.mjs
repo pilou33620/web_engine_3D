@@ -47,8 +47,27 @@ const R = await p.evaluate(() => {
     if (pts.some(([x, z]) => T.pieces.some(P => P.slice(1).some((q, k) => dSeg(x, z, P[k], q) < W + 0.008)))) surRoute++;
   }
   const lampesSurBati = Rd.lamps.filter(l => G.at(l.x, l.z)?.building).length;
-  Rd.setStyle('centre');
-  return { defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig() };
+  // décor du reste des cases de route (Roads.decorer) : rien au ras du sol sur la chaussée ni son trottoir, ni sur le ballast d'un rail ; déterministe
+  const decorSig = () => { Rd.decorer(); let n = 0, sum = 0; for (const o of Rd.decor.children) { const a = o.geometry.attributes.position.array; n += a.length / 9; for (let i = 0; i < a.length; i += 31) sum += a[i]; } return `${n}:${sum.toFixed(3)}`; };
+  const decor1 = decorSig(), decor2 = decorSig(), decorCases = Rd.decorCases, decorTri = +decor1.split(':')[0];
+  const voies = e.rails.lines.flatMap(l => { const P = l.curve.getSpacedPoints(Math.ceil(l.curve.getLength() / 0.05)); return P.slice(1).map((q, k) => [[P[k].x, P[k].z], [q.x, q.z]]); });
+  let decorSurRoute = 0, decorSurRail = 0, decorSurBati = 0, casesRail = 0; const vus = new Set();
+  for (const o of Rd.decor.children) { const a = o.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) {
+    const x = a[i], y = a[i + 1], z = a[i + 2], c = G.at(x, z); if (!c || y - c.h > 0.04) continue; // (bras des réverbères, toits : au-dessus de la voie)
+    if (c.building) decorSurBati++;
+    const T = Rd.traces.get(c); if (T && T.pieces.some(P => P.slice(1).some((q, k) => dSeg(x, z, P[k], q) < W + 0.008 - 1e-4))) decorSurRoute++;
+    if (voies.some(([p0, p1]) => dSeg(x, z, p0, p1) < 0.055)) decorSurRail++;
+    if (c.rail && !vus.has(c)) { vus.add(c); casesRail++; }
+  } }
+  // Rails.clear : rend les cases (cell.rail = false) et prévient (événement 'rails') ; Rails.add aussi
+  let evRails = 0; e.on('rails', () => evRails++);
+  const ligne = e.rails.lines[0]?.cells; e.rails.clear();
+  const railsRendus = !G.cells.some(c => c.rail), apresClear = evRails;
+  if (ligne) e.rails.add(ligne);
+  const railsRemis = !ligne || (ligne.every(c => c.rail) && evRails === apresClear + 1);
+  Rd.setStyle('centre'); Rd.decorer();
+  return { defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig(),
+    decor1, decor2, decorCases, decorTri, decorSurRoute, decorSurRail, decorSurBati, casesRail, apresClear, railsRendus, railsRemis, decorCentre: Rd.decor.children.length };
 });
 await b.close();
 const tests = [
@@ -60,6 +79,10 @@ const tests = [
   ['voitures sur la chaussée, chacune dans sa voie', R.horsRoute === 0 && R.tropLarge === 0 && R.autos > 0, `${R.horsRoute} hors route, ${R.tropLarge} trop larges / ${R.autos}`],
   ['pavillons de banlieue hors de la chaussée et du trottoir, aucun au milieu d\'un rond-point', R.pavillons > 0 && R.surRoute === 0 && R.dansIlot === 0, `${R.surRoute} sur la route, ${R.dansIlot} dans un îlot / ${R.pavillons}`],
   ['aucun lampadaire sur un bâtiment', R.lampesSurBati === 0, R.lampesSurBati],
+  ['décor des cases de route : posé, déterministe, léger (< 2 000 triangles par case)', R.decorCases > 5 && R.decor1 === R.decor2 && R.decorTri < R.decorCases * 2000, `${R.decorCases} cases, ${R.decorTri} triangles, ${R.decor1} / ${R.decor2}`],
+  ['décor hors de la chaussée, du trottoir, des bâtiments et du ballast des rails', !R.decorSurRoute && !R.decorSurRail && !R.decorSurBati, `${R.decorSurRoute} sur la route, ${R.decorSurRail} sur un rail, ${R.decorSurBati} sur un bâtiment (${R.casesRail} cases de rail décorées)`],
+  ['Rails.clear rend les cases et prévient, Rails.add aussi', R.railsRendus && R.apresClear === 1 && R.railsRemis, `${R.apresClear} événements, rendues ${R.railsRendus}, remises ${R.railsRemis}`],
+  ["style 'centre' : pas de décor", R.decorCentre === 0],
   ['retour au style par défaut : même géométrie', R.retour === R.avant && R.traces === 0, `${R.avant} → ${R.retour}`],
 ];
 let ko = 0;
