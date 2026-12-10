@@ -29,6 +29,7 @@ function copier(src) {
   if (src.startsWith(join(THREE, 'build'))) { mkdirSync(dirname(dst), { recursive: true }); cpSync(src, dst); return; } // (three.module.js n'importe que three.core.js)
   const code = readFileSync(src, 'utf8').replace(IMPORT, (tout, avant, q, spec) => {
     let dep = null;
+    if (src.startsWith(THREE) && !/^(\.|three)/.test(spec)) return tout; // (dans three.js, « from '…' » cité en commentaire ou en chaîne par GLTFLoader : pas un import)
     if (spec.startsWith('.')) dep = resolve(dirname(src), spec);
     else if (spec.startsWith('three/examples/jsm/') || spec.startsWith('three/addons/')) dep = join(THREE, 'examples/jsm', spec.replace(/^three\/(examples\/jsm|addons)\//, ''));
     else if (spec === 'three') dep = join(THREE, 'build/three.module.js');

@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // ── Les rames Kenney (train-kit, CC0 : assets/kenney/train-kit, recopiées dans lib/assets par outils/lib.mjs) ──
 /** Les modèles d'une rame : voyageurs (motrice, voitures, motrice arrière) ou fret (diesel, wagons). */
 export const RAMES = { voyageurs: ['train-electric-city-a', 'train-electric-city-b', 'train-electric-city-c'], fret: ['train-diesel-a', 'train-carriage-container-red', 'train-carriage-tank', 'train-carriage-container-blue', 'train-carriage-box'] };
-const LONGUEUR = 0.44, ECART = 0.46; // la longueur d'une voiture à l'échelle des cases, et l'écart entre deux voitures
+const LONGUEUR = 0.22, ECART = 0.235, MINCE = 0.75; // la longueur d'une voiture à l'échelle des routes et des quartiers, l'écart entre deux voitures, la largeur gardée (les rames du kit sont trapues)
 const DOSSIERS = ['../assets/kenney/train-kit/', '../../assets/kenney/train-kit/']; // (lib/engine → lib/assets ; src/engine → assets/ à la racine)
 let rames = null;
 /** Les rames en géométries du moteur (couleurs de sommet lues dans l'atlas colormap à l'UV, comme les bâtiments) : { nom: BufferGeometry }.
@@ -46,7 +46,7 @@ function convertir(g, A) {
   });
   // posée au sol, centrée, la longueur (z) à l'échelle des cases, un peu tassée en hauteur (les rames du kit sont hautes pour la voie)
   const bb = new THREE.Box3().setFromArray(pos), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, s = LONGUEUR / (bb.max.z - bb.min.z);
-  for (let i = 0; i < pos.length; i += 3) { pos[i] = (pos[i] - cx) * s; pos[i + 1] = (pos[i + 1] - bb.min.y) * s * 0.8 + 0.012; pos[i + 2] = (pos[i + 2] - cz) * s; }
+  for (let i = 0; i < pos.length; i += 3) { pos[i] = (pos[i] - cx) * s * MINCE; pos[i + 1] = (pos[i + 1] - bb.min.y) * s * 0.8 + 0.008; pos[i + 2] = (pos[i + 2] - cz) * s; }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeBoundingSphere(); return geo;
@@ -82,12 +82,12 @@ export class Vehicles {
    *  le modèle dessiné en attendant (et hors navigateur). Il repart dans l'autre sens sans faire demi-tour (une motrice à chaque bout). */
   addTrain(line, wagons = 4, genre = 'voyageurs') {
     const R = RAMES[genre] || RAMES.voyageurs, noms = genre === 'fret' ? [R[0], ...Array.from({ length: wagons }, (_, i) => R[1 + i % (R.length - 1)])] : [R[0], ...Array(Math.max(0, wagons - 1)).fill(R[1]), R[2]];
-    const parts = noms.map((_, i) => this.mesh(i ? 'wagon' : 'loco', i ? i : undefined));
+    const parts = noms.map((_, i) => this.mesh(i ? 'wagon' : 'loco', i ? i : undefined)); for (const g of parts) g.scale.setScalar(0.42); // (le modèle dessiné, à l'échelle des rames)
     const L = line.curve.getLength(), tr = { curve: line.curve, L, u: 0.3, dir: 1, speed: 1.1, parts, wait: 0, fumee: true };
     this.trains.push(tr);
     chargerRames().then(G => {
       if (!this.trains.includes(tr)) return;
-      parts.forEach((g, i) => { for (const o of [...g.children]) g.remove(o); const b = new THREE.Mesh(G[noms[i]], this.bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b); });
+      parts.forEach((g, i) => { g.scale.setScalar(1); for (const o of [...g.children]) g.remove(o); const b = new THREE.Mesh(G[noms[i]], this.bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b); });
       tr.fumee = genre === 'fret'; // (une rame électrique ne fume pas ; le diesel, un peu)
     }).catch(() => {});
     return tr;
