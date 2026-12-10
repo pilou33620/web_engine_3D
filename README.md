@@ -26,7 +26,7 @@ src/engine/                   le moteur (réutilisable)
   Vegetation.js  arbres et décor instanciés (vent, neige) : feuillus, pins, palmiers hauts et nains, fougères, hautes herbes blondes, nénuphars en fleur…
   models.js      modèles low-poly procéduraux (bâtiments, véhicules)
   Buildings.js   catalogue, bâtiments instanciés, routes, rails, lignes HT, ponts
-  Ambiance.js    ambiances lumineuses + cycle jour/nuit
+  Ambiance.js    ambiances lumineuses + cycle jour/nuit, éclairage d'environnement (ciel de l'heure cuit en PMREM), ombres cadrées sur la vue
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
   Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
@@ -34,13 +34,13 @@ src/engine/                   le moteur (réutilisable)
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
-  PostFX.js      occlusion ambiante (GTAO), flou de maquette (`e.post.dofEnabled`, `e.post.dofAmount`), rayons de soleil, halo, étalonnage (ombres violettes), voile, grain
+  PostFX.js      occlusion ambiante (GTAO), arêtes en espace écran, flou de maquette (`e.post.dofEnabled`, `e.post.dofAmount`), rayons de soleil, halo, étalonnage (ombres violettes), voile, grain
   FogOfWar.js    brouillard de guerre (zones inexplorées délavées)
   Lights.js      halos de lumière au sol la nuit
   Horizon.js     îles et villes lointaines dans la brume
   Ambient.js     oiseaux, pollen, lucioles
   Volcano.js     lave animée, coulées, lueur, panache, braises, éruptions
-  shared.js      effets communs des matériaux (sols texturés, feuillage peint, brouillard de vallée…)
+  shared.js      effets communs des matériaux (sols texturés, motifs sans UV des bâtiments et du bitume — option `tex` —, feuillage peint, brouillard de vallée…)
   Populate.js    peuplement automatique de la démo
   Empire.js      les bâtiments des six époques passées redessinés pour ce moteur (variantes, détails, animations) : 71 de 1700 à 1816, dans le style de chaque époque, 12 gaulois, 13 romains ; ils remplacent ceux de web_engine
   Epoques.js     époques passées (Gaule, Rome, 1700, 1750, 1789, 1816) : le catalogue des bâtiments, armées, agents et défenses d'Empire.js, et la capitale de la démo
@@ -267,6 +267,9 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 ## Performances
 - **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 16 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
+- **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes : une passe normales + profondeur de plus, ultra et haute), `ibl` (éclairage
+  d'environnement, sauf en basse, qui garde la lumière d'hémisphère entière), `taps` (échantillons du filtrage des ombres : 16, 5 en basse ;
+  fixé au chargement). Les motifs procéduraux des bâtiments, du bitume et de l'herbe sont de toutes les qualités.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
