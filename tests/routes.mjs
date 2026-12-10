@@ -65,8 +65,18 @@ const R = await p.evaluate(() => {
   const railsRendus = !G.cells.some(c => c.rail), apresClear = evRails;
   if (ligne) e.rails.add(ligne);
   const railsRemis = !ligne || (ligne.every(c => c.rail) && evRails === apresClear + 1);
+  // une voie sur trois cases de route reliées : elle longe la chaussée (proche) sans toucher ni la chaussée ni le trottoir
+  let longe = null;
+  for (const [c, T] of Rd.traces) {
+    if (T.ferme || T.att.size !== 2 || c.building) continue;
+    const [a, b] = [...T.att.keys()].map(j => c.n[j]); if (!a?.road || !b?.road || a.river || b.river || c.river) continue;
+    const l = e.rails.add([a, c, b]), P = l.curve.getSpacedPoints(80).filter(p => Math.hypot(p.x - c.x, p.z - c.z) < 0.8);
+    const segs = T.pieces.flatMap(pts => pts.slice(1).map((q, k) => [pts[k], q]));
+    const d = P.map(p => Math.min(...segs.map(([p0, p1]) => dSeg(p.x, p.z, p0, p1))));
+    longe = { min: Math.min(...d), max: Math.max(...d) }; e.rails.clear(); if (ligne) e.rails.add(ligne); break;
+  }
   Rd.setStyle('centre'); Rd.decorer();
-  return { defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig(),
+  return { longe, defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig(),
     decor1, decor2, decorCases, decorTri, decorSurRoute, decorSurRail, decorSurBati, casesRail, apresClear, railsRendus, railsRemis, decorCentre: Rd.decor.children.length };
 });
 await b.close();
@@ -81,6 +91,7 @@ const tests = [
   ['aucun lampadaire sur un bâtiment', R.lampesSurBati === 0, R.lampesSurBati],
   ['décor des cases de route : posé, déterministe, léger (< 2 000 triangles par case)', R.decorCases > 5 && R.decor1 === R.decor2 && R.decorTri < R.decorCases * 2000, `${R.decorCases} cases, ${R.decorTri} triangles, ${R.decor1} / ${R.decor2}`],
   ['décor hors de la chaussée, du trottoir, des bâtiments et du ballast des rails', !R.decorSurRoute && !R.decorSurRail && !R.decorSurBati, `${R.decorSurRoute} sur la route, ${R.decorSurRail} sur un rail, ${R.decorSurBati} sur un bâtiment (${R.casesRail} cases de rail décorées)`],
+  ['voie le long d\'une route : à côté de la chaussée, sans la toucher', R.longe && R.longe.min > 0.025 + 0.008 + 0.05 && R.longe.max < 0.2, JSON.stringify(R.longe)],
   ['Rails.clear rend les cases et prévient, Rails.add aussi', R.railsRendus && R.apresClear === 1 && R.railsRemis, `${R.apresClear} événements, rendues ${R.railsRendus}, remises ${R.railsRemis}`],
   ["style 'centre' : pas de décor", R.decorCentre === 0],
   ['retour au style par défaut : même géométrie', R.retour === R.avant && R.traces === 0, `${R.avant} → ${R.retour}`],
