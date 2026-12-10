@@ -1,0 +1,22 @@
+--- /tmp/claude-0/s/207038472915/scratchpad/proto-a/Quartiers.orig.js	2026-12-10 06:31:12.014138388 +0000
++++ /tmp/claude-0/s/207038472915/scratchpad/proto-a/web_cites/graphismes/engine/Quartiers.js	2026-12-10 06:31:12.027731494 +0000
+@@ -73,7 +73,10 @@
+ 
+ /** Les bâtiments modernes à l'échelle de la démo ('n:immeuble', 'n:maison', 'n:gratteciel') : dessinés en place, pas en miniature
+  *  (les tours vitrées de la démo, moins hautes, pour ne pas écraser les autres quartiers). */
++/** Prototype « option A » : un module peut remplacer les bâtiments natifs (rend vrai s'il a dessiné). */
++export const SURCHARGE = {};
+ function natif(m, nom, x, z, ry, rng, k, grand) {
++  if (SURCHARGE.natif?.(m, nom, x, z, ry, rng, k, grand)) return;
+   if (nom === 'immeuble') return immeuble(m, x, z, ry, rng, Y0, k % 5, 0.6); // moins haut que les tours du centre-ville
+   if (nom === 'gratteciel') return tour(m, x, z, Y0, rng, 0.15 + rng() * 0.03, grand ? 0.6 + rng() * 0.25 : 0.45 + rng() * 0.15); // les tours vitrées à bandeaux lumineux de la démo
+   if (nom !== 'maison') throw new Error(`Quartiers : modèle natif inconnu ${nom}`);
+@@ -562,7 +565,7 @@
+ const etages = (m, T, w, d, y0, y1, c = 0xfff0c8, pas = 0.03, lz = 0) => { for (let y = y0 + pas * 0.3; y < y1 - pas * 0.45; y += pas) m.win.box(w + 0.003, pas * 0.3, d + 0.003, c, T(0, lz, y)); };
+ const acrotere = (m, T, w, d, h, c = 0xd8d4cc) => m.body.box(w + 0.006, 0.008, d + 0.006, c, T(0, 0, h));
+ /** Les îlots de chaque genre : f(m, T, w, d, h, rng) dessine un lot w × d (façade vers +z), de hauteur h environ. */
+-const FACADES = {
++export const FACADES = {
+   res(m, T, w, d, h, rng) { // immeubles d'habitation (enduits de couleur, balcons, toit vert, gravier ou panneaux), maisons de ville, quelques tours
+     const acc = choix(rng, [0xd86a4a, 0x4a8ac0, 0x6aa84a, 0xe8b040, 0xb06ab0, 0xf4f1ea]), r = rng();
+     if (h < 0.1 || r < 0.2) { // trois maisons de ville étroites, façades de couleur, toits de tuiles
