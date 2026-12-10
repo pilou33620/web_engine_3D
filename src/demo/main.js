@@ -16,6 +16,7 @@ import { Labels } from '../engine/Labels.js';
 import { LightPools } from '../engine/Lights.js';
 import { FogOfWar } from '../engine/FogOfWar.js';
 import { Volcano } from '../engine/Volcano.js';
+import { Catastrophes } from '../engine/Catastrophes.js';
 import { Horizon } from '../engine/Horizon.js';
 import { Ambient } from '../engine/Ambient.js';
 import { BuildTool } from '../engine/BuildTool.js';
@@ -56,6 +57,7 @@ e.rails = new Rails(e);
 e.power = e.add(new PowerLines(e, e.buildings.bodyMat));
 e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
 e.particles = e.add(new Particles(e));
+e.catastrophes = e.add(new Catastrophes(e)); // éruption, tornade, vague (les jeux les déclenchent)
 e.clouds = e.add(new Clouds(e));
 e.props = new THREE.Group(); e.scene.add(e.props);
 e.labels = e.add(new Labels(e, $('#tags')));

@@ -29,7 +29,13 @@ const r = await p.evaluate(async () => {
   const c2 = Q.quartiers().find(it => it.cell !== c).cell; Q.etat(c2, 'niveau1'); Q.croissance = () => 3; Q.update(0, hexa.time); Q.croissance = 0;
   const pousse = [c2.building.variant, c2.building.apres], info = Q.infos(c2);
   hexa.rig.focus(c.x, c.z, hexa.rig.maxDist); hexa.liaisons.update(); const masque = !hexa.liaisons.group.visible;
-  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit };
+  // les catastrophes (Catastrophes.js) : l'entonnoir avance sur son trajet, tout s'efface une fois fini
+  const K = hexa.catastrophes, cs = hexa.grid.cells.filter(x => x.h >= 0).slice(0, 12), avant = hexa.scene.children.length;
+  K.eruption(hexa.grid.volcans[0]); K.eruption(cs[1], { force: 0.5, duree: 2 }); const tor = K.tornade(cs, { duree: 2 }); K.vague(cs, { duree: 2 });
+  K.update(0.5, hexa.time); const p0 = tor.mesh.position.clone(); K.update(0.6, hexa.time);
+  const catas = { volcan: !!hexa.grid.volcans[0]?.volcan && hexa.grid.volcans[0].biome === 'volcanic', bouge: tor.mesh.position.distanceTo(p0) > 0.1, visible: tor.mesh.material.opacity > 0 };
+  for (let k = 0; k < 10; k++) K.update(0.3, hexa.time); catas.reste = K.actifs.length; catas.nettoye = hexa.scene.children.length === avant;
+  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
 p = await ouvrir('epoque=moderne&contenu=quartiers');
@@ -50,6 +56,7 @@ const { autos, ecart } = await p.evaluate(async () => {
 await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
   && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
-  && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0;
+  && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
+  && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);
