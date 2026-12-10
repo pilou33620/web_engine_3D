@@ -5,7 +5,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const b = await chromium.launch(), errs = [];
 const p = await b.newPage({ viewport: { width: 800, height: 500 } });
 p.on('pageerror', e => errs.push(String(e)));
-await p.goto(`${new URL('../index.html', import.meta.url)}?carte=ile&forme=plaine&epoque=moderne&contenu=quartiers`);
+await p.goto(`${new URL('../index.html', import.meta.url)}?carte=ile&forme=plaine&epoque=moderne&contenu=quartiers`, { timeout: 180000 }); // (machine chargée : le chargement peut dépasser 30 s)
 await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 180000 });
 const R = await p.evaluate(() => {
   const e = hexa, G = e.grid, Rd = e.roads;
@@ -75,8 +75,24 @@ const R = await p.evaluate(() => {
     const d = P.map(p => Math.min(...segs.map(([p0, p1]) => dSeg(p.x, p.z, p0, p1))));
     longe = { min: Math.min(...d), max: Math.max(...d) }; e.rails.clear(); if (ligne) e.rails.add(ligne); break;
   }
+  // le tram (Rails, opts.tram) sur trois cases de route : au ras du trottoir sans toucher la chaussée ; si une voie ferrée longe la même route, derrière elle
+  // sans chevaucher son ballast ; le décor laisse sa voie libre ; ses cases portent cell.tram, pas cell.rail
+  let tram = null;
+  for (const [c, T] of Rd.traces) {
+    if (T.ferme || T.att.size !== 2 || c.building) continue;
+    const [a, b] = [...T.att.keys()].map(j => c.n[j]); if (!a?.road || !b?.road || a.river || b.river || c.river) continue;
+    const Tr = e.trams = new e.rails.constructor(e, { tram: true }), segs = T.pieces.flatMap(pts => pts.slice(1).map((q, k) => [pts[k], q]));
+    const pres = (l) => l.curve.getSpacedPoints(120).filter(p => Math.hypot(p.x - c.x, p.z - c.z) < 0.8), aRoute = (l) => pres(l).map(p => Math.min(...segs.map(([p0, p1]) => dSeg(p.x, p.z, p0, p1))));
+    e.rails.clear(); const seul = aRoute(Tr.add([a, c, b])), drapeaux = c.tram && !c.rail;
+    Rd.decorer(); const voie = Tr.lines[0].curve.getSpacedPoints(120).map(p => [p.x, p.z]); let decorSurTram = 0;
+    for (const o of Rd.decor.children) { const A = o.geometry.attributes.position.array; for (let i = 0; i < A.length; i += 3) { const g = G.at(A[i], A[i + 2]); if (g && A[i + 1] - g.h <= 0.04 && voie.slice(1).some((q, k) => dSeg(A[i], A[i + 2], voie[k], q) < 0.025)) decorSurTram++; } }
+    Tr.clear(); const train = e.rails.add([a, c, b]), l = Tr.add([a, c, b]), avec = aRoute(l), PT = train.curve.getSpacedPoints(160).map(p => [p.x, p.z]);
+    const aTrain = Math.min(...pres(l).map(p => Math.min(...PT.slice(1).map((q, k) => dSeg(p.x, p.z, PT[k], q)))));
+    tram = { seul: [Math.min(...seul), Math.max(...seul)], avec: Math.min(...avec), aTrain, decorSurTram, drapeaux };
+    Tr.clear(); e.scene.remove(Tr.group); e.trams = null; e.rails.clear(); if (ligne) e.rails.add(ligne); break;
+  }
   Rd.setStyle('centre'); Rd.decorer();
-  return { longe, defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig(),
+  return { tram, longe, defaut, avant, apres, tri, routes: routes.length, traces: Rd.traces.size, paires, ecart, sansChemin, quartiers, sautQ, autos, horsRoute, tropLarge, pavillons, surRoute, dansIlot, lampesSurBati, retour: sig(),
     decor1, decor2, decorCases, decorTri, decorSurRoute, decorSurRail, decorSurBati, casesRail, apresClear, railsRendus, railsRemis, decorCentre: Rd.decor.children.length };
 });
 await b.close();
@@ -92,6 +108,7 @@ const tests = [
   ['décor des cases de route : posé, déterministe, léger (< 2 000 triangles par case)', R.decorCases > 5 && R.decor1 === R.decor2 && R.decorTri < R.decorCases * 2000, `${R.decorCases} cases, ${R.decorTri} triangles, ${R.decor1} / ${R.decor2}`],
   ['décor hors de la chaussée, du trottoir, des bâtiments et du ballast des rails', !R.decorSurRoute && !R.decorSurRail && !R.decorSurBati, `${R.decorSurRoute} sur la route, ${R.decorSurRail} sur un rail, ${R.decorSurBati} sur un bâtiment (${R.casesRail} cases de rail décorées)`],
   ['voie le long d\'une route : à côté de la chaussée, sans la toucher', R.longe && R.longe.min > 0.025 + 0.008 + 0.05 && R.longe.max < 0.2, JSON.stringify(R.longe)],
+  ['tram le long d\'une route : au ras du trottoir sans toucher la chaussée, hors du ballast de la voie ferrée et du décor', R.tram && R.tram.seul[0] > 0.025 + 0.008 + 0.024 && R.tram.seul[1] < 0.12 && R.tram.avec > 0.057 && R.tram.aTrain > 0.055 + 0.025 && !R.tram.decorSurTram && R.tram.drapeaux, JSON.stringify(R.tram)],
   ['Rails.clear rend les cases et prévient, Rails.add aussi', R.railsRendus && R.apresClear === 1 && R.railsRemis, `${R.apresClear} événements, rendues ${R.railsRendus}, remises ${R.railsRemis}`],
   ["style 'centre' : pas de décor", R.decorCentre === 0],
   ['retour au style par défaut : même géométrie', R.retour === R.avant && R.traces === 0, `${R.avant} → ${R.retour}`],
