@@ -230,6 +230,9 @@ nombre de ferries posés (un lien sans chemin par la mer est ignoré) ; `vider()
 Quartier moderne `transports` (🚌) : gare routière à auvent papillon, parc relais. Spécialités (`specialites/mobilite.js`) :
 `bus` (dépôt, bus articulés, abribus), `tram` (remisage, voie engazonnée, caténaires), `metro` (station et bouches, puits
 d'aération, viaduc et trémie), `velo` (vélostation, libre-service, voie verte). `OUTILS.bus(couleur, L)` : un bus (articulé si L > 0,15).
+Quartier moderne `gare` (🚉, non traversable, sans spécialité) : halle hexagonale de verre sur six piliers aux coins, quais en losange ; le milieu
+de la case et les six couloirs vers le milieu des côtés restent libres pour `e.rails.add(cells)` (la voie peut arriver de n'importe quel côté) et
+le train, qui s'arrête sous la halle ; bâtiment voyageurs, taxis, bus et vélos, arbres (en dense : des îlots bas) dans les coins.
 
 ## Pollution (`Pollution.js`)
 Ce qu'un jeu de gestion (web_cites) montre de sa pollution, case par case. Rien n'est dessiné ni changé tant que le jeu n'appelle pas l'API.
