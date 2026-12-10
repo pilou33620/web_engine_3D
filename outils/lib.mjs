@@ -52,4 +52,10 @@ const pkg = JSON.parse(readFileSync(join(RACINE, 'package.json'), 'utf8'));
 writeFileSync(join(LIB, 'three/VERSION'), JSON.parse(readFileSync(join(THREE, 'package.json'), 'utf8')).version + '\n');
 writeFileSync(join(LIB, 'VERSION'), pkg.version + '\n');
 cpSync(join(RACINE, 'outils/LIB.md'), join(LIB, 'README.md'));
+// les rames de train Kenney (CC0) que charge Vehicles.js : seulement les modèles utilisés, l'atlas et la licence
+const { RAMES } = await import('../src/engine/Vehicles.js').catch(() => ({ RAMES: null }));
+if (RAMES) {
+  const KIT = join(RACINE, 'assets/kenney/train-kit'), DST = join(LIB, 'assets/kenney/train-kit');
+  for (const f of [...new Set(Object.values(RAMES).flat())].map(n => n + '.glb').concat('Textures/colormap.png', 'License.txt')) cpSync(join(KIT, f), join(DST, f), { recursive: true });
+}
 console.log(`lib/ : ${vus.size} modules (rendu, moteur, three.js ${readFileSync(join(LIB, 'three/VERSION'), 'utf8').trim()})`);
