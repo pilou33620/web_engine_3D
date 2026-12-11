@@ -7,6 +7,7 @@ import { MeshBuilder } from './Terrain.js';
 import { makeRng, clamp } from './noise.js';
 import { surfaceMaterial, U, SAISON, feuillage } from './shared.js';
 import { CORNERS, HEX_INNER as HEX_IN, routeLiee } from './hex.js';
+import { textures } from './Textures.js';
 
 /** Catalogue : tout ce qui peut être posé. energy > 0 = production. */
 export const CATALOG = {
@@ -120,6 +121,7 @@ export class Buildings {
     this.dirty = new Set();
     this.bodyMat = surfaceMaterial({ snow: true, roughness: 0.7, rim: true, tex: 'bati' });
     this.bodyMat.userData.plain = surfaceMaterial({ snow: true, roughness: 0.7, rim: true }); // (ce qui roule ou vogue : des motifs en coordonnées monde y glisseraient)
+    textures(engine); // (textures procédurales selon engine.q.textures)
     this.winU = { uWinZen: { value: new THREE.Color() }, uWinHor: { value: new THREE.Color() }, uWinRefl: { value: 0 } };
     this.winMat = vitres(new THREE.MeshBasicMaterial({ vertexColors: true }), this.winU);
     this.neonMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -486,7 +488,7 @@ const LAMPE = 0.5; // l'échelle des lampadaires (poteau de 17 cm, bras de 5,5 c
 export class Roads {
   constructor(engine, neonMat, winMat) {
     this.e = engine;
-    this.mat = surfaceMaterial({ snow: true, roughness: 0.95, tex: 'route' });
+    this.mat = surfaceMaterial({ snow: true, roughness: 0.95, tex: 'route' }); textures(engine);
     this.neonMat = neonMat; this.winMat = winMat || neonMat;
     this.group = new THREE.Group(); this.group.name = 'roads';
     engine.scene.add(this.group);
