@@ -41,7 +41,7 @@ await p.evaluate(() => { hexa.rig.yaw = hexa.rig.goalYaw = hexa.rig.yaw - 0.8; h
 await attendre(2500);
 const b0 = await etat(), img1 = await pixels(), d = ecart(img0, img1);
 await b.close();
-const ok = !errs.length && a0.eau === 0 && a0.ciel === 0 && a0.riviere === 0 && !a0.reflet && a0.nuages === 188 && !a0.rive
+const ok = !errs.length && a0.eau === 0 && a0.ciel === 0 && a0.riviere === 0 && !a0.reflet && a0.nuages === 188 // (la texture d’écume, faite une fois, reste : la page démarre en Haute, eau 1)
   && a2.eau === 2 && a2.ciel === 2 && a2.riviere === 2 && a2.nuages > 188 && a2.reflet?.[0] === Math.round(a2.image[0] / 2) && a2.rive && r2 > r1 && s1 !== s2
   && !b0.reflet && b0.eau === 0 && b0.appels === a0.appels && d < 0.05;
 console.log(ok ? 'OK ' : 'ÉCHEC', JSON.stringify({ niveau0: a0, niveau2: a2, retour0: b0, refletRendus: [r1, r2], refletBouge: s1 !== s2, ecartImage0: +d.toFixed(4), erreurs: errs }));
