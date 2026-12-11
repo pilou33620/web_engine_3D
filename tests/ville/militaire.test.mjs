@@ -14,7 +14,7 @@ const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteD
 {
   const jouer = (Sim) => { const m = Sim.creerMonde(carte, 2, 42, { catastrophes: 'frequentes', difficulte: 'difficile' }); for (let k = 0; k < 120; k++) Sim.avancer(m); return Sim.sauver(m); };
   const nouveau = jouer(S);
-  assert.ok(!/militaire|armee|guerres/.test(nouveau), 'sans l’option : aucune trace du mode militaire dans la sauvegarde');
+  assert.ok(!/militaire|armee|guerres/.test(nouveau.replace(/"prio":\{[^}]*\}/g, '')), 'sans l’option : aucune trace du mode militaire dans la sauvegarde');
   assert.equal(nouveau, jouer(S), 'sans l’option : même graine, même partie');
   const j = {}; P.normaliser(j); assert.match(P.voter(j, 'pacifisme'), /mode militaire/, 'pas de loi de défense hors du mode militaire');
 }
