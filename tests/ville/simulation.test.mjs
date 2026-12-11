@@ -258,7 +258,7 @@ console.log('OK  simulation');
 {
   const ops = ia.map(i => i.opinion), moy = ops.reduce((a, b) => a + b, 0) / ops.length;
   console.log(`OK  politique, 10 ans d'IA : opinion ${Math.min(...ops)} à ${Math.max(...ops)} (moyenne ${moy.toFixed(0)}), ${ia.filter(i => i.mandat.bloque).length} mandat(s) bloqué(s), lois : ${ia.map(i => i.lois.join('+') || '—').join(' · ')}`);
-  assert.ok(ia.every(i => i.mandat.mois === 96 && i.opinion > 15 && i.opinion < 95) && moy > 45 && moy < 85, 'opinion des IA équilibrée');
+  assert.ok(ia.every(i => i.mandat.mois >= 96 && i.mandat.mois === m.mois - m.mois % 48 && i.opinion > 15 && i.opinion < 95) && moy > 45 && moy < 85, 'opinion des IA équilibrée');
   assert.ok(ia.some(i => i.lois.length), 'les IA votent des lois');
 }
 // voter une loi coûte chaque mois et agit ; une élection perdue bloque le mandat (pas de nouvelle loi, impôts −15 %) ; la sauvegarde garde tout
