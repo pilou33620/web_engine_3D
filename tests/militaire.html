@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mode militaire (rendu)</title>
+<style>html, body { margin: 0; height: 100%; background: #000; } #app { width: 100vw; height: 100vh; }</style></head>
+<body><div id="app"></div>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">
+// La scène de tests/militaire.mjs : creerVille sur un archipel de trois îles, et des vues factices du mode militaire (contrat :
+// bases aux niveaux 1 à 5, ports, chaque modèle d'unité avec et sans améliorations, chaque type de mission et chaque phase, combats,
+// dégâts, épaves, défilé, défenses posées). window.MIL : les outils du test et des captures.
+import * as M from '/src/engine/index.js';
+import * as THREE from 'three';
+const { creerVille, generateMap, UNITES, modeleUnite, modeleDefense } = M;
+const BLEU = 0x3a6ea5, ROUGE = 0xc0392b, PIRATE = 0x2a2a2a, AM = ['blindage', 'radar', 'missiles', 'camouflage', 'moteur', 'portee'];
+const MODELES = Object.keys(UNITES), MISSIONS = ['raid', 'conquete', 'blocus', 'bombardement', 'escorte', 'transport', 'defense', 'menace'];
+const plat = c => c.h >= 0.03 && c.h <= 0.6 && !c.river && c.biome !== 'marsh';
+const cote = c => c.n.some(n => n && n.h < 0);
+let e, S;
+
+/** Les îles (composantes de terre, de la plus grande à la plus petite) et, sur chacune : base, port, défenses côtières, cases libres. */
+function preparer() {
+  const G = e.grid, vu = new Set(), iles = [];
+  for (const c of G.cells) { if (c.h < 0 || vu.has(c.i)) continue; const comp = [], f = [c]; vu.add(c.i); while (f.length) { const x = f.pop(); comp.push(x); for (const n of x.n) if (n && n.h >= 0 && !vu.has(n.i)) { vu.add(n.i); f.push(n); } } iles.push(comp); }
+  iles.sort((a, b) => b.length - a.length);
+  const pris = new Set(), libre = c => !pris.has(c.i);
+  const loinEau = c => { let d = 0, f = [c], v = new Set([c.i]); while (f.length && d < 8) { const g = []; for (const x of f) { if (x.h < 0) return d; for (const n of x.n) if (n && !v.has(n.i)) { v.add(n.i); g.push(n); } } f = g; d++; } return d; };
+  return iles.slice(0, 3).map(I => {
+    const base = I.filter(c => plat(c) && c.n.every(n => n && plat(n))).sort((a, b) => loinEau(b) - loinEau(a))[0] || I.find(plat); pris.add(base.i);
+    const d = c => Math.hypot(c.x - base.x, c.z - base.z), cotes = I.filter(c => plat(c) && cote(c) && libre(c)).sort((a, b) => d(a) - d(b));
+    const port = cotes[0]; pris.add(port.i); const def = cotes.slice(1, 4); def.forEach(c => pris.add(c.i));
+    const libres = I.filter(c => plat(c) && libre(c) && c !== base).sort((a, b) => d(a) - d(b));
+    return { I, base, port, cotes: def, libres, cotesLibres: cotes.slice(4) };
+  });
+}
+/** Une case d'eau au large de l'île k (à deux cases de sa côte, du côté de l'île j). */
+function large(k, j = 1 - k) {
+  const A = S[k], B = S[j], G = e.grid, eau = G.cells.filter(c => c.h < 0 && c.n.every(n => !n || n.h < 0));
+  const d = (c, X) => Math.min(...X.I.map(x => Math.hypot(c.x - x.x, c.z - x.z)));
+  return eau.filter(c => d(c, A) > 1.6 && d(c, A) < 3.6).sort((a, b) => d(a, B) - d(b, B))[0];
+}
+const unite = (id, ile, modele, n, ou, am = [], couleur = ile === 0 ? BLEU : ile === 1 ? ROUGE : PIRATE) => ({ id, ile, type: UNITES[modele].type, modele, n, ameliorations: am, couleur, ou });
+/** Les bases, ports et toutes les unités au calme (chaque modèle, sans puis avec toutes les améliorations), île 0 au niveau n. */
+function vueCalme(n = 5, { menaces = false } = {}) {
+  const v = { bases: [], ports: [], unites: [], missions: [], combats: [], degats: [], epaves: [], defile: false };
+  S.slice(0, 2).forEach((X, ile) => {
+    v.bases.push({ ile, cell: X.base.i, niveau: ile ? Math.min(n, 4) : n, couleur: ile ? ROUGE : BLEU, cotes: X.cotes.map(c => c.i) });
+    v.ports.push({ ile, cell: X.port.i, couleur: ile ? ROUGE : BLEU });
+  });
+  MODELES.filter(m => menaces || !['pirate', 'envahisseur', 'envahisseur_avion'].includes(m)).forEach((m, i) => {
+    const t = UNITES[m].type, ou = t === 'navire' ? 'port' : 'base';
+    v.unites.push(unite('c' + i, 0, m, t === 'navire' ? 1 : 3, ou));
+    v.unites.push(unite('a' + i, 0, m, t === 'navire' ? 1 : 3, ou, AM));
+  });
+  return v;
+}
+/** La vue complète : vue au calme, plus une mission de chaque type (les trois phases), combats, dégâts, épaves, défenses. */
+function vueComplete() {
+  const v = vueCalme(5, {}), A = S[0], B = S[1], mer = large(1), mer0 = large(0);
+  const add = (id, ile, m, n, am = []) => { const u = unite(id, ile, m, n, 'mission', am); v.unites.push(u); return id; };
+  const phases = ['aller', 'combat', 'retour'];
+  MISSIONS.forEach((type, i) => {
+    const ph = phases[i % 3], camp = type === 'menace' ? -1 : type === 'defense' ? 1 : 0, ile = camp === -1 ? 2 : camp;
+    const ids = type === 'menace' ? [add('mp' + i, -1, 'pirate', 2), add('mi' + i, -1, 'envahisseur', 1), add('ma' + i, -1, 'envahisseur_avion', 2)]
+      : type === 'transport' ? [add('mt' + i, 0, 'transport', 1), add('mf' + i, 0, 'fantassin_moderne', 4, ['blindage']), add('mr' + i, 0, 'grand_robot', 2, ['missiles']), add('mb' + i, 0, 'blinde', 2)]
+      : type === 'conquete' ? [add('mg' + i, 0, 'robot_fantassin', 5), add('mr' + i, 0, 'grand_robot', 2, AM), add('mv' + i, 0, 'blinde_moderne', 2)] // (sans navire : un transport aux couleurs du camp est ajouté)
+      : type === 'blocus' || type === 'escorte' ? [add('mn' + i, 0, 'destroyer', 1, ['radar']), add('md' + i, 0, 'drone_naval', 2), add('mf' + i, 0, 'fregate', 1)]
+      : type === 'bombardement' ? [add('mn' + i, 0, 'fregate', 1, ['missiles']), add('mc' + i, 0, 'chasseur_moderne', 3, ['missiles'])]
+      : type === 'defense' ? [add('mh' + i, 1, 'helico', 2), add('mb' + i, 1, 'blinde', 3), add('mf' + i, 1, 'fantassin', 6)]
+      : [add('mc' + i, 0, 'chasseur', 3), add('md' + i, 0, 'drone_aerien', 2), add('mh' + i, 0, 'helico', 1)];
+    const de = type === 'menace' ? (S[2]?.port || mer0) : type === 'defense' ? B.base : A.base, vers = type === 'menace' ? A.port : type === 'defense' ? B.libres[3] : type === 'blocus' ? B.port : B.libres[i] || B.base;
+    v.missions.push({ id: 'm' + i, camp, couleur: camp === -1 ? PIRATE : camp ? ROUGE : BLEU, unites: ids, type, de: de.i, vers: vers.i, phase: ph, t: ph === 'combat' ? 0.3 : 0.4 });
+  });
+  v.combats.push({ cell: B.base.i, intensite: 0.9, armes: ['balles', 'obus', 'missiles', 'bombes'], de: [B.libres[6].i, mer.i] }, { cell: mer.i, intensite: 0.5, armes: ['obus', 'missiles'], de: [] });
+  v.degats.push(B.libres[1].i, B.libres[2].i); v.epaves.push(mer.i, large(1, 0)?.i ?? mer.i);
+  v.defenses = vueDefenses(B.libres[5]).defenses;
+  return v;
+}
+/** Seize défenses (quatre types × niveaux 1, 2, 3 et robotisée) sur l'île 0, la moitié avec une cible sur l'île 1. */
+function vueDefenses(cible) {
+  const types = ['antiinfanterie', 'antichar', 'antiaerien', 'antinavire'], L = S[0].libres.filter(c => !cote(c)), C = S[0].cotesLibres, out = [];
+  types.forEach((type, i) => [1, 2, 3, 4].forEach(n => {
+    const c = type === 'antinavire' ? C[n - 1] : L[8 + i * 4 + n - 1];
+    if (c) out.push({ id: `d${i}${n}`, ile: 0, cell: c.i, type, niveau: Math.min(3, n), portee: n, robot: n === 4, ameliorations: n === 2 ? ['radar', 'blindage'] : n === 3 ? ['missiles', 'camouflage', 'moteur', 'portee'] : [], couleur: BLEU, cible: n % 2 && cible ? cible.i : null });
+  }));
+  return { defenses: out };
+}
+/** Le milieu des défenses d'une vue (pour cadrer). */
+const centre = v => { const D = v.defenses.map(d => e.grid.cells[d.cell]); return { x: D.reduce((a, c) => a + c.x, 0) / D.length, z: D.reduce((a, c) => a + c.z, 0) / D.length }; };
+window.centre = centre;
+window.MIL = {
+  async creer(quality = 'basse', reglages = {}) {
+    e = creerVille(document.getElementById('app'), generateMap({ seed: 'guerre', radius: 16, shape: 'archipel' }), { quality, reglages });
+    window.e = e; S = preparer();
+    for (const [k, X] of S.slice(0, 2).entries()) { // quelques quartiers autour, pour juger les échelles
+      e.ville.poser(X.base, 'militaire', { etat: 'niveau3', animer: false }); e.ville.poser(X.port, 'port', { etat: 'niveau2', animer: false });
+      for (const c of X.libres.slice(14, 20)) e.ville.poser(c, k ? 'commerce' : 'residentiel', { etat: 'niveau2', animer: false });
+    }
+    e.ambiance?.setHour?.(10.5); e.weather?.set?.('clair');
+    return S.map(X => X.I.length);
+  },
+  vueCalme, vueComplete, vueDefenses, large, S: () => S, MODELES, MISSIONS, AM,
+  /** Les appels de rendu d'une image, et le temps passé dans e.militaire.update (moyenne sur n images). */
+  async mesure(n = 20) {
+    const m = e.militaire, u = m.update.bind(m); let ms = 0, k = 0;
+    m.update = (dt, t) => { const t0 = performance.now(); u(dt, t); ms += performance.now() - t0; k++; };
+    const I = e.renderer.info, appels = []; I.autoReset = false; I.reset(); // (toutes les passes de l'image : ombres, post-traitement)
+    const off = e.on('frame', () => { appels.push(I.render.calls); I.reset(); });
+    while (appels.length < n + 1) await new Promise(r => requestAnimationFrame(r));
+    off(); m.update = u; I.autoReset = true; appels.shift();
+    return { appels: Math.round(appels.reduce((a, b) => a + b, 0) / appels.length), msUpdate: +(ms / Math.max(1, k)).toFixed(2), fps: +e.fps.toFixed(1) };
+  },
+  voir(c, d = 14, yaw, tilt = 0.4) { e.rig.tilt = e.rig.goalTilt = tilt; e.rig.focus(c.x, c.z, d); if (yaw != null) { e.rig.yaw = e.rig.goalYaw = yaw; e.rig.apply(true); } },
+  /** La planche des unités : chaque modèle, sans puis avec toutes les améliorations, en rangs sur un plateau au milieu de l'eau. */
+  planche(defenses = false) {
+    const g = new THREE.Group(), mat = e.buildings.bodyMat.userData.plain, win = e.buildings.winMat, sol = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.04, 4.4), new THREE.MeshLambertMaterial({ color: 0x8a8f80 }));
+    const terre = e.grid.cells.filter(x => x.h >= 0), c = e.grid.cells.filter(x => x.h < 0 && Math.hypot(x.x, x.z) < e.grid.extent * 0.75).map(x => [x, Math.min(...terre.map(t => Math.hypot(t.x - x.x, t.z - x.z)))]).sort((a, b) => b[1] - a[1])[0][0];
+    g.position.set(c.x, 0.4, c.z); sol.position.y = -0.02; sol.receiveShadow = true; g.add(sol);
+    const rangs = [['fantassin', 'fantassin_moderne', 'robot_fantassin', 'blinde', 'blinde_moderne', 'grand_robot'], ['chasseur', 'chasseur_moderne', 'helico', 'drone_aerien', 'envahisseur_avion'], ['fregate', 'transport', 'destroyer', 'drone_naval', 'pirate', 'envahisseur']];
+    const poser = (u, s, x, z, ry) => { const o = new THREE.Group(); for (const p of u.parts) { const m = new THREE.Mesh(p.geo, p.vitre ? win : mat); m.castShadow = true; m.position.fromArray(p.pivot); o.add(m); } o.scale.setScalar(s); o.position.set(x, 0, z); o.rotation.y = ry; g.add(o); };
+    if (defenses) { // les défenses : un rang par type, niveaux 1 à 3 puis robotisée, sans puis avec les améliorations
+      ['antiinfanterie', 'antichar', 'antiaerien', 'antinavire'].forEach((type, j) => [1, 2, 3, 4].forEach((n, i) => [[], AM].forEach((am, a) => poser(modeleDefense(type, Math.min(3, n), n === 4, a ? ROUGE : BLEU, am), 4.2, -4 + i * 2.3 + a * 1.05, -1.6 + j * 1.1, 0.5))));
+      e.scene.add(g); return { g, c };
+    }
+    rangs.forEach((r, j) => r.forEach((id, i) => [[], AM].forEach((am, a) => {
+      const u = modeleUnite(id, id.startsWith('envah') || id === 'pirate' ? PIRATE : a ? ROUGE : BLEU, am), o = new THREE.Group();
+      for (const p of u.parts) { const m = new THREE.Mesh(p.geo, p.vitre ? win : mat); m.castShadow = true; m.position.fromArray(p.pivot); if (p.nom === 'rotor') m.rotation.y = 0.6; o.add(m); }
+      const s = j === 2 ? 1.5 : j === 1 ? 3 : UNITES[id].type === 'infanterie' ? 6 : 3;
+      o.scale.setScalar(s); o.position.set(-4.2 + i * (j === 2 ? 1.6 : 1.55) + (j === 2 ? 0 : a * 0.7), j === 1 ? 0.2 : 0, -1.5 + j * 1.5 + (j === 2 ? (a ? 0.4 : -0.4) : 0)); o.rotation.y = j === 2 ? Math.PI / 2 : 0.6; g.add(o);
+    })));
+    e.scene.add(g); return { g, c };
+  },
+};
+window.MIL_PRET = true;
+</script></body></html>

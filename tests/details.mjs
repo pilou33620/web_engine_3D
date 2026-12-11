@@ -23,6 +23,7 @@ for (const mode of ['normal', 'dense']) {
   STYLE.quartiers = mode;
   for (const id of Object.keys(CATALOG)) {
     if (mode === 'dense' && !id.startsWith('moderne_q_')) continue;
+    if (id.startsWith('moderne_q_militaire')) continue; // (quartier ajouté après la mesure de l'empreinte : tests/militaire.mjs le couvre)
     const v = Math.min(2, (CATALOG[id].variants || 1) - 1), m = MODELS[id](makeRng(id + v), v);
     triangles += tri(m); for (const k of ['body', 'win', 'neon']) for (let i = 0; i < m[k].pos.length; i += 97) somme += m[k].pos[i];
     if (mode === 'normal' && ['residentiel', 'commerce', 'industrie', 'centre'].some(q => id === 'moderne_q_' + q) && !(m.d1?.body.pos.length && m.d2?.body.pos.length)) erreurs.push(`${id} : pas de détails de près`);
