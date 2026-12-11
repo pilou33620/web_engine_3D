@@ -11,6 +11,8 @@ import { catastrophes } from './catastrophes.js';
 import * as P from './politique.js'; // politique
 import * as Mil from './militaire.js'; // militaire
 import * as IA from './ia/index.js';
+import * as Dir from './ia/dirigeants.js'; // ia
+import * as Dip from './ia/diplomate.js'; // ia
 export { coutDepollution, pollutionCases, environnementEn, etat as environnement, engrais } from './environnement.js';
 export { fixerBudget, emprunter, rembourser, offreEmprunt, plafondEmprunt, coutRemboursement, coutReparation, detteDe, serviceDe, efficacite, SERVICES, DIFFICULTES, CATASTROPHES } from './gestion.js';
 export { effetsMeteo, saison, SAISONS, recolte, soleil, lumiere } from './gestion.js';
@@ -340,11 +342,14 @@ export function transport(m, a, b, res) {
   if (!port(m.iles[a]) || !port(m.iles[b])) return { raison: 'Il faut un port en service sur les deux îles', cout: 0 };
   return { raison: '', cout: 0 };
 }
-/** Le prix minimum auquel l'île IA vend, et le maximum auquel elle achète, à l'autre île. */
+/** Le prix minimum auquel l'île IA vend, et le maximum auquel elle achète, à l'autre île (Négociant, spécification des IA § 6) :
+ *  gènes agressivité et commerce, relation, rareté (× 1,15 sous 10 de surplus), agenda (aimé −5 %, détesté +10 %), alliance (−10 %). */
 export function prixIA(m, ia, autre, res) {
   const base = RES[res].prix, rel = relation(m, ia.id, autre.id), dip = autre.quartiers.some(q => q.type === 'diplomatique' && q.etat === 'actif') ? 0.1 : 0, com = (autre.bonus?.commerce || 0) + Mil.dissuasion(m, ia, autre); // militaire (dissuasion)
+  const g = Dir.genes(m, ia), att = Dip.attitude(m, ia, autre), all = Dip.allies(m, ia.id, autre.id) ? 0.1 : 0; // ia
   const solde = ia.bilan[res]?.solde ?? 0, rare = solde < 10 ? 1.15 : 1;
-  return { vend: Math.round(base * (1 + 0.3 * ia.rivalite - rel / 250) * rare * (1 - dip - com) * 10) / 10, achete: Math.round(base * (1.1 - 0.2 * ia.rivalite + rel / 250) * (1 + dip + com) * 10) / 10 };
+  return { vend: Math.round(base * (1 + 0.3 * g.agressivite - rel / 250 - 0.1 * g.commerce) * rare * (att > 0 ? 0.95 : att < 0 ? 1.1 : 1) * (1 - dip - com - all) * 10) / 10,
+    achete: Math.round(base * (1.1 - 0.2 * g.agressivite + rel / 250 + 0.1 * g.commerce) * (att > 0 ? 1.05 : att < 0 ? 0.9 : 1) * (1 + dip + com + all) * 10) / 10 };
 }
 /** L'île IA accepte-t-elle ce contrat ? { ok, raison }. */
 export function evaluer(m, ia, c) {
@@ -355,10 +360,10 @@ export function evaluer(m, ia, c) {
   const solde = ia.bilan[c.res]?.solde ?? 0, P = prixIA(m, ia, autre, c.res);
   if (vend) {
     if (solde < c.qte * 0.9) return { ok: false, raison: `${ia.nom} n’a que ${Math.max(0, solde)} ${RES[c.res].icone} de surplus` };
-    if (c.prix < P.vend) { if (c.prix < P.vend * 0.7) modRel(m, ia.id, autre.id, -2); return { ok: false, raison: `Prix trop bas : ${ia.nom} vend au moins ${P.vend} €` }; }
+    if (c.prix < P.vend) { if (c.prix < P.vend * 0.7) modRel(m, ia.id, autre.id, -2); return { ok: false, raison: `Prix trop bas : ${ia.nom} vend au moins ${P.vend} €`, prix: P.vend }; } // (offre insultante sous 70 %)
   } else {
     if (-solde < c.qte * 0.5) return { ok: false, raison: `${ia.nom} n’en a pas besoin (solde ${solde > 0 ? '+' : ''}${solde})` };
-    if (c.prix > P.achete) return { ok: false, raison: `Trop cher : ${ia.nom} paie au plus ${P.achete} €` };
+    if (c.prix > P.achete) return { ok: false, raison: `Trop cher : ${ia.nom} paie au plus ${P.achete} €`, prix: P.achete };
     if (ia.tresor < c.qte * c.prix * 3) return { ok: false, raison: `${ia.nom} n’a pas les moyens` };
   }
   return { ok: true, raison: '' };
@@ -377,14 +382,20 @@ export function proposer(m, c) {
   if (!(c.qte > 0) || !(c.prix > 0) || !(c.mois > 0)) return { ok: false, raison: 'Quantité, prix et durée doivent être positifs' };
   const tr = transport(m, c.de, c.vers, c.res); if (tr.raison) return { ok: false, raison: tr.raison };
   if (prop.tresor < tr.cout) return { ok: false, raison: `Le ${RES[c.res].reseau ? 'câble' : 'lien'} coûte ${tr.cout} €` };
-  const r = evaluer(m, ia, c); if (!r.ok) return r;
+  const r = evaluer(m, ia, c);
+  if (!r.ok && r.prix && Dir.dirigeantDe(m, ia).cle === 'marchand') { // ia : le Marchand fait une contre-offre à son prix au lieu de refuser
+    const p = { id: m.idc++, de: c.de, vers: c.vers, res: c.res, qte: Math.round(c.qte), prix: r.prix, mois: c.mois, auteur: ia.id, expire: m.mois + 3 };
+    m.propositions = m.propositions.filter(x => x.auteur !== ia.id).concat(p);
+    return { ok: false, raison: `${r.raison} : contre-offre à ${r.prix} € dans ses propositions`, contreOffre: p };
+  }
+  if (!r.ok) return r;
   const k = signer(m, c, prop.id);
   noter(m, `Contrat signé avec ${ia.nom} : ${k.qte} ${RES[k.res].icone} par mois à ${k.prix} € pendant ${k.mois} mois${tr.cout ? ` (${RES[k.res].reseau ? 'câble posé' : ''} ${tr.cout} €)` : ''}`, 'bon');
   return { ok: true, raison: '', contrat: k };
 }
 export function accepterProposition(m, id) {
   const p = m.propositions.find(x => x.id === id); if (!p) return 'Proposition expirée';
-  m.propositions = m.propositions.filter(x => x !== p);
+  m.propositions = m.propositions.filter(x => x !== p); m.iles[p.auteur].refus = 0;
   const tr = transport(m, p.de, p.vers, p.res); if (tr.raison) return tr.raison;
   const k = signer(m, p, p.auteur);
   noter(m, `Contrat signé avec ${nom(m, p.auteur)} : ${k.qte} ${RES[k.res].icone} par mois à ${k.prix} €`, 'bon'); return '';
@@ -508,11 +519,18 @@ export function fermerFerry(m, ile, autre) {
   m.ferries = m.ferries.filter(x => x !== k); calculer(m, ile); calculer(m, m.iles[autre]); return '';
 }
 
-export function refuserProposition(m, id) { const p = m.propositions.find(x => x.id === id); if (!p) return; m.propositions = m.propositions.filter(x => x !== p); modRel(m, p.auteur, m.joueur, -2); }
+/** Le joueur refuse : au 3e refus de suite, plus de proposition de cette île pendant 6 mois (le Conquérant le prend mal : relation −3). */
+export function refuserProposition(m, id) {
+  const p = m.propositions.find(x => x.id === id); if (!p) return;
+  const ia = m.iles[p.auteur]; m.propositions = m.propositions.filter(x => x !== p);
+  if ((ia.refus = (ia.refus || 0) + 1) < 3) return;
+  ia.refus = 0; ia.pauseOffres = m.mois + 6;
+  if (Dir.dirigeantDe(m, ia).cle === 'conquerant') modRel(m, ia.id, m.joueur, -3); // ia
+}
 export function annulerContrat(m, id, par = m.joueur) {
   const c = m.contrats.find(x => x.id === id); if (!c) return;
-  m.contrats = m.contrats.filter(x => x !== c); modRel(m, c.de, c.vers, -10);
-  const autre = c.de === par ? c.vers : c.de;
+  m.contrats = m.contrats.filter(x => x !== c);
+  const autre = c.de === par ? c.vers : c.de; Dip.fait(m, autre, par, 'rupture'); // ia (−15 × rancune, retenu 24 mois)
   noter(m, `${par === m.joueur ? 'Vous rompez' : nom(m, par) + ' rompt'} le contrat ${RES[c.res].icone} avec ${nom(m, par === m.joueur ? autre : m.joueur)}`, 'mal', [c.de, c.vers].includes(m.joueur) ? m.joueur : -1);
   for (const i of [c.de, c.vers]) calculer(m, m.iles[i]);
 }
@@ -524,7 +542,7 @@ export function avancer(m) {
   catastrophes(m, () => alea(m), (texte, genre, ile) => noter(m, texte, genre, ile)); // (éruption, raz-de-marée, grande crue, séisme, tornade)
   for (const ile of m.iles) { ile.finances = {}; calculer(m, ile); }
   const env = Env.moisEnvironnement(m, () => alea(m)); // (environnement.js : stocks d'air et d'eau, sols, malades, CO₂, vent)
-  for (const p of env.plaintes) modRel(m, p.de, p.contre, p.d);
+  Dip.plaintes(m, env.plaintes); // ia (le Diplomate les retient : × rancune, mémoire 24 mois)
   for (const n of env.notes) noter(m, n.texte, n.genre, n.ile);
   tourisme(m);
   // les contrats : on paie, on compte les mois
