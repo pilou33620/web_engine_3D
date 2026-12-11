@@ -21,7 +21,7 @@ export function agenda(m, ile, autre) {
   switch (cle) {
     case 'conquerant': return r(puissance(autre) > 1.2 * puissance(ile), puissance(autre) < 0.7 * puissance(ile));
     case 'batisseuse': return r(paisible, ennemi || autre.malVue || (autre.egouts || 0) > 2);
-    case 'marchand': return r(autre.tresor > 1.1 * ile.tresor + 5000, ennemi || rel < -30);
+    case 'marchand': return r(autre.tresor > 1.1 * ile.tresor + 5000, ennemi || rel < -30 || (m.memoire?.[`${ile.id}>${autre.id}>rupture`] || 0) > 1); // (mémoire du Diplomate : il a rompu un contrat)
     case 'savante': return r((autre.techs.length + 1) > 1.1 * (ile.techs.length + 1), autre.dirigeant?.cle === 'conquerant');
     case 'pionnier': return r(cases(autre) < 0.9 * cases(ile), cases(autre) > 1.2 * cases(ile));
     case 'gardien': return r(paisible, agressive);
