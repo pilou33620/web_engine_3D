@@ -20,16 +20,16 @@ const image = async (t, nom) => {
 const etat = () => p.evaluate(() => {
   const e = hexa, T = e.tex, mats = [e.terrain.material, e.buildings.bodyMat, e.roads.mat];
   return {
-    tx: e.renderer.info.programs.filter(pg => pg.cacheKey.includes('-tx')).length,
+    tx: mats.filter(m => e.renderer.properties.get(m).currentProgram?.cacheKey.includes('-tx')).length,
     lus: mats.filter(m => e.renderer.properties.get(m).uniforms?.uTexArr?.value === T.rt?.texture && T.rt).length,
     couches: T.rt?.texture.image.depth ?? 0, mip: !!T.rt?.texture.generateMipmaps,
   };
 });
-const a = await image(undefined, '0'), ea = await etat();
+const a = await image(0, '0'), ea = await etat();
 const c = await image(2048, '2048'), ec = await etat();
 const d = await image(0, '0-retour'), ed = await etat();
 const ok0 = a.size === 0 && ea.tx === 0 && ea.lus === 0 && d.size === 0 && ed.lus === 0 && a.png.equals(d.png);
-const ok2 = c.size === 2048 && ec.tx >= 3 && ec.lus === 3 && ec.couches === 11 && ec.mip && !c.png.equals(a.png);
+const ok2 = c.size === 2048 && ec.tx === 3 && ec.lus === 3 && ec.couches === 11 && ec.mip && !c.png.equals(a.png);
 console.log(ok0 ? 'OK ' : 'ÉCHEC', 'textures 0', JSON.stringify({ ...ea, retour: ed, meme_image: a.png.equals(d.png) }));
 console.log(ok2 ? 'OK ' : 'ÉCHEC', 'textures 2048', JSON.stringify({ ...ec, ms: c.ms }), errs.slice(0, 3).join(' | '));
 await b.close();

@@ -166,7 +166,7 @@ export function patchSurface(mat, { snow = true, sway = 0, swayBase = 0.05, soil
   mat.onBeforeCompile = (sh) => {
     const tx = choix && TEX.size > 0;
     Object.assign(sh.uniforms, U);
-    if (tx) sh.uniforms.uTexArr = TEX.u;
+    if (choix) sh.uniforms.uTexArr = TEX.u; // toujours : three réutilise ce jeu d’uniformes quand le programme -tx revient du cache (1024 → 0 → 2048)
     sh.vertexShader = `uniform float uTime;\nuniform float uWind;\nvarying vec3 vWN;\nvarying vec3 vWP;\n${soil ? 'attribute float aSoil;\nvarying float vSoil;\n' : ''}${tex ? 'varying float vLY;\n' : ''}` + sh.vertexShader
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
         vWN = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz);`)
