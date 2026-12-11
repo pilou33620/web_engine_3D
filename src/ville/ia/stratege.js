@@ -1,5 +1,5 @@
 // Le Stratège : les 8 priorités du mois à partir du dirigeant, des voisins, de la voie de victoire et de la menace (spécification des IA, § 1).
-// Il ne construit rien : il pose ile._prio (lu par toutes les IA via priorites), ile.voie, et au premier mois le plan de ville (ile.plan).
+// Il ne construit rien : il pose ile.prio (lu par toutes les IA via priorites), ile.voie, et au premier mois le plan de ville (ile.plan).
 import { occupation, relation, embargo, clamp } from '../simulation.js';
 import { DIRIGEANTS, genes, reglages, penser, dirigeantDe } from './dirigeants.js';
 import { dessinerPlan } from './urbaniste.js';
@@ -77,6 +77,6 @@ export function stratege(m, ile) {
   };
   for (const k in prio) prio[k] = Math.round(Math.max(0.1, prio[k]) * 1000) / 1000;
   if (m.mois % 12 === 1) { const [x, y] = Object.keys(prio).sort((u, v) => prio[v] - prio[u]); penser(m, ile, 'Stratège', `Priorités de l’année : ${NOMS[x]}${b[x] ? ' (les voisins nous y poussent)' : ''}, puis ${NOMS[y]}`); } // (une fois l'an : la trace reste lisible et se relit à l'identique)
-  Object.defineProperty(ile, '_prio', { value: prio, writable: true, configurable: true, enumerable: false });
+  ile.prio = prio; // (sauvegardé : la recherche du mois suivant le lit avant le Stratège)
   return prio;
 }

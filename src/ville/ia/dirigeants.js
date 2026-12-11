@@ -63,10 +63,10 @@ export function peutDepenser(m, ile, cout, gain = 0) {
   return ile.tresor - cout >= reserve(m, ile) && ile.tresor - cout + h * Math.min(0, net + gain) >= reserve(m, ile);
 }
 
-/** Les 8 priorités : celles du Stratège ce mois-ci (ile._prio), sinon les formules de base sans bonus. */
+/** Les 8 priorités : celles du Stratège ce mois-ci (ile.prio), sinon les formules de base sans bonus. */
 export const PRIORITES = ['economie', 'science', 'expansion', 'commerce', 'bonheur', 'infrastructure', 'defense', 'militaire'];
 export function priorites(m, ile) {
-  if (ile._prio) return ile._prio;
+  if (ile.prio) return ile.prio;
   const G = genes(m, ile);
   return { economie: 0.4 + G.economie, science: 0.2 + G.science, expansion: G.expansion * 0.5, commerce: 0.2 + G.commerce, bonheur: 0.3 + 0.4 * G.prudence + 0.3 * G.economie,
     infrastructure: 0.6 + 0.4 * G.prudence, defense: 0.15, militaire: 0.1 + G.agressivite };
