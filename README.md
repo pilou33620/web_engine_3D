@@ -47,6 +47,8 @@ src/engine/                   le moteur (réutilisable)
   Anciens.js     monde vivant des époques passées, dessiné et animé par ce moteur : remparts, fort assiégé, flottes, agents, tours de défense, événements
   InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
+src/ville/                    la simulation de ville, sans rendu (voir « Simulation de ville ») : règles, économie, saisons, IA
+tests/ville/                  ses tests sous Node (npm test) : spécialités, simulation, gestion, environnement
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
 tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
@@ -54,7 +56,7 @@ tests/pollution.mjs, pollution.html  le banc d'essai de la pollution (captures a
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
 src/demo/main.js              assemblage + interface
 src/rendu/                    la couche des jeux : l'interface de web_engine sur ce moteur (voir « Les jeux »)
-lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/ (tout le moteur), archipel/ (carte France en archipel, `ILES`), three/
+lib/                          la bibliothèque des jeux, assemblée par `npm run lib` (outils/lib.mjs) : rendu/, engine/ (tout le moteur), archipel/ (carte France en archipel, `ILES`), ville/ (simulation de ville), three/
 outils/jeu/                   maj-graphismes.sh et graphismes.yml, modèles pour les jeux
 ```
 
@@ -282,6 +284,41 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
   Avant / après les lots : Empire 2 325 → 385 appels, Gaule 756 → 212, moderne 516 → 282.
+
+## Simulation de ville (`src/ville/`)
+Les règles et la simulation d'un city builder à quartiers, sans rendu (elles tournent sous Node) ; leurs valeurs sont le **catalogue par
+défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les importe de sa copie de la bibliothèque : `graphismes/ville/…`.
+- `donnees.js` : le catalogue — `RES`, `DEMANDE`, `VOISINAGE`, `SENSIBILITE`, `NATURE_EFFACE`, `TYPES` (quartiers de base, `niveaux`, coûts,
+  emplois…), `CATEGORIES`, `ROUTE`, `ARRETS`, `FAMILLES`, `TECHS`, `BONUS_ILE`, `PROFILS`, `PROFIL_DE`, `OBJECTIFS`, `TRESOR_DEPART`, `FAILLITE`, `regler` ;
+- `specialites.js` : `specialitesDe(base)`, `specialite(base, id)`, `nouvelleSpecialite(base, id, def)` — la liste des spécialités est celle du
+  moteur : chacune y est déclarée **une seule fois, règles et dessin ensemble** (`src/engine/specialites/<famille>.js`, mode d'emploi :
+  `src/engine/specialites/LISEZMOI.md`) ;
+- `simulation.js` : `creerMonde`, `calculer`, `moisIle`, `avancer`, `sauver` / `charger`, les actions (`construire`, `ameliorer`, `specialiser`…),
+  l'IA, le commerce, les ferries, les trains ; il réexporte ce que le jeu appelle de `gestion.js` (budget, emprunts, `saison`, `soleil`,
+  `lumiere`, effets de la météo, événements, `normaliser`, `DIFFICULTES`) et d'`environnement.js` (air, eau, sols : `ENV`, `REJETS`, `CO2`,
+  `SOL`) ; `catastrophes.js` : éruption, raz-de-marée, crue, séisme, tornade.
+- **Modifier ou compléter le catalogue**, une fois, avant `creerMonde` (les modules sont partagés : le changement vaut pour toute la page) :
+  les objets et tableaux exportés se changent directement, les nombres seuls par `regler`, et une spécialité s'ajoute par `nouvelleSpecialite`
+  (la fonction `specialite` du moteur, à appeler avant de créer le moteur pour qu'elle soit dessinée) :
+  ```js
+  import { TYPES, TECHS, regler } from './graphismes/ville/donnees.js';
+  import { specialite, nouvelleSpecialite } from './graphismes/ville/specialites.js';
+  import { DIFFICULTES } from './graphismes/ville/gestion.js';
+  TYPES.industrie.cout = 3000;                                   // un chiffre
+  TECHS.push({ id: 'forage', nom: 'Forage profond', cout: 90, desc: 'Des usines plus lourdes.' }); // une technologie
+  specialite('industrie', 'chimie').entretien = 70;              // les chiffres d'une spécialité
+  nouvelleSpecialite('industrie', 'acierie', {                    // une spécialité : règles et dessin
+    nom: 'Aciérie', icone: '🔩', cout: 4000, entretien: 60, tech: 'forage', plus: 'Beaucoup de biens 📦.', moins: 'Pollue loin.',
+    effets: { emplois: 500, prod: { biens: 12 } }, voisinage: { pollution: [3, 2] }, profils: ['industrie'],
+    r: ['m:usine', 'e:industriel', 'm:usine'],
+  });
+  regler({ TRESOR_DEPART: 40000 }); DIFFICULTES.normal.tresor = 40000; // le trésor de départ (IA, puis joueur)
+  ```
+  Un nouveau type de quartier (`TYPES.mine = { nom, cat, genre, cout, entretien, … }`, voir le commentaire de `TYPES`) a ses règles tout de
+  suite ; son dessin `moderne_q_<type>` doit exister dans `QUARTIERS` (Quartiers.js), ou le jeu le dessine lui-même. Une partie sauvegardée
+  ne garde que les identifiants : changer des chiffres ne l'abîme pas, retirer un type ou une spécialité qu'elle utilise, si.
+- **Tests :** `node tests/ville/specialites.mjs [famille]` (format des règles de chaque spécialité), `simulation.test.mjs`, `gestion.test.mjs`,
+  `environnement.test.mjs` (dans `npm test`).
 
 ## Les jeux (`src/rendu/`, `lib/`)
 web_royaumes et web_power dessinent avec ce moteur. Ils parlaient à l'ancienne bibliothèque web_engine par ses modules
