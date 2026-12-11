@@ -273,6 +273,11 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 - **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes : une passe normales + profondeur de plus, ultra et haute), `ibl` (éclairage
   d'environnement, sauf en basse, qui garde la lumière d'hémisphère entière), `taps` (échantillons du filtrage des ombres : 16, 5 en basse ;
   fixé au chargement). Les motifs procéduraux des bâtiments, du bitume et de l'herbe sont de toutes les qualités.
+- **Réglages (`new Engine(el, { quality, reglages })`, `engine.setReglages`) :** un préréglage de `QUALITY` (basse, moyenne, haute, ultra,
+  ultra2k) et des surcharges clé par clé ; `engine.q` est le résultat. En plus des clés ci-dessus : `ssaa` (1, 1,5 ou 2 : le canevas est
+  rendu à ssaa × sa taille et réduit par le navigateur), `textures` (0, 1024, 2048), `details`, `eau`, `ciel` (0, 1, 2), `fpsMax` (0 libre,
+  30, 60). `setReglages({…})` change en cours de partie les clés de `EN_DIRECT` (dpr, ssaa, fpsMax, ombres, msaa, bloom, ao, rays, dof,
+  edges) ; les autres ne valent qu'au chargement. Test : `node tests/reglages.mjs`.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.
