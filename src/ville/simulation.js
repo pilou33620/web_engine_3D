@@ -11,6 +11,7 @@ import { catastrophes } from './catastrophes.js';
 import * as P from './politique.js'; // politique
 import * as Mil from './militaire.js'; // militaire
 import * as IA from './ia/index.js';
+import { attribuer } from './ia/dirigeants.js'; // ia
 export { coutDepollution, pollutionCases, environnementEn, etat as environnement, engrais } from './environnement.js';
 export { fixerBudget, emprunter, rembourser, offreEmprunt, plafondEmprunt, coutRemboursement, coutReparation, detteDe, serviceDe, efficacite, SERVICES, DIFFICULTES, CATASTROPHES } from './gestion.js';
 export { effetsMeteo, saison, SAISONS, recolte, soleil, lumiere } from './gestion.js';
@@ -78,13 +79,18 @@ export function creerMonde(carte, joueur, graine = 1, options = {}) {
       routes: [], trains: [], techs: [], rp: 0, recherche: null, touristes: 0, moisHeureux: 0, bilan: {}, finances: {} });
   });
   for (const a of m.iles) for (const b of m.iles) if (a.id < b.id) m.rel[cle(a.id, b.id)] = Math.round(-10 + alea(m) * 30);
+  attribuer(m); // ia (les dirigeants des îles IA, tirés au hasard de la graine)
   G.normaliser(m);
   for (const ile of m.iles) calculer(m, ile);
   return m;
 }
 /** La sauvegarde (sans la carte, refaite depuis le moteur au chargement). */
 export const sauver = (m) => JSON.stringify(m, (k, v) => (k.startsWith('_') ? undefined : v));
-export function charger(texte, carte) { const m = JSON.parse(texte); m.ferries ??= []; Object.defineProperty(m, 'carte', { value: carte, writable: true, enumerable: false }); G.normaliser(m); for (const ile of m.iles) calculer(m, ile); return m; }
+export function charger(texte, carte) {
+  const m = JSON.parse(texte); m.ferries ??= []; Object.defineProperty(m, 'carte', { value: carte, writable: true, enumerable: false }); G.normaliser(m);
+  attribuer(m); // ia (une sauvegarde d'avant n'a pas de dirigeants ; plan, voie et pensées viennent au fil des mois)
+  for (const ile of m.iles) calculer(m, ile); return m;
+}
 
 export const relation = (m, a, b) => m.rel[cle(a, b)] ?? 0;
 export const modRel = (m, a, b, d) => { const k = cle(a, b); m.rel[k] = clamp((m.rel[k] ?? 0) + d, -100, 100); };

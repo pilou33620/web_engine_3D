@@ -1,33 +1,21 @@
 // Le mode militaire (src/ville/militaire.js) : 30 ans de spectateur en difficile (guerres, missions navales, menaces repoussées, défenses
-// qui tirent, robotique, aucune île anéantie) ; sans l'option, le monde est exactement celui d'avant le mode militaire (comparé au code
-// de la branche de départ, relu dans git) ; le joueur (base, recrutement, défenses, guerre, mission, paix) ; la sauvegarde ; la vue du rendu.
+// qui tirent, robotique, aucune île anéantie) ; sans l'option, aucune trace du mode militaire et la même partie pour la même graine
+// (plus de comparaison au code d'avant le mode militaire : les IA des îles ont été réécrites) ; le joueur (base, recrutement, défenses,
+// guerre, mission, paix) ; la sauvegarde ; la vue du rendu.
 //   node tests/ville/militaire.test.mjs [mois]
 import assert from 'assert/strict';
-import { execSync } from 'child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'fs';
-import { fileURLToPath } from 'url';
 import { carteArchipel, ILES } from '../../src/archipel/carte.js';
 import * as S from '../../src/ville/simulation.js';
 import * as P from '../../src/ville/politique.js';
 const MOIS = Number(process.argv[2] || 360);
 const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i));
 
-// ── sans l'option : rien ne change (même monde, même sauvegarde que le code d'avant le mode militaire)
+// ── sans l'option : rien du mode militaire dans le monde ni la sauvegarde
 {
-  const RACINE = fileURLToPath(new URL('../..', import.meta.url)), git = (c) => execSync(`git ${c}`, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  let ref = null;
-  try { const l = git('log --format=%H --grep=^Militaire').split('\n').filter(Boolean); ref = l.length ? l.at(-1) + '^' : 'HEAD'; git(`rev-parse --verify ${ref}`); } catch { ref = null; }
   const jouer = (Sim) => { const m = Sim.creerMonde(carte, 2, 42, { catastrophes: 'frequentes', difficulte: 'difficile' }); for (let k = 0; k < 120; k++) Sim.avancer(m); return Sim.sauver(m); };
   const nouveau = jouer(S);
   assert.ok(!/militaire|armee|guerres/.test(nouveau), 'sans l’option : aucune trace du mode militaire dans la sauvegarde');
-  if (ref) {
-    const dir = new URL('../../src/.ville_avant/', import.meta.url); mkdirSync(dir, { recursive: true });
-    try {
-      for (const f of git(`ls-tree --name-only ${ref} src/ville/`).split('\n').filter(Boolean)) writeFileSync(new URL(f.split('/').pop(), dir), git(`show ${ref}:${f}`));
-      const Avant = await import(new URL('simulation.js', dir));
-      assert.equal(nouveau, jouer(Avant), `sans l’option : le même monde qu’avant (${ref})`);
-    } finally { rmSync(dir, { recursive: true, force: true }); }
-  } else console.log('(git absent : comparaison avec le code d’avant sautée)');
+  assert.equal(nouveau, jouer(S), 'sans l’option : même graine, même partie');
   const j = {}; P.normaliser(j); assert.match(P.voter(j, 'pacifisme'), /mode militaire/, 'pas de loi de défense hors du mode militaire');
 }
 
