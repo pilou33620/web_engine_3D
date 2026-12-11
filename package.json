@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "esbuild src/demo/main.js --bundle --format=iife --minify --outfile=js/hexa.js && esbuild src/demo/quartiers.js --bundle --format=iife --minify --outfile=js/quartiers.js",
-    "test": "node tests/ville/spectateur.test.mjs && node tests/ville/politique.test.mjs && node tests/ville/specialites.mjs && node tests/ville/simulation.test.mjs && node tests/ville/gestion.test.mjs && node tests/ville/environnement.test.mjs && node tests/reglages.mjs && node tests/jeux.mjs && node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs && node tests/quartiers.mjs && node tests/contenu.mjs && node tests/vie.mjs && node tests/routes.mjs && node tests/textures.mjs && node tests/eau.mjs && node tests/scene.mjs",
+    "test": "node tests/ville/militaire.test.mjs && node tests/ville/spectateur.test.mjs && node tests/ville/politique.test.mjs && node tests/ville/specialites.mjs && node tests/ville/simulation.test.mjs && node tests/ville/gestion.test.mjs && node tests/ville/environnement.test.mjs && node tests/reglages.mjs && node tests/jeux.mjs && node tests/epoques.mjs && node tests/camera.mjs && node tests/audit.mjs && node tests/quartiers.mjs && node tests/contenu.mjs && node tests/vie.mjs && node tests/routes.mjs && node tests/textures.mjs && node tests/eau.mjs && node tests/scene.mjs",
     "lib": "node outils/lib.mjs"
   },
   "keywords": [],
