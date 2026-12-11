@@ -47,8 +47,10 @@ src/engine/                   le moteur (réutilisable)
   Anciens.js     monde vivant des époques passées, dessiné et animé par ce moteur : remparts, fort assiégé, flottes, agents, tours de défense, événements
   InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
+  Ville.js       la scène prête à l'emploi d'un city builder (creerVille) et l'API des quartiers (e.ville)
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
+tests/scene.mjs               creerVille et l'API des quartiers (npm test)
 tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
 tests/pollution.mjs, pollution.html  le banc d'essai de la pollution (captures avant / après)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
@@ -75,6 +77,34 @@ e.on('tap', ({ x, y }) => console.log(e.pickCell(x, y)));
 e.start();
 ```
 Un nouveau bâtiment = une fonction dans `MODELS` (models.js) + une ligne dans `CATALOG` (Buildings.js).
+
+### Une ville prête à l'emploi (`Ville.js`)
+`creerVille(el, grille, options)` monte en une ligne la scène de Cités de l'archipel (météo, ambiance, terrain, fleuves, végétation,
+quartiers, routes, rails et trams, véhicules, liaisons, vie des quartiers, pollution, ferries, catastrophes, nuages, horizon…) sur la
+grille donnée et démarre le moteur. `options` : celles de `new Engine` (`quality`, `reglages`, `contenu` — `'quartiers'` par défaut),
+plus `graine` (le décor). Puis `e.ville` pose les quartiers sans connaître le catalogue (`moderne_q_<id>`, combinaisons de spécialités, `ETATS`) :
+
+| Méthode | Effet |
+|---|---|
+| `poser(cell, base, { etat = 'niveau1', specialites = [], animer = true })` | pose (ou remplace) le quartier `base` (`'residentiel'`, `'port'`… de `QUARTIERS`) ; déjà là, change seulement son état. Une spécialité sans dessin donne le quartier de base, un quartier sans dessin un champ. Rend le bâtiment |
+| `retirer(cell)` | retire le quartier ; la nature repousse (sauf sous une route) |
+| `quartier(cell)` | `{ base, specialites, etat }` ou `null` |
+| `niveau(cell, n)`, `etat(cell, etat)` | niveau 1 à 3 ; état `'niveau1'`…`'niveau3'`, `'chantier'`, `'ruine'`, `'friche'` |
+| `ajouterSpecialite(cell, id)`, `retirerSpecialite(cell, id)` | change le modèle (deux spécialités au plus sont dessinées) |
+| `evenement(type, cell)` | `'match'`, `'marche'`, `'cortege'`, `'lancement'` (sans case : le premier quartier qui convient) |
+| `route(cell, oui = true)` | pose ou retire une route (case défrichée, ou rendue à la nature) |
+| `refaire()` | refait tout de suite le feuillage et les routes changés (sinon fait à l'image suivante) |
+| `rng` | le hasard des arbres qui repoussent (`makeRng`), à remplacer par celui du jeu |
+
+```js
+import { creerVille, generateMap } from './lib/engine/index.js';
+const e = creerVille(document.getElementById('app'), generateMap({ seed: 'mon-jeu', radius: 20 }), { quality: 'haute' });
+const c = e.grid.cells.find(c => c.h > 0.1 && c.h < 0.5);
+e.ville.poser(c, 'residentiel');               // niveau 1, il « pousse »
+e.ville.niveau(c, 3); e.ville.ajouterSpecialite(c, 'ecole');
+e.ville.etat(c, 'ruine'); e.ville.retirer(c);
+```
+Test : `tests/scene.mjs` (npm test).
 
 ### Quartiers modernes des jeux de gestion
 En plus des 19 quartiers à la Civilization VI, l'époque moderne a 13 quartiers pour les city builders (web_cites) : `centrale` (thermique), `eolien`, `solaire`, `nucleaire`, `dechets` (incinération, tri, déchèterie, compost), `dessalement` (côte), `epuration`, `hopital`, `securite` (police et pompiers), `tourisme` (station balnéaire, côte), `vignoble` (rangs de vigne et chai), `electronique`, `chimie` — au catalogue `moderne_q_<id>`, avec leurs niveaux, chantiers, ruines et friches, et leur icône dans la vue « carte ».
