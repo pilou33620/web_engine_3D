@@ -43,7 +43,7 @@ for (const g of [1, 2, 3]) {
   const vus = new Set(), fer = new Set(), nC = {}, nF = {};
   for (let k = 0; k < MOIS; k++) {
     const avant = { ...m.embargos }; S.avancer(m);
-    for (const c of m.contrats) if (!vus.has(c.id)) { vus.add(c.id); for (const id of [c.de, c.vers]) nC[id] = (nC[id] || 0) + 1; }
+    for (const c of m.contrats) if (!c.crise) for (const id of [c.de, c.vers]) nC[id] = (nC[id] || 0) + 1 / MOIS; // (contrats en cours en moyenne : un contrat de 24 mois compte autant que deux de 12 ; sans les contrats courts de la crise)
     for (const f of m.ferries) if (!fer.has(f)) { fer.add(f); for (const id of f.split('|')) nF[id] = (nF[id] || 0) + 1; }
     for (const x in m.embargos) if (m.embargos[x] > 0 && !(avant[x] > 0) && !x.split('|').includes('0')) embIA++;
     alliances = Math.max(alliances, m.alliances.length);

@@ -49,7 +49,7 @@ function contratCourt(m, ile, res) {
   const v = m.iles.filter(i => i !== ile && i.bilan?.[res]?.solde > qte && !embargo(m, i.id, ile.id) && relation(m, i.id, ile.id) > -30 && !transport(m, i.id, ile.id, res).raison)
     .sort((a, b) => transport(m, a.id, ile.id, res).cout - transport(m, b.id, ile.id, res).cout)[0];
   if (!v || !peutDepenser(m, ile, transport(m, v.id, ile.id, res).cout + qte * 2 * RES[res].prix)) return;
-  signer(m, { de: v.id, vers: ile.id, res, qte, prix: prixIA(m, v, ile, res).vend, mois: 2 }, ile.id);
+  signer(m, { de: v.id, vers: ile.id, res, qte, prix: prixIA(m, v, ile, res).vend, mois: 2, crise: true }, ile.id);
   penser(m, ile, 'crise', `Canicule annoncée : contrat court de ${qte} ${RES[res].icone} avec ${v.nom}`);
 }
 /** La case de police-pompiers qui couvre le plus de quartiers encore peu protégés (collée à la ville). */

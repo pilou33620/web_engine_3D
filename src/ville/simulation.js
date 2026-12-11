@@ -377,7 +377,7 @@ export function evaluer(m, ia, c) {
 export function signer(m, c, payeLien) {
   const tr = transport(m, c.de, c.vers, c.res);
   if (tr.cout) { m.iles[payeLien].tresor -= tr.cout; m.liens.push(`${cle(c.de, c.vers)}|${c.res}`); }
-  const k = { id: m.idc++, de: c.de, vers: c.vers, res: c.res, qte: Math.round(c.qte), prix: c.prix, mois: c.mois };
+  const k = { id: m.idc++, de: c.de, vers: c.vers, res: c.res, qte: Math.round(c.qte), prix: c.prix, mois: c.mois, ...(c.crise && { crise: true }) }; // ia (contrat court de la Gestion de crise)
   m.contrats.push(k); modRel(m, c.de, c.vers, 3);
   for (const ile of [m.iles[c.de], m.iles[c.vers]]) calculer(m, ile);
   return k;
