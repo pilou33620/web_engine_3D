@@ -116,7 +116,7 @@ for (const graine of [1, 2, 3]) {
   assert.ok(f.iles[0].tresor > n.iles[0].tresor && n.iles[0].tresor > d.iles[0].tresor, 'le joueur garde son trésor selon la difficulté');
   assert.equal(G.offreEmprunt(f, f.iles[2], 10000, 24).taux, G.offreEmprunt(d, d.iles[2], 10000, 24).taux, 'IA : même taux');
   assert.ok(G.plafondEmprunt(f, f.iles[0]) > G.plafondEmprunt(d, d.iles[0]), 'joueur : plafond selon la difficulté');
-  for (const k of Object.keys(G.DIFFICULTES)) assert.ok(G.DIFFICULTES[k].tresorIA === 1 && G.DIFFICULTES[k].rivalite === 0 && !('pause' in G.DIFFICULTES[k]), k);
+  for (const k of Object.keys(G.DIFFICULTES)) assert.ok(!('tresorIA' in G.DIFFICULTES[k]) && !('rivalite' in G.DIFFICULTES[k]) && !('pause' in G.DIFFICULTES[k]), k);
   attribuer(f); f.mois = 8; const i = f.iles[1]; i.tresor = 30000; assert.equal(T.tresorier(f, i), true, 'facile : un mois de pause sur 4');
   attribuer(n); n.mois = 8; n.iles[1].tresor = 30000; assert.equal(T.tresorier(n, n.iles[1]), false, 'normal : pas de pause');
   console.log('OK  difficulté sans bonus caché');

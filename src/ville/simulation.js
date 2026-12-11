@@ -76,8 +76,8 @@ export function creerMonde(carte, joueur, graine = 1, options = {}) {
   Object.defineProperty(m, 'carte', { value: carte, writable: true, enumerable: false });
   carte.iles.forEach((v, id) => {
     const ia = id !== joueur;
-    m.iles.push({ id, nom: v.nom, ia, profil: ia ? PROFIL_DE[v.nom] || 'industrie' : null, rivalite: ia ? clamp(0.2 + alea(m) * 0.7 + D.rivalite, 0, 1) : 0,
-      tresor: ia ? Math.round(TRESOR_DEPART * D.tresorIA) : D.tresor, taux: 10, pop: 600, bonheur: 60, quartiers: [{ type: 'centre', c: v.centre, niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }],
+    m.iles.push({ id, nom: v.nom, ia, profil: ia ? PROFIL_DE[v.nom] || 'industrie' : null, rivalite: ia ? clamp(0.2 + alea(m) * 0.7, 0, 1) : 0, // ia (plus de rivalité selon la difficulté)
+      tresor: ia ? TRESOR_DEPART : D.tresor, taux: 10, pop: 600, bonheur: 60, quartiers: [{ type: 'centre', c: v.centre, niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }],
       routes: [], trains: [], techs: [], rp: 0, recherche: null, touristes: 0, moisHeureux: 0, bilan: {}, finances: {} });
   });
   for (const a of m.iles) for (const b of m.iles) if (a.id < b.id) m.rel[cle(a.id, b.id)] = Math.round(-10 + alea(m) * 30);

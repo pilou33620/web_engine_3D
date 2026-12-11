@@ -13,11 +13,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Les aides du joueur et le monde : tresor : trésor de départ du joueur · freq / force : fréquence et gravité des événements (toutes les îles) ·
  *  taux : base du taux d'emprunt du joueur (%) · plafond : multiplicateur de son plafond d'emprunt. Les IA n'ont plus de bonus caché :
  *  leur difficulté passe par reglages(m) (ia/dirigeants.js : hasard, horizon, actions, agressivité, adaptation, mois de pause) et leurs
- *  emprunts suivent le niveau normal. tresorIA et rivalite restent neutres tant que simulation.js (création du monde) les lit. */
+ *  emprunts suivent le niveau normal. */
 export const DIFFICULTES = {
-  facile: { nom: 'Facile', tresor: 40000, tresorIA: 1, rivalite: 0, freq: 0.5, force: 0.7, taux: 2, plafond: 1.5 },
-  normal: { nom: 'Normal', tresor: TRESOR_DEPART, tresorIA: 1, rivalite: 0, freq: 1, force: 1, taux: 3, plafond: 1 },
-  difficile: { nom: 'Difficile', tresor: 15000, tresorIA: 1, rivalite: 0, freq: 1.6, force: 1.4, taux: 4.5, plafond: 0.7 },
+  facile: { nom: 'Facile', tresor: 40000, freq: 0.5, force: 0.7, taux: 2, plafond: 1.5 },
+  normal: { nom: 'Normal', tresor: TRESOR_DEPART, freq: 1, force: 1, taux: 3, plafond: 1 },
+  difficile: { nom: 'Difficile', tresor: 15000, freq: 1.6, force: 1.4, taux: 4.5, plafond: 0.7 },
 };
 export const difficulte = (m) => DIFFICULTES[m.difficulte] || DIFFICULTES.normal;
 /** Les catastrophes naturelles (catastrophes.js), choisies au début de la partie : freq multiplie leur fréquence (0 : jamais). */
