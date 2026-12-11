@@ -2,6 +2,7 @@
 //   lib/rendu/   la couche des jeux (src/rendu : l'interface de web_engine sur le moteur 3D), avec rendu.css, img/ et icons/
 //   lib/engine/  tout le moteur (src/engine), pour les jeux qui l'utilisent directement
 //   lib/archipel/ la carte « France en archipel » (src/archipel)
+//   lib/ville/   la simulation de ville (src/ville) : règles des quartiers, spécialités, économie, saisons, politique
 //   lib/three/   three.js (three.module.js, three.core.js, addons/utils/BufferGeometryUtils.js) et les modules d'exemples
 //                qu'importe le moteur (post-traitements), sous examples/jsm/
 // Les imports « three » et « three/examples/jsm/… » deviennent des chemins relatifs : la page n'a pas besoin d'importmap.
@@ -20,6 +21,7 @@ function cible(src) {
   if (src.startsWith(join(SRC, 'rendu'))) return join(LIB, 'rendu', relative(join(SRC, 'rendu'), src));
   if (src.startsWith(join(SRC, 'engine'))) return join(LIB, 'engine', relative(join(SRC, 'engine'), src));
   if (src.startsWith(join(SRC, 'archipel'))) return join(LIB, 'archipel', relative(join(SRC, 'archipel'), src));
+  if (src.startsWith(join(SRC, 'ville'))) return join(LIB, 'ville', relative(join(SRC, 'ville'), src));
   if (src.startsWith(join(THREE, 'examples/jsm'))) return join(LIB, 'three/examples/jsm', relative(join(THREE, 'examples/jsm'), src));
   if (src.startsWith(join(THREE, 'build'))) return join(LIB, 'three', relative(join(THREE, 'build'), src));
   throw new Error('hors de la bibliothèque : ' + src);
@@ -40,7 +42,7 @@ function copier(src) {
   });
   mkdirSync(dirname(dst), { recursive: true }); writeFileSync(dst, code);
 }
-for (const d of ['rendu', 'engine', 'archipel']) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
+for (const d of ['rendu', 'engine', 'archipel', 'ville'].filter(d => existsSync(join(SRC, d)))) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
 for (const f of ['rendu.css', 'img', 'icons']) cpSync(join(SRC, 'rendu', f), join(LIB, 'rendu', f), { recursive: true });
 copier(join(THREE, 'build/three.module.js'));
 copier(join(THREE, 'examples/jsm/utils/BufferGeometryUtils.js'));
