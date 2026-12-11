@@ -42,7 +42,7 @@ function copier(src) {
   });
   mkdirSync(dirname(dst), { recursive: true }); writeFileSync(dst, code);
 }
-for (const d of ['rendu', 'engine', 'archipel', 'ville'].filter(d => existsSync(join(SRC, d)))) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
+for (const d of ['rendu', 'engine', 'archipel', 'ville', 'ville/ia'].filter(d => existsSync(join(SRC, d)))) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
 for (const f of ['rendu.css', 'img', 'icons']) cpSync(join(SRC, 'rendu', f), join(LIB, 'rendu', f), { recursive: true });
 copier(join(THREE, 'build/three.module.js'));
 copier(join(THREE, 'examples/jsm/utils/BufferGeometryUtils.js'));
