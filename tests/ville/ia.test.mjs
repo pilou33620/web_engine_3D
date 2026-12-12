@@ -10,6 +10,8 @@ import { choixBatisseur } from '../../src/ville/ia/batisseur.js';
 import { agenda, phraseAgenda } from '../../src/ville/ia/stratege.js';
 import { zonePlan } from '../../src/ville/ia/urbaniste.js';
 import { CLES } from '../../src/ville/ia/dirigeants.js';
+import { conseils } from '../../src/ville/ia/conseiller.js';
+import { RES } from '../../src/ville/donnees.js';
 const MOIS = Number(process.argv[2] || 120);
 const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i)), C = carte.cases;
 const REFERENCE = { 1: 27611, 2: 31304, 3: 26230 }; // (l'ancienne IA, mesurée avant la réécriture)
@@ -25,7 +27,13 @@ const monde = (g) => S.creerMonde(carte, 0, g, { catastrophes: 'normales' });
 const parCle = {}, mondes = {};
 for (const g of [1, 2, 3]) {
   const t0 = process.cpuUsage(), m = monde(g); // (temps de calcul : la machine peut être chargée par d'autres)
-  for (let k = 0; k < MOIS; k++) S.avancer(m);
+  const aides = new Set();
+  for (let k = 0; k < MOIS; k++) {
+    const avant = new Set(m.contrats.map(c => c.id)); S.avancer(m);
+    assert.ok(m.contrats.every(c => c.qte > 0), `graine ${g} mois ${m.mois} : aucun contrat de quantité ≤ 0`);
+    for (const c of m.contrats) if (!avant.has(c.id) && !c.crise && c.mois === 6 && c.prix === RES[c.res].prix) aides.add(c.id); // (l'aide après une catastrophe)
+    const l = m.contrats.filter(c => aides.has(c.id)).map(c => `${c.de}>${c.vers}>${c.res}`); assert.equal(new Set(l).size, l.length, `graine ${g} mois ${m.mois} : une aide à la fois`);
+  }
   const u = process.cpuUsage(t0), s = (u.user + u.system) / 1e6, ia = m.iles.filter(i => i.ia), pop = ia.reduce((x, i) => x + i.pop, 0) / ia.length;
   console.log(`graine ${g} : ${Math.round(pop)} hab. en moyenne (ancienne IA ${REFERENCE[g]}), ${s.toFixed(1)} s de calcul ; ` + ia.map(i => `${i.nom} (${i.dirigeant.cle}) ${i.pop} ☺${Math.round(i.bonheur)}`).join(', '));
   for (const i of ia) for (const v of [i.pop, i.tresor, i.bonheur]) assert.ok(Number.isFinite(v), `${i.nom} : nombre fini`);
@@ -86,5 +94,15 @@ assert.equal(Object.keys(cases).sort((a, b) => cases[b] - cases[a])[0], 'pionnie
   assert.ok(m3.iles.filter(i => i.ia).every(i => CLES.includes(i.dirigeant?.cle)), 'sauvegarde d’avant : des dirigeants');
   for (let k = 0; k < 3; k++) S.avancer(m3);
   assert.ok(m3.iles.filter(i => i.ia).every(i => i.plan && i.voie), 'sauvegarde d’avant : plan et voie au fil des mois');
+}
+// le conseiller : un libellé par action, pas de vente au-dessus du prix d'achat de l'IA
+{
+  const x = mondes[3], J = 2, j = x.iles[J]; x.joueur = J; j.ia = false; for (const k of ['dirigeant', 'prio', 'plan', 'etatMajor', 'pensees', 'voie', 'specIA']) delete j[k]; j.profil = null;
+  for (const c of [...j.routes]) S.demolir(x, j, c); for (const q of j.quartiers.filter(q => ['transports', 'gare', 'aerodrome'].includes(q.type))) S.demolir(x, j, q.c); // (les routes saturent : des arrêts conseillés)
+  for (const q of j.quartiers) delete q.arret; S.calculer(x, j);
+  for (const i of x.iles) if (i !== j) x.rel[S.cle(J, i.id)] = -25; // (relations froides : le joueur vendeur demanderait plus que l'IA ne paie)
+  const l = CLES.flatMap(st => conseils(x, j, st));
+  assert.ok(l.every(c => c.texte !== c.action?.action), 'chaque conseil a son libellé : ' + l.map(c => c.texte).join(' / '));
+  assert.ok(l.every(c => c.action?.action !== 'contrat' || c.action.de !== J || c.action.prix <= S.prixIA(x, x.iles[c.action.vers], j, c.action.res).achete), 'le conseiller ne vend pas au-dessus du prix d’achat de l’IA');
 }
 console.log('OK  ia');
