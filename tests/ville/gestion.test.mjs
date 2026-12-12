@@ -43,6 +43,7 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   assert.ok(cout > p.reste, 'pénalité'); assert.equal(S.rembourser(m, j, p.id), ''); assert.equal(j.tresor, t0 - cout); assert.equal(j.prets.length, 0);
   S.avancer(m); assert.equal(j.finances.emprunts, 0);
   j.tresor = -5000; j.prets.push({ id: 1, montant: 40000, reste: 40000, taux: 5, mensualite: 800, mois: 60, debut: 0 }); S.avancer(m);
+  assert.ok(!m.faillite && /Au bord de la faillite/.test(m.journal[0].texte), 'faillite : d’abord l’alerte (un mois pour réagir)'); S.avancer(m);
   assert.ok(m.faillite, 'faillite : trésor dans le rouge et dette trop lourde');
 }
 // 3. événements : tempête, crue (annoncées, puis subies), canicule, grève ; réparation
@@ -180,6 +181,29 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   // l'hôpital : les blessés coûtent moitié moins de bonheur
   const mh = monde(6), jh = mh.iles[0]; jh.bonheur = 60; G.blesses(mh, N, jh, 4, 'seisme'); const sans = 60 - jh.bonheur;
   actif(jh, 'hopital', cs[9].i); jh.bonheur = 60; G.blesses(mh, N, jh, 4, 'seisme'); assert.equal(60 - jh.bonheur, sans / 2, 'hôpital : moins de bonheur perdu');
+}
+// les réglages de la revue d'équilibrage : difficulté, faillite, objectifs, classement, plafond, budgets, saisons, fusion
+{
+  const D = await import('../../src/ville/donnees.js'), SP = await import('../../src/ville/specialites.js'), O = (id) => D.OBJECTIFS.find(o => o.id === id).test;
+  assert.equal(monde(7, { difficulte: 'difficile' }).iles[0].tresor, 20000, 'difficile : 20 000 € au départ');
+  const m = monde(), j = m.iles[0]; j.tresor = -4000; for (let k = 0; k < 5; k++) { j.tresor = Math.min(j.tresor, -1000); S.avancer(m); }
+  assert.equal(m.journal.filter(x => /dans le rouge depuis 3 mois/.test(x.texte)).length, 1, 'alerte : une fois, au 3e mois dans le rouge');
+  m.objectifs = D.OBJECTIFS.map(o => o.id); m.faillite = true; S.avancer(m); assert.ok(!m.victoire, 'après la faillite, plus de victoire');
+  j.tresor = 300000; j.prets = [{ id: 9, montant: 50000, reste: 60000, taux: 5, mensualite: 900, mois: 60, debut: 0 }];
+  assert.ok(!O('tresor')(m, j) && (j.prets = [], O('tresor')(m, j)), 'objectif trésor : net des emprunts, 250 000 €');
+  for (const i of m.iles) i.pop = 0; j.pop = 9000; m.mois = 119; assert.ok(!O('premier')(m, j) && O('premier')({ ...m, mois: 120 }, j), 'île la plus peuplée : à partir du mois 120');
+  const heureux = (pop) => { j.pop = pop; j.bonheur = 200; j.moisHeureux = 0; /* (200 : encore au-dessus de 75 après le mois) */ S.avancer(m); return j.moisHeureux; }; assert.ok(heureux(20000) === 1 && heureux(9000) === 0, 'bonheur : mois heureux seulement avec 15 000 habitants');
+  m.iles[1].pop = 9000; m.iles[1].tresor = 0; m.iles[2].pop = 5000; m.iles[2].tresor = 150000; const c = S.classement(m); assert.ok(c.indexOf(m.iles[1]) < c.indexOf(m.iles[2]), 'classement : pop + trésor / 40');
+  const k = m.iles[3]; k.pop = 10000; k.finances = {}; assert.equal(S.plafondEmprunt(m, k), 25000, 'plafond : 15 000 + pop + recettes × 2');
+  const mc = monde(); mc.catastrophes = 'normales'; const tornade = (mois) => { mc.mois = mois; mc.iles[0].calme = 0; mc.alertes = []; catastrophes(mc, () => 0.01, () => {}); return mc.iles[0].calme > mois; };
+  assert.ok(!tornade(2) && tornade(3), 'catastrophes : saison du mois qui commence (avril = mois 3, tornades)');
+  const f = SP.specialite('energie', 'fusion'); assert.ok(f.tech === 'fusion' && f.effets.prod.elec > SP.specialite('energie', 'nucleaire').effets.prod.elec && !f.voisinage, 'la Fusion débloque une centrale propre');
+}
+{ // budget santé à 150 % : une case de portée de plus
+  const m = monde(), j = m.iles[0]; j.tresor = 1e6; const hop = poser(m, j, 'hopital', libres(m, j.quartiers[0].c)[0]);
+  const loin = C.find(c => c.ile === 0 && c.sol && !S.quartierEn(m, c.i) && S.dist(c, C[hop.c]) === 4), res = poser(m, j, 'residentiel', loin.i); m._occ = null;
+  S.calculer(m, j); const a = res.recu.sante || 0; S.fixerBudget(j, 'sante', 1.5); S.calculer(m, j);
+  assert.ok(!a && res.recu.sante > 0, 'budget à 150 % : la santé porte une case plus loin');
 }
 console.log('OK  gestion');
 

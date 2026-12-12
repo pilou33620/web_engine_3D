@@ -565,8 +565,14 @@ export function avancer(m) {
   const j = m.iles[m.joueur];
   if (!j) { for (const i of m.iles) { const f = G.enFaillite(i); if (f && !i.faillite) noter(m, `Faillite : ${i.nom} croule sous les dettes`, 'mal', i.id); i.faillite = f; } return; } // (spectateur : ni objectifs ni fin de partie)
   for (const o of OBJECTIFS) if (!m.objectifs.includes(o.id) && o.test(m, j)) { m.objectifs.push(o.id); noter(m, `Objectif atteint : ${o.nom}`, 'bon'); }
-  if (!m.victoire && m.objectifs.length === OBJECTIFS.length) { m.victoire = true; noter(m, 'Tous les objectifs sont atteints : victoire !', 'bon'); }
-  if (!m.faillite && G.enFaillite(j)) { m.faillite = true; noter(m, 'Faillite : la dette est trop lourde.', 'mal'); }
+  if (!m.victoire && !m.faillite && m.objectifs.length === OBJECTIFS.length) { m.victoire = true; noter(m, 'Tous les objectifs sont atteints : victoire !', 'bon'); }
+  // la faillite (défaite, puis bac à sable) et ses alertes, chacune une fois : 3 mois dans le rouge ; à moins de 5 000 € du trésor qui la déclenche
+  const seuil = Math.min(0, FAILLITE + G.detteDe(j)), bord = j.tresor < seuil - FAILLITE / 2; // (enFaillite : trésor sous 0 et sous FAILLITE + dette)
+  j.moisRouge = j.tresor < 0 ? (j.moisRouge || 0) + 1 : 0;
+  if (!m.faillite && j.moisRouge === 3) noter(m, `⚠️ Trésor dans le rouge depuis 3 mois : la faillite tombe s’il passe sous ${fmtE(seuil)} € (${fmtE(FAILLITE)} € dette comprise)`, 'mal');
+  if (!m.faillite && bord && !j.auBord) noter(m, `⚠️ Au bord de la faillite : trésor ${fmtE(j.tresor)} €, la faillite tombe sous ${fmtE(seuil)} €`, 'mal');
+  const averti = j.auBord; j.auBord = bord || (j.auBord && j.tresor < seuil - FAILLITE); // (réarmée une fois revenu à 10 000 € du seuil)
+  if (!m.faillite && averti && G.enFaillite(j)) { m.faillite = true; noter(m, 'Faillite : la dette est trop lourde, la partie est perdue (vous pouvez continuer en bac à sable).', 'mal'); } // (averti le mois d'avant : un mois pour réagir, même après une grosse dépense)
 }
 
 function tourisme(m) {
@@ -600,7 +606,7 @@ function moisIle(m, ile) {
   const cible = 52 + clamp(t.cadreHabitat * 1.2, -25, 25) + loisir - (ile.taux - 8) * 2.5 - (1 - Math.min(1, r.elec)) * 40 - (1 - Math.min(1, r.eau)) * 40
     - (1 - Math.min(1, r.dechets)) * 25 - t.chomage * 35 - congestion + (t.satisf - 0.6) * 12 + (ile.bonus.bonheur || 0) + 3 * t.educ.soin; // (un hôpital à portée rassure)
   ile.bonheur = Math.round((ile.bonheur + (clamp(cible, 0, 100) - ile.bonheur) * 0.25) * 10) / 10;
-  ile.moisHeureux = ile.bonheur >= 75 ? ile.moisHeureux + 1 : 0;
+  ile.moisHeureux = ile.bonheur >= 75 && ile.pop >= 15000 ? ile.moisHeureux + 1 : 0; // (l'objectif bonheur : une vraie ville, pas un village heureux)
   // la population
   const f = clamp(0.35 + ile.bonheur / 90, 0.35, 1.1), cpop = Math.min(t.logement * f, t.emplois * 2.2 + 1500);
   ile.pop = Math.max(0, Math.round(ile.pop + (cpop - ile.pop) * 0.15));
@@ -632,7 +638,7 @@ function moisIle(m, ile) {
 // ── Les îles IA (ia/) ────────────────────────────────────────
 
 /** Le classement de l'archipel. */
-export const classement = (m) => [...m.iles].sort((a, b) => b.pop + b.tresor / 4 + 10 * (b.armee?.puissance || 0) - (a.pop + a.tresor / 4 + 10 * (a.armee?.puissance || 0))); // militaire (la puissance)
+export const classement = (m) => [...m.iles].sort((a, b) => b.pop + b.tresor / 40 + 10 * (b.armee?.puissance || 0) - (a.pop + a.tresor / 40 + 10 * (a.armee?.puissance || 0))); // militaire (la puissance)
 
 // ── Le mode militaire : les actions du joueur (militaire.js), puis le bilan des îles touchées ─ // militaire
 const ctxMil = (m) => ({ A: () => alea(m), N: (texte, genre, ile) => noter(m, texte, genre, ile), modRel: (a, b, d) => modRel(m, a, b, d), relation: (a, b) => relation(m, a, b),
