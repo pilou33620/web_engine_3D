@@ -95,7 +95,7 @@ export function plafondEmprunt(m, ile) {
 /** L'offre de la banque pour montant € sur mois mois : { taux (annuel, %), mensualite, total, plafond, raison ('' si accordé) }. */
 export function offreEmprunt(m, ile, montant, mois) {
   const dette = detteDe(ile), plafond = plafondEmprunt(m, ile), net = soldeMensuel(ile);
-  const raison = !(montant >= 5000 && montant <= 50000) ? 'Le montant va de 5 000 à 50 000 €'
+  const raison = !(Number.isFinite(montant) && montant >= 5000 && montant <= 50000) ? 'Le montant va de 5 000 à 50 000 €'
     : !(mois >= 12 && mois <= 120 && Number.isInteger(mois)) ? 'La durée va de 12 à 120 mois'
     : ile.tresor < FAILLITE / 2 ? 'Les banques ne prêtent plus à une île au bord de la faillite'
     : dette + montant > plafond ? `Plafond atteint : ${Math.max(0, plafond - dette)} € empruntables au plus` : '';

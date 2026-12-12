@@ -284,3 +284,23 @@ console.log('OK  simulation');
   assert.deepEqual(S.charger(S.sauver(m), carte).iles[0].mandat, j.mandat, 'mandat sauvegardé');
   console.log(`OK  politique : lois ${j.lois.join(', ')} ${-libre.iles[0].finances.lois} €/mois, élection perdue (${j.mandat.score} %) : impôts ${libre.iles[0].finances.impots} → ${j.finances.impots} €`);
 }
+// les contrats et les actions : garde-fous (une assertion par correction)
+{
+  const m = S.creerMonde(carte, 0, 42), j = m.iles[0], ia = m.iles[1], solde = (i, r, s) => { i.bilan[r].solde = s; }; j.tresor = ia.tresor = 1e6; ia.dirigeant = { cle: 'marchand', genes: { commerce: 0.95, agressivite: 0.15 } };
+  solde(j, 'elec', 0); solde(ia, 'elec', -50);
+  assert.match(S.proposer(m, { de: 0, vers: 1, res: 'elec', qte: 10, prix: S.prixIA(m, ia, j, 'elec').achete, mois: 12 }).raison, /surplus/, 'on ne vend pas ce qu’on ne produit pas');
+  solde(ia, 'eau', 50); const t0 = j.tresor, i0 = ia.tresor, o = S.proposer(m, { de: 1, vers: 0, res: 'eau', qte: 10, prix: 0.1, mois: 12 }).contreOffre;
+  assert.ok(o && S.accepterProposition(m, o.id) === '' && j.tresor === t0 - S.coutLien(m, 0, 1) && ia.tresor === i0, `contre-offre : le câble reste payé par le joueur (${t0} → ${j.tresor}, IA ${i0} → ${ia.tresor})`);
+  const r0 = S.relation(m, 0, 1); S.signer(m, { de: 1, vers: 0, res: 'eau', qte: 1, prix: 1, mois: 6 }, 0); assert.equal(S.relation(m, 0, 1), r0, 'un 2e contrat avec la même île ne rapporte pas +3 de relation');
+  m.propositions.push({ id: 31337, de: 1, vers: 0, res: 'eau', qte: 1, prix: 1, mois: 12, auteur: 1, expire: m.mois + 3 }); m.embargos[S.cle(0, 1)] = 6;
+  assert.match(S.accepterProposition(m, 31337), /embargo/, 'une proposition acceptée pendant un embargo est revérifiée'); delete m.embargos[S.cle(0, 1)];
+  assert.ok([{ qte: 0.4 }, { res: 'or' }, { de: 99 }, { mois: 0.5 }, { mois: Infinity }].every(x => !S.proposer(m, { de: 1, vers: 0, res: 'eau', qte: 2, prix: 5, mois: 12, ...x }).ok), 'proposer : arguments invalides refusés');
+  m.contrats.push({ id: 424242, de: 1, vers: 2, res: 'eau', qte: 1, prix: 1, mois: 12 }); S.annulerContrat(m, 424242); assert.ok(m.contrats.some(c => c.id === 424242), 'le joueur ne rompt pas un contrat entre deux IA');
+  const taux = j.taux; S.fixerImpots(j, NaN); assert.equal(j.taux, taux, 'impôts : NaN ignoré'); assert.notEqual(S.emprunter(m, j, '5000', 24), '', 'emprunt : montant non numérique refusé');
+  m.contrats.push({ id: 515151, de: 1, vers: 0, res: 'vin', qte: 1, prix: 1, mois: 12 }, { id: 616161, de: 2, vers: 0, res: 'eau', qte: 1, prix: 1, mois: 12 }); S.avancer(m);
+  assert.ok(!m.contrats.some(c => c.id === 515151) && m.contrats.some(c => c.id === 616161), 'sans port, le contrat par cargo est rompu ; le contrat par conduite continue');
+  m.contrats = [{ id: 1, de: 0, vers: 1, res: 'elec', qte: 500, prix: 1, mois: 12 }]; S.calculer(m, j); assert.ok(j.bilan.elec.conso >= 0 && j.bilan.elec.solde < -400, `bilan : exporter ce qu’on n’a pas est un manque (${JSON.stringify(j.bilan.elec)})`);
+  const mm = S.creerMonde(carte, 0, 42, { militaire: true }), jj = mm.iles[0]; jj.armee.unites.push({ id: 'u0', type: 'infanterie', modele: 'fantassin', n: 6, ou: 'base', mission: null }); jj.pop = 0; S.calculer(mm, jj);
+  assert.equal(jj._t.actifsPop, 0, 'plus de soldats que d’actifs : pas d’actifs négatifs');
+  console.log('OK  garde-fous des contrats et des actions');
+}
