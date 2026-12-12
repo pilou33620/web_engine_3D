@@ -95,8 +95,11 @@ assert.equal(Object.keys(cases).sort((a, b) => cases[b] - cases[a])[0], 'pionnie
   for (let k = 0; k < 3; k++) S.avancer(m3);
   assert.ok(m3.iles.filter(i => i.ia).every(i => i.plan && i.voie), 'sauvegarde d’avant : plan et voie au fil des mois');
 }
-// le conseiller : un libellé par action, pas de vente au-dessus du prix d'achat de l'IA
+// le premier port est pressant passé 3 000 habitants ; le conseiller : un libellé par action, pas de vente au-dessus du prix d'achat de l'IA
 {
+  const m = monde(7); for (let k = 0; k < 24; k++) S.avancer(m);
+  const ports = m.iles.filter(i => i.ia && !S.port(i) && i.pop > 3000).map(i => choixBatisseur(m, i).find(x => x.type === 'port')).filter(Boolean);
+  assert.ok(ports.length && ports.every(p => p.besoin >= 0.8), 'le premier port, passé 3 000 habitants : ' + ports.map(p => p.besoin));
   const x = mondes[3], J = 2, j = x.iles[J]; x.joueur = J; j.ia = false; for (const k of ['dirigeant', 'prio', 'plan', 'etatMajor', 'pensees', 'voie', 'specIA']) delete j[k]; j.profil = null;
   for (const c of [...j.routes]) S.demolir(x, j, c); for (const q of j.quartiers.filter(q => ['transports', 'gare', 'aerodrome'].includes(q.type))) S.demolir(x, j, q.c); // (les routes saturent : des arrêts conseillés)
   for (const q of j.quartiers) delete q.arret; S.calculer(x, j);

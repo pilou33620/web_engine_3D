@@ -54,6 +54,10 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
 {
   const f = S.creerMonde(carte, null, 7, { difficulte: 'facile', militaire: true }); for (let k = 0; k < 120; k++) S.avancer(f);
   assert.equal(f.annales.guerres, 0, 'facile : aucune guerre');
+  // le Conquérant avec une base mais rien pour traverser la mer : il cherche de quoi frapper (techIA et voeuxIA lisent ce besoin)
+  const w = S.creerMonde(carte, 0, 3, { militaire: true }), q = w.iles.find(i => i.dirigeant?.cle === 'conquerant');
+  q.quartiers.push({ type: 'militaire', c: w.carte.iles[q.id].cases.find(c => w.carte.cases[c].sol && !S.quartierEn(w, c)), niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }); S.changer(w);
+  S.avancer(w); assert.ok(q.etatMajor.besoin, 'le Conquérant prépare de quoi frapper au-delà de la mer');
 }
 
 // ── le joueur : base, recrutement, défenses, guerre, mission, paix
