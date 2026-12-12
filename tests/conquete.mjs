@@ -1,5 +1,5 @@
 // Ouvre la maquette de web_conquete (conquete.html) dans Chromium : échoue à la moindre erreur, si une ville n'a pas ses quartiers,
-// si le fort manque à une époque, si un quartier ne se bâtit pas ou si l'affichage mixte ne bascule pas.
+// si le fort manque à une époque, si un quartier ne se bâtit pas, si l'affichage mixte ne bascule pas ou s'il n'y a pas de train en 1816.
 //   node tests/conquete.mjs [dossier des captures]   (CHROME=/chemin/de/chrome pour un Chrome installé)
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -28,7 +28,9 @@ const r = await p.evaluate(async () => {
 });
 await p.screenshot({ path: `${out}/conquete-carte.png` });
 r.pres = await p.evaluate(async () => { conquete.ouvrir(conquete.villes[0]); await new Promise(f => setTimeout(f, 2500)); return !conquete.loin && conquete.villes[0].quartiers.every(q => q.cell.building); });
-const ok = !errs.length && r.quartiers[0] >= 5 && r.forts && r.paliers === '2,4,6,8' && r.chantier && r.bati && r.loin && r.pres;
+r.train = await p.evaluate(async () => { document.querySelector('#epoques button:last-child').click(); await new Promise(f => setTimeout(f, 1500)); return hexa.rails.lines.length === 1 && hexa.vehicles.trains.length === 1; }); // 1816 : le chemin de fer
+await p.screenshot({ path: `${out}/conquete-1816.png` });
+const ok = r.train && !errs.length && r.quartiers[0] >= 5 && r.forts && r.paliers === '2,4,6,8' && r.chantier && r.bati && r.loin && r.pres;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'conquête', JSON.stringify(r), errs.slice(0, 3).join(' | '));
 await b.close();
 process.exit(ok ? 0 : 1);

@@ -10,7 +10,8 @@ import { generateMap } from '../engine/MapGen.js';
 import { hexDistance, CORNERS } from '../engine/hex.js';
 import { Terrain } from '../engine/Terrain.js';
 import { Vegetation } from '../engine/Vegetation.js';
-import { Buildings, Roads, CATALOG } from '../engine/Buildings.js';
+import { Buildings, Roads, Rails, CATALOG } from '../engine/Buildings.js';
+import { Vehicles } from '../engine/Vehicles.js';
 import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
@@ -39,8 +40,8 @@ export const PALIERS = [
 ];
 export const palierDe = pop => PALIERS.filter(p => pop >= p.min).pop();
 /** Les quartiers qu'on peut bâtir de 1700 à 1816 (ceux du City Builder qui existent à ces époques ; le centre est déjà là). */
-const BATISSABLES = ['residentiel', 'commerce', 'industrie', 'port', 'camp', 'fort', 'culte', 'campus', 'theatre', 'divertissement', 'gouvernement', 'diplomatique', 'aqueduc', 'canal', 'parc', 'reserve'];
-ICONES.fort = '🏰';
+const BATISSABLES = ['gare', 'residentiel', 'commerce', 'industrie', 'port', 'camp', 'fort', 'culte', 'campus', 'theatre', 'divertissement', 'gouvernement', 'diplomatique', 'aqueduc', 'canal', 'parc', 'reserve'];
+ICONES.fort = '🏰'; ICONES.gare = '🚂';
 const NOM = id => QUARTIERS.find(q => q.id === id).nom;
 const CAMPS = { roi: { nom: 'Royaume de France', couleur: '#2f5fa8' }, esp: { nom: 'Couronne d’Espagne', couleur: '#c0392b' } };
 const LOIN = 60, PRES = 48; // l'affichage mixte : au-delà de LOIN, une case par ville ; en deçà de PRES, les quartiers (entre les deux : on garde)
@@ -54,6 +55,8 @@ e.terrain = e.add(new Terrain(e));
 e.vegetation = new Vegetation(e);
 e.buildings = e.add(new Buildings(e));
 e.roads = new Roads(e, e.buildings.neonMat, e.buildings.winMat);
+e.rails = new Rails(e);
+e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
 e.particles = e.add(new Particles(e));
 e.lights = e.add(new LightPools(e));
 e.clouds = e.add(new Clouds(e));
@@ -101,17 +104,20 @@ const territoire = cell => { let best = null, d = 4; for (const v of villes) { c
  *  plate, libre, dans son territoire ; le port sur la côte. */
 function placesLibres(v, id) {
   const S = new Set(v.quartiers.map(q => q.cell));
-  return grid.within(v.centre, 2).filter(c => !S.has(c) && plat(c) && !c.building && !c.road && !c.river && territoire(c) === v
+  return grid.within(v.centre, 2).filter(c => !S.has(c) && plat(c) && !c.building && !c.rail && !c.river && territoire(c) === v
     && c.n.some(n => S.has(n)) && (id !== 'port' || c.coast)); // shortcut: aucune règle de voisinage entre quartiers (bonus d'adjacence, fort à l'écart), à fixer dans quartiers.rs
 
 }
 for (const v of villes) for (const [id, niveau] of v.init) { const c = placesLibres(v, id)[0]; if (c) v.quartiers.push({ id, cell: c, niveau, etat: 'niveau' }); }
 
 // ── Les routes entre les villes (chemins de terre) ────────────
+/** La case libre contre la ville v (contre ses cases à elle : toutes, ou celles données), du côté de la ville vers. */
+const bord = (v, vers, cases = v.quartiers.map(q => q.cell)) => cases.flatMap(c => c.n).filter(c => c && plat(c) && !villeDe(c) && !c.river)
+  .sort((a, b) => hexDistance(a, vers.centre) - hexDistance(b, vers.centre))[0];
 for (let i = 1; i < villes.length; i++) {
-  const a = villes[i - 1].centre, b = villes[i].centre;
-  const chemin = grid.path(a, b, (f, t) => t === b ? 1 : !plat(t) || villeDe(t) ? (t === a ? 1 : Infinity) : 1 + Math.abs(t.h - f.h) * 2 + (t.river ? 3 : 0));
-  for (const c of chemin || []) if (villes.every(v => hexDistance(v.centre, c) > 2)) c.road = true; // (les cases autour des villes restent libres pour leurs quartiers)
+  const a = bord(villes[i - 1], villes[i]), b = bord(villes[i], villes[i - 1]);
+  const chemin = a && b && grid.path(a, b, (f, t) => !plat(t) || villeDe(t) ? Infinity : 1 + Math.abs(t.h - f.h) * 2 + (t.river ? 3 : 0));
+  for (const c of chemin || []) c.road = true; // (jusqu'aux quartiers : leurs rues s'y raccordent ; un quartier bâti sur la route la remplace)
 }
 e.roads.rebuild();
 
@@ -142,7 +148,18 @@ function toutPoser() {
   for (const it of [...e.buildings.items.values()]) e.buildings.remove(it.cell);
   for (const v of villes) for (const q of v.quartiers) poserQuartier(v, q);
   for (const d of DECORS) { e.buildings.add(d.cell, `${ep}_${d.cle}`, { force: true, animate: false, variant: 0 }); e.vegetation.clearCell(d.cell); }
-  murs(); liseres(); surligner();
+  murs(); liseres(); surligner(); voieFerree();
+}
+/** 1816 : le chemin de fer de Bordeaux à Bayonne (de leurs gares s'ils en ont une), et son train à vapeur ; rien avant. */
+function voieFerree() {
+  e.rails.clear(); e.vehicles.clear();
+  if (ep !== 'industrie') return;
+  const [A, B] = villes, gare = v => v.quartiers.find(q => q.id === 'gare')?.cell;
+  const bout = (v, vers) => bord(v, vers, gare(v) ? [gare(v)] : undefined); // (contre sa gare s'il y en a une)
+  const a = bout(A, B), b = bout(B, A); if (!a || !b) return;
+  const voie = grid.path(a, b, (f, t) => !plat(t) || villeDe(t) ? Infinity : 1 + Math.abs(t.h - f.h) * 4 + (t.river ? 2 : 0) + (t.road ? 0.5 : 0));
+  if (!voie) return;
+  e.vehicles.addTrain(e.rails.add([gare(A), ...voie, gare(B)].filter(Boolean)), 3, 'vapeur'); // (la voie entre dans les gares : le train y fait halte)
 }
 /** Les remparts de chaque ville : autour de toutes ses cases de près, du centre seul de loin ; leur force suit le palier. */
 function murs() {
@@ -200,7 +217,8 @@ const actions = {
 };
 function batir(v, id, cell) {
   const q = { id, cell, niveau: 1, etat: 'chantier', fin: t() + DUREE };
-  v.quartiers.push(q); poserQuartier(v, q, true); e.vegetation.rebuild?.(); murs();
+  if (cell.road) { cell.road = false; e.roads.rebuild(); e.emit('roads'); }
+  v.quartiers.push(q); poserQuartier(v, q, true); e.vegetation.rebuild?.(); murs(); voieFerree();
 }
 e.on('frame', () => { // les chantiers finis
   for (const v of villes) for (const q of v.quartiers) if (q.etat === 'chantier' && q.fin && t() > q.fin) changer(v, q, 'niveau', q.niveau);

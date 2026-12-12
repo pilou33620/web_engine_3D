@@ -39,7 +39,7 @@ MODELS.maquette_rail = () => {
   });
   return m;
 };
-for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
+for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lien_${forme}`; CATALOG[id] = { name: 'Route', cat: 'liaisons', epoque: ep.id, energy: 0, lien: null, traverse: true }; MODELS[id] = rng => liaison(ep.id, FORMES[forme], rng); }
 
 const $ = s => document.querySelector(s);
 const e = new Engine($('#app'), { quality: new URLSearchParams(location.search).get('qualite') || 'haute' });
