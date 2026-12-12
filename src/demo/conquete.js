@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { Engine } from '../engine/Engine.js';
-import { carteAquitaine, caseAquitaine, VILLES_AQUITAINE } from '../aquitaine/carte.js';
+import { carteFrance, caseFrance, VILLES_FRANCE } from '../france/carte.js';
 import { hexDistance, CORNERS } from '../engine/hex.js';
 import { Terrain } from '../engine/Terrain.js';
 import { Vegetation } from '../engine/Vegetation.js';
@@ -68,7 +68,7 @@ e.buildings.setPlotStyle('herbe');
 e.post.dofEnabled = false; e.post.build();
 window.hexa = e;
 
-const grid = carteAquitaine(); // (l'ancienne Aquitaine, cases de 8 km : src/aquitaine)
+const grid = carteFrance(); // (la France entière et ses voisins, cases de 22 km : src/france ; l'Aquitaine seule : carteAquitaine de src/aquitaine)
 e.terrain.brown = 0.15; // (l'estuaire et le bassin d'Arcachon en eau claire : on les reconnaît)
 e.grid = grid; e.terrain.build(grid); e.rivers.build(grid.chains);
 
@@ -77,14 +77,14 @@ const plat = c => c && c.h >= 0 && c.h < 1.6;
 const terrePlate = c => plat(c) && !c.river && c.n.filter(plat).length >= 5;
 /** La case de rivière voisine, de plain-pied (le canal d'amenée des manufactures va jusqu'à elle). */
 const riviereA = c => c.n.find(n => n && n.river && n.h >= 0 && n.h <= c.h + 0.05 && n.h >= c.h - 0.3); // (la rivière à peine plus bas : le canal y descend)
-const MODELES = [ // nom (à sa vraie place, VILLES_AQUITAINE), camp, population, quartiers [id, niveau, 'sec' : loin de l'eau] autour du centre
-  { nom: 'Bordeaux', camp: 'roi', pop: 72000, q: [['port', 3], ['commerce', 2], ['culte', 3], ['fort', 2], ['residentiel', 2]] }, // (le port de la Garonne)
-  { nom: 'Bayonne', camp: 'esp', pop: 26000, q: [['camp', 2], ['residentiel', 1], ['industrie', 1, 'sec']] }, // (ses manufactures au moulin à vent ; celles de Pau, au fil du Gave)
-  { nom: 'Pau', camp: 'roi', pop: 9000, q: [['fort', 1], ['industrie', 2]] },
-  { nom: 'Mont-de-Marsan', camp: 'roi', pop: 3000, q: [] },
+const MODELES = [ // nom (à sa vraie place, VILLES_FRANCE), camp, population, quartiers [id, niveau, 'sec' : loin de l'eau] autour du centre
+  { nom: 'Paris', camp: 'roi', pop: 72000, q: [['port', 3], ['commerce', 2], ['culte', 3], ['fort', 2], ['residentiel', 2]] }, // (le port de la Seine)
+  { nom: 'Bruxelles', camp: 'esp', pop: 26000, q: [['camp', 2], ['residentiel', 1], ['industrie', 1, 'sec']] }, // (les Pays-Bas espagnols ; ses manufactures au moulin à vent, celles de Lyon au fil du Rhône)
+  { nom: 'Lyon', camp: 'roi', pop: 9000, q: [['fort', 1], ['industrie', 2]] },
+  { nom: 'Bordeaux', camp: 'roi', pop: 3000, q: [] },
 ];
 const villes = MODELES.map(M => {
-  const ici = caseAquitaine(grid, ...VILLES_AQUITAINE[M.nom]), c = grid.within(ici, 3).filter(c => plat(c) && !c.river && c.n.filter(n => plat(n) && !n.river).length >= 3).sort((a, b) => hexDistance(a, ici) - hexDistance(b, ici))[0]; // (la case plate la plus proche, hors du fleuve)
+  const ici = caseFrance(grid, ...VILLES_FRANCE[M.nom]), c = grid.within(ici, 3).filter(c => plat(c) && !c.river && c.n.filter(n => plat(n) && !n.river).length >= 3).sort((a, b) => hexDistance(a, ici) - hexDistance(b, ici))[0]; // (la case plate la plus proche, hors du fleuve)
   if (!c) throw new Error(`Maquette : pas de place pour ${M.nom}`);
   return { nom: M.nom, camp: M.camp, pop: M.pop, centre: c, quartiers: [{ id: 'centre', cell: c, niveau: palierDe(M.pop).centre, etat: 'niveau' }], init: M.q };
 });
@@ -181,6 +181,14 @@ function liseres() {
     const col = new THREE.Color(CAMPS[v.camp].couleur).multiplyScalar(1.6);
     liseresG.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, depthTest: true })));
   }
+  // les frontières entre pays (grid : c.pays), en sombre
+  const pts = [];
+  for (const c of grid.cells) if (c.pays && c.h >= 0) c.n.forEach((n, i) => {
+    if (!n || n.h < 0 || !n.pays || n.pays === c.pays || n.i < c.i) return;
+    const [ax, az] = CORNERS[i], [bx, bz] = CORNERS[(i + 1) % 6], y = Math.max(c.h, n.h) + 0.04;
+    pts.push(c.x + ax, y, c.z + az, c.x + bx, y, c.z + bz);
+  });
+  liseresG.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x3a2a4a })));
 }
 // (vérifie que chaque côté d'un hexagone mène bien à la case voisine de même indice : sinon les liserés passeraient au milieu des territoires)
 { const c = grid.cells.find(c => c.n.every(Boolean)); c.n.forEach((n, i) => { const [ax, az] = CORNERS[i], [bx, bz] = CORNERS[(i + 1) % 6], mx = c.x + (ax + bx) / 2, mz = c.z + (az + bz) / 2;
@@ -226,9 +234,17 @@ const calque = $('#noms'), etiquettes = villes.map(v => {
   el.onclick = () => ouvrir(v); calque.appendChild(el); return { el, v };
 });
 function majEtiquettes() { for (const { el, v } of etiquettes) el.innerHTML = `<b>${v.nom}</b> <span>${palierDe(v.pop).nom} · ${v.quartiers.length}/${palierDe(v.pop).places}</span>`; }
+// de loin : le nom des grandes villes (sans rôle dans la maquette)
+const LIEUX = ['Marseille', 'Toulouse', 'Nantes', 'Strasbourg', 'Lille', 'Rouen', 'Montpellier', 'Rennes', 'Brest', 'Orléans', 'Dijon', 'Grenoble', 'Nice', 'Limoges', 'Clermont-Ferrand', 'Genève', 'Turin', 'Bayonne', 'Pau', 'Ajaccio', 'Londres', 'Amsterdam', 'Barcelone']
+  .filter(n => VILLES_FRANCE[n] && caseFrance(grid, ...VILLES_FRANCE[n])).map(n => { const el = document.createElement('div'); el.className = 'lieu'; el.textContent = n; calque.appendChild(el); return { el, c: caseFrance(grid, ...VILLES_FRANCE[n]) }; });
 const _v = new THREE.Vector3();
 e.on('frame', () => {
   const w = calque.clientWidth, h = calque.clientHeight;
+  for (const { el, c } of LIEUX) {
+    _v.set(c.x, Math.max(c.h, 0) + 0.3, c.z).project(e.camera);
+    const vu = loin && _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1; el.style.display = vu ? '' : 'none';
+    if (vu) el.style.transform = `translate(${(_v.x * 0.5 + 0.5) * w}px, ${(-_v.y * 0.5 + 0.5) * h}px) translate(-50%, -50%)`;
+  }
   for (const { el, v } of etiquettes) {
     _v.set(v.centre.x, v.centre.h + (loin ? 0.9 : 1.2), v.centre.z - (loin ? 0 : 1.4)).project(e.camera);
     const vu = _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1; el.style.display = vu ? '' : 'none';
@@ -307,7 +323,7 @@ for (const x of EPOQUES.filter(x => ['ancien', 'lumieres', 'empire', 'industrie'
   b.classList.toggle('on', x.id === ep); barre.appendChild(b);
 }
 for (const v of villes) { const b = document.createElement('button'); b.textContent = v.nom; b.onclick = () => ouvrir(v); $('#villes').appendChild(b); }
-const carte = () => e.rig.focus(grid.cx, grid.cz, 100); // (toute l'Aquitaine)
+const carte = () => e.rig.focus(grid.cx, grid.cz, 150); // (toute la France)
 $('#carte').onclick = () => { fermer(); carte(); };
 let nuit = false; $('#nuit').onclick = () => { nuit = !nuit; e.ambiance.setHour?.(nuit ? 22 : 11); $('#nuit').textContent = nuit ? 'Jour' : 'Nuit'; };
 const tourne = (id, noms, f) => { let k = 0; $(id).onclick = () => { k = (k + 1) % noms.length; $(id).textContent = noms[k][1]; f(noms[k][0]); }; };
@@ -318,7 +334,7 @@ e.ambiance.setHour?.(11);
 e.vegetation.populate(grid, 'conquete');
 for (const v of villes) for (const q of v.quartiers) e.vegetation.clearCell(q.cell);
 e.clouds.layout?.(grid, 'conquete');
-e.rig.bulle?.(); e.rig.maxDist = 130; e.rig.tilt = e.rig.goalTilt = 0.45; e.rig.yaw = e.rig.goalYaw = 0; // (le nord en haut, comme une carte) e.rig.bounds = grid.extent; // (tilt : une vue de stratège, jamais au ras du sol)
+e.rig.bulle?.(); e.rig.maxDist = 170; e.rig.tilt = e.rig.goalTilt = 0.45; e.rig.yaw = e.rig.goalYaw = 0; // (le nord en haut, comme une carte) e.rig.bounds = grid.extent; // (tilt : une vue de stratège, jamais au ras du sol)
 loin = false; toutPoser(); e.vegetation.rebuild?.();
 const v0 = villes[Number(P.get('ville')) || 0];
 majEtiquettes();
