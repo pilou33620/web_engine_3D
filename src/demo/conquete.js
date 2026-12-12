@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { Engine } from '../engine/Engine.js';
-import { generateMap } from '../engine/MapGen.js';
+import { carteAquitaine, caseAquitaine, VILLES_AQUITAINE } from '../aquitaine/carte.js';
 import { hexDistance, CORNERS } from '../engine/hex.js';
 import { Terrain } from '../engine/Terrain.js';
 import { Vegetation } from '../engine/Vegetation.js';
@@ -68,49 +68,25 @@ e.buildings.setPlotStyle('herbe');
 e.post.dofEnabled = false; e.post.build();
 window.hexa = e;
 
-const grid = generateMap({ seed: P.get('graine') || 'conquete', radius: 22, shape: 'continent' });
-// une Aquitaine tempérée : pas de jungle, de savane ni de volcan (le pic reste : les Pyrénées)
-const TEMPERE = { jungle: 'forest', savanna: 'meadow', desert: 'grass', volcanic: 'rock' };
-for (const c of grid.cells) { if (c.h >= 0) c.temp = 0.25 + c.temp * 0.25; c.biome = TEMPERE[c.biome] || c.biome; c.lava = false; }
-grid.volcano = null;
-// deux fleuves : de la montagne à la mer par la pente (generateMap n'en trace pas)
-{
-  const mer = grid.cells.filter(c => c.h < 0), sources = grid.cells.filter(c => c.h >= 1.2 && c.h <= 2.4).sort((a, b) => ((a.q * 31 + a.r * 17) % 23) - ((b.q * 31 + b.r * 17) % 23)), pris = new Set();
-  grid.chains = [];
-  for (const src of sources) {
-    if (grid.chains.length === 2) break;
-    if ([...pris].some(i => hexDistance(grid.cells[i], src) < 8)) continue;
-    const but = mer.reduce((u, c) => hexDistance(c, src) < hexDistance(u, src) ? c : u);
-    const ch = grid.path(src, but, (f, t) => t.lava ? Infinity : t.h > f.h + 0.05 ? 40 : 1 + Math.max(0, t.h) * 0.3);
-    if (!ch || ch.length < 9 || ch.some(c => pris.has(c.i))) continue;
-    grid.chains.push(ch.filter(c => c.h >= 0).map(c => c.i)); for (const c of ch) pris.add(c.i);
-  }
-}
+const grid = carteAquitaine(); // (l'ancienne Aquitaine, cases de 8 km : src/aquitaine)
 e.grid = grid; e.terrain.build(grid); e.rivers.build(grid.chains);
 
 // ── Les villes : quatre places, de la capitale au bourg ────────────
-const plat = c => c && c.h >= 0 && c.h < 1.6 && c.biome !== 'marsh' && !c.lava;
+const plat = c => c && c.h >= 0 && c.h < 1.6;
 const terrePlate = c => plat(c) && !c.river && c.n.filter(plat).length >= 5;
 /** La case de rivière voisine, de plain-pied (le canal d'amenée des manufactures va jusqu'à elle). */
-const riviereA = c => c.n.find(n => n && n.river && n.h >= 0 && Math.abs(n.h - c.h) < 0.1);
-const MODELES = [ // nom, camp, population, quartiers [id, niveau] autour du centre ; la première, côtière
-  { nom: 'Bordeaux', camp: 'roi', pop: 72000, cote: true, q: [['port', 3], ['commerce', 2], ['culte', 3], ['fort', 2], ['residentiel', 2]] },
-  { nom: 'Bayonne', camp: 'esp', pop: 26000, q: [['camp', 2], ['residentiel', 1], ['industrie', 1]] },
-  { nom: 'Pau', camp: 'roi', pop: 9000, riviere: true, q: [['fort', 1], ['industrie', 2]] }, // (au bord d'une rivière : ses manufactures au fil de l'eau ; celles de Bayonne, au moulin à vent)
+const riviereA = c => c.n.find(n => n && n.river && n.h >= 0 && n.h <= c.h + 0.05 && n.h >= c.h - 0.3); // (la rivière à peine plus bas : le canal y descend)
+const MODELES = [ // nom (à sa vraie place, VILLES_AQUITAINE), camp, population, quartiers [id, niveau, 'sec' : loin de l'eau] autour du centre
+  { nom: 'Bordeaux', camp: 'roi', pop: 72000, q: [['port', 3], ['commerce', 2], ['culte', 3], ['fort', 2], ['residentiel', 2]] }, // (le port de la Garonne)
+  { nom: 'Bayonne', camp: 'esp', pop: 26000, q: [['camp', 2], ['residentiel', 1], ['industrie', 1, 'sec']] }, // (ses manufactures au moulin à vent ; celles de Pau, au fil du Gave)
+  { nom: 'Pau', camp: 'roi', pop: 9000, q: [['fort', 1], ['industrie', 2]] },
   { nom: 'Mont-de-Marsan', camp: 'roi', pop: 3000, q: [] },
 ];
-const villes = [];
-{
-  const libres = grid.cells.filter(terrePlate), pris = [];
-  const loinDe = c => pris.every(p => hexDistance(p, c) >= 8);
-  for (const M of MODELES) {
-    const ok = libres.filter(c => loinDe(c) && (!M.cote || c.n.some(n => n && n.coast && plat(n))) && (!M.riviere || c.n.some(n => n && plat(n) && !n.river && riviereA(n))) && (M.riviere || M.cote || !grid.within(c, 2).some(riviereA)));
-    ok.sort((a, b) => Math.hypot(a.x - grid.cx, a.z - grid.cz) - Math.hypot(b.x - grid.cx, b.z - grid.cz)); // (près du milieu : les quatre tiennent dans la vue)
-    const c = ok[0]; if (!c) throw new Error(`Maquette : pas de place pour ${M.nom}`);
-    pris.push(c);
-    villes.push({ nom: M.nom, camp: M.camp, pop: M.pop, centre: c, quartiers: [{ id: 'centre', cell: c, niveau: palierDe(M.pop).centre, etat: 'niveau' }], init: M.q });
-  }
-}
+const villes = MODELES.map(M => {
+  const ici = caseAquitaine(grid, ...VILLES_AQUITAINE[M.nom]), c = grid.within(ici, 3).filter(c => plat(c) && !c.river && c.n.filter(n => plat(n) && !n.river).length >= 3).sort((a, b) => hexDistance(a, ici) - hexDistance(b, ici))[0]; // (la case plate la plus proche, hors du fleuve)
+  if (!c) throw new Error(`Maquette : pas de place pour ${M.nom}`);
+  return { nom: M.nom, camp: M.camp, pop: M.pop, centre: c, quartiers: [{ id: 'centre', cell: c, niveau: palierDe(M.pop).centre, etat: 'niveau' }], init: M.q };
+});
 const villeDe = cell => villes.find(v => v.quartiers.some(q => q.cell === cell));
 /** La ville la plus proche d'une case (à 3 cases au plus) : son territoire. */
 const territoire = cell => { let best = null, d = 4; for (const v of villes) { const k = hexDistance(v.centre, cell); if (k < d) { d = k; best = v; } } return best; };
@@ -120,10 +96,10 @@ const territoire = cell => { let best = null, d = 4; for (const v of villes) { c
 function placesLibres(v, id) {
   const S = new Set(v.quartiers.map(q => q.cell));
   return grid.within(v.centre, 2).filter(c => !S.has(c) && plat(c) && !c.building && !c.rail && !c.river && territoire(c) === v
-    && c.n.some(n => S.has(n)) && (id !== 'port' || c.coast)) // shortcut: aucune règle de voisinage entre quartiers (bonus d'adjacence, fort à l'écart), à fixer dans quartiers.rs
+    && c.n.some(n => S.has(n)) && (id !== 'port' || c.coast || riviereA(c))) // shortcut: aucune règle de voisinage entre quartiers (bonus d'adjacence, fort à l'écart), à fixer dans quartiers.rs
     .sort((a, b) => id === 'industrie' ? !!riviereA(b) - !!riviereA(a) : 0); // (les manufactures : au bord de l'eau d'abord)
 }
-for (const v of villes) for (const [id, niveau] of v.init) { const c = placesLibres(v, id)[0]; if (c) v.quartiers.push({ id, cell: c, niveau, etat: 'niveau' }); }
+for (const v of villes) for (const [id, niveau, sec] of v.init) { const c = (sec ? placesLibres(v, id).reverse() : placesLibres(v, id))[0]; if (c) v.quartiers.push({ id, cell: c, niveau, etat: 'niveau' }); }
 
 // ── Les routes entre les villes (chemins de terre) ────────────
 /** La case libre contre la ville v (contre ses cases à elle : toutes, ou celles données), du côté de la ville vers. */
@@ -157,8 +133,9 @@ const visible = (v, q) => !loin || q.id === 'centre';
 function poserQuartier(v, q, animer = false) {
   if (!visible(v, q)) return;
   const id = q.id === 'centre' && loin ? 'centre' : q.id, niv = q.id === 'centre' && loin ? palierDe(v.pop).centre : null; // (de loin : le centre au niveau du palier)
-  const type = niv ? typeDe(id) : typeQ(q), r = CATALOG[type].eau && riviereA(q.cell); // (au fil de l'eau : le canal d'amenée tourné vers la rivière)
-  const it = e.buildings.add(q.cell, type, { force: true, animate: animer, variant: ETATS.indexOf(niv ? 'niveau' + niv : etatDe(q)), rot: r ? Math.atan2(r.x - q.cell.x, r.z - q.cell.z) - ROT_EAU : CATALOG[type].rule === 'coast' ? undefined : 0 });
+  const type = niv ? typeDe(id) : typeQ(q), rv = riviereA(q.cell), vers = c => Math.atan2(c.x - q.cell.x, c.z - q.cell.z);
+  const rot = CATALOG[type].eau && rv ? vers(rv) - ROT_EAU : CATALOG[type].rule === 'coast' ? (q.cell.coast ? undefined : rv && vers(rv)) : 0; // (au fil de l'eau : le canal d'amenée vers la rivière ; un port de fleuve : son quai, +z, sur le fleuve)
+  const it = e.buildings.add(q.cell, type, { force: true, animate: animer, variant: ETATS.indexOf(niv ? 'niveau' + niv : etatDe(q)), rot });
   if (it) it.fin = 0; // (les chantiers sont menés par la maquette, pas par QuartiersVie)
   e.vegetation.clearCell(q.cell);
 }
@@ -329,7 +306,7 @@ for (const x of EPOQUES.filter(x => ['ancien', 'lumieres', 'empire', 'industrie'
   b.classList.toggle('on', x.id === ep); barre.appendChild(b);
 }
 for (const v of villes) { const b = document.createElement('button'); b.textContent = v.nom; b.onclick = () => ouvrir(v); $('#villes').appendChild(b); }
-const carte = () => e.rig.focus(villes.reduce((s, v) => s + v.centre.x, 0) / villes.length, villes.reduce((s, v) => s + v.centre.z, 0) / villes.length, 80);
+const carte = () => e.rig.focus(grid.cx, grid.cz, 100); // (toute l'Aquitaine)
 $('#carte').onclick = () => { fermer(); carte(); };
 let nuit = false; $('#nuit').onclick = () => { nuit = !nuit; e.ambiance.setHour?.(nuit ? 22 : 11); $('#nuit').textContent = nuit ? 'Jour' : 'Nuit'; };
 const tourne = (id, noms, f) => { let k = 0; $(id).onclick = () => { k = (k + 1) % noms.length; $(id).textContent = noms[k][1]; f(noms[k][0]); }; };
@@ -340,7 +317,7 @@ e.ambiance.setHour?.(11);
 e.vegetation.populate(grid, 'conquete');
 for (const v of villes) for (const q of v.quartiers) e.vegetation.clearCell(q.cell);
 e.clouds.layout?.(grid, 'conquete');
-e.rig.bulle?.(); e.rig.maxDist = 110; e.rig.tilt = e.rig.goalTilt = 0.35; e.rig.bounds = grid.extent; // (tilt : une vue de stratège, jamais au ras du sol)
+e.rig.bulle?.(); e.rig.maxDist = 130; e.rig.tilt = e.rig.goalTilt = 0.45; e.rig.yaw = e.rig.goalYaw = 0; // (le nord en haut, comme une carte) e.rig.bounds = grid.extent; // (tilt : une vue de stratège, jamais au ras du sol)
 loin = false; toutPoser(); e.vegetation.rebuild?.();
 const v0 = villes[Number(P.get('ville')) || 0];
 majEtiquettes();
