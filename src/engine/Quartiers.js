@@ -129,11 +129,12 @@ function maisonnette(m, ep, x, z, ry, rng, entrepot, look = {}) { // look : { to
 const hexN = (x, z) => Math.max(Math.abs(x), Math.abs(0.5 * x + 0.866 * z), Math.abs(0.5 * x - 0.866 * z));
 /** Distance d'un point à un segment. */
 const dSeg = (x, z, [[x0, z0], [x1, z1]]) => { const dx = x1 - x0, dz = z1 - z0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * k, z - z0 - dz * k); };
-const REMPLIT = ['riviere', 'bief', 'fourTuiles', 'drapeaux', 'mats', 'gardes', 'palissade']; // les décors qui laissent la place à des petits bâtiments autour
+const REMPLIT = ['riviere', 'bief', 'amenee', 'fourTuiles', 'drapeaux', 'mats', 'gardes', 'palissade']; // les décors qui laissent la place à des petits bâtiments autour
 const pres = (...c) => (x, z) => c.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
 /** Les décors qui gardent une zone pour eux (x, z → réservé) : on remplit autour. */
 const ZONES = {
   bief: (x, z) => Math.abs(x - XR) < 0.2 && Math.abs(z) < 0.6, // (le bief des moulins et ses quais)
+  amenee: (x, z) => (Math.abs(x - XR) < 0.2 && Math.abs(z) < 0.6) || (x < XR && Math.abs(z) < 0.12),
   menhirs: pres([0, 0.5, 0.22]), autel: pres([0, 0.5, 0.12]), parking: pres([0, 0.62, 0.26], [0, -0.62, 0.26]), manege: pres([0, -0.55, 0.16]),
   fontaineRomaine: (x, z) => Math.abs(x) < 0.22 && Math.abs(z - 0.55) < 0.14, canal: (x, z) => Math.abs(z) < 0.27, barrage: (x, z) => Math.abs(x) < 0.3,
   arcadesPierre: (x, z) => Math.abs(z + 0.2) < 0.08, conduiteBois: (x, z) => Math.abs(z + 0.1) < 0.05 || pres([-0.35, 0.12, 0.16], [0.35, 0.05, 0.1])(x, z),
@@ -242,13 +243,23 @@ function riviere(m, ep) {
   anime(m, geoDe(g => { for (let k = 0; k < 3; k++) { g.box(0.012, 0.01, 0.02, k ? 0x8a6a4a : 0xf4f1ea, { z: -k * 0.035 }); g.box(0.007, 0.008, 0.007, 0x3a6a4a, { y: 0.008, z: -k * 0.035 + 0.012 }); } }), [[XR - 0.02, 0.6], [XR - 0.02, -0.6]], 0.02, {}, 0, Y0 - 0.002);
 }
 /** Un bief de moulin fermé dans la case (1700 à 1816) : bassin à quais de pierre, vanne à chaque bout, roseaux et canards ; l'eau ne sort pas du quartier. */
-function bief(m, ep) {
+function bief(m, ep, ouvert = false) {
   const P = palDe(ep), L = 0.96;
   box(m, 0.16, 0.01, L, P.eau, XR, 0, Y0 - 0.008);
-  for (const d of [-0.095, 0.095]) box(m, 0.03, 0.02, L + 0.06, P.pierre, XR + d, 0, Y0 - 0.006);
+  for (const d of [-0.095, 0.095]) for (const [z, l] of ouvert && d < 0 ? [[-(L + 0.06) / 4 - 0.035, (L + 0.06) / 2 - 0.07], [(L + 0.06) / 4 + 0.035, (L + 0.06) / 2 - 0.07]] : [[0, L + 0.06]]) box(m, 0.03, 0.02, l, P.pierre, XR + d, z, Y0 - 0.006); // (ouvert : le quai ouest s'ouvre sur le canal d'amenée)
   for (const s of [-1, 1]) { box(m, 0.22, 0.03, 0.03, P.pierre, XR, s * (L / 2 + 0.015), Y0 - 0.006); box(m, 0.14, 0.05, 0.012, 0x6a4a30, XR, s * (L / 2 - 0.01), Y0 - 0.004); } // murs et vannes de bois
   for (const [x, z] of [[XR - 0.07, -0.38], [XR + 0.07, 0.4]]) for (let k = 0; k < 4; k++) m.body.box(0.004, 0.04 + k * 0.006, 0.004, 0x6a8a3a, { x: x + k * 0.008, y: Y0, z: z + (k % 2) * 0.01 });
   anime(m, geoDe(g => { for (let k = 0; k < 2; k++) { g.box(0.012, 0.01, 0.02, k ? 0x8a6a4a : 0xf4f1ea, { z: -k * 0.035 }); g.box(0.007, 0.008, 0.007, 0x3a6a4a, { y: 0.008, z: -k * 0.035 + 0.012 }); } }), [[XR - 0.02, 0.4], [XR - 0.02, -0.4]], 0.02, {}, 0, Y0 - 0.004);
+}
+/** Le bief ouvert sur un canal d'amenée qui sort de la case par le milieu du bord ouest (−x) et va jusqu'au milieu de la case voisine, où passe
+ *  la rivière (Rivers : du milieu d'un bord au milieu d'un autre, par le centre) : le quartier est tourné vers elle (ROT_EAU). */
+export const ROT_EAU = -Math.PI / 2; // l'angle du canal dans le modèle : rotation = atan2(dx, dz) vers la case de la rivière − ROT_EAU
+function amenee(m, ep) {
+  const P = palDe(ep), x0 = XR - 0.08, x1 = -1.62;
+  bief(m, ep, true);
+  box(m, x0 - x1, 0.01, 0.1, P.eau, (x0 + x1) / 2, 0, Y0 - 0.008);
+  for (const s of [-1, 1]) box(m, x0 - x1, 0.018, 0.026, P.pierre, (x0 + x1) / 2, s * 0.063, Y0 - 0.006);
+  box(m, 0.05, 0.01, 0.17, P.bois, -0.62, 0, Y0 + 0.01); box(m, 0.012, 0.05, 0.13, 0x6a4a30, -1.1, 0, Y0 - 0.004); // une passerelle, la vanne de prise d'eau
 }
 function canal(m, ep) {
   const P = palDe(ep), berge = ep === 'moderne' ? 0xc8c4bc : ep === 'romain' ? P.pierre : 0xb8ab90;
@@ -404,7 +415,7 @@ function gare(m, rng, n = 3) {
   m.height = Math.max(m.height, Y0 + H + 0.06);
 }
 const DECOR = {
-  riviere, bief,
+  riviere, bief, amenee,
   menhirs: (m, ep) => menhirs(m, ep, 0, 0.5, 0.14, 6),
   autel: (m, ep) => { box(m, 0.08, 0.04, 0.05, palDe(ep).pierre, 0, 0.5); KIT.feu?.(m, 0, 0.5); },
   bibliotheque: (m, ep) => portique(m, ep, 0, 0, 0.42, 0.3, 0.13),
@@ -597,8 +608,11 @@ export const QUARTIERS = [
   { id: 'industrie', nom: 'Zone industrielle', couleur: 0xe0842e, par: {
     gaulois: { n: 'Quartier des artisans', c: 'forge', r: ['potier', 'grenier', 'forge', 'longue', null, 'potier'] },
     romain: { n: 'Quartier des ateliers', d: ['riviere', 'fourTuiles'], p: [['moulin', XR + 0.151, -0.1, 0.42], ['pistrinum', 0.12, -0.52, 0.3, 0.3], ['pistrinum', 0.3, -0.05, 0.28, -0.4], ['insula', 0.1, 0.45, 0.32, Math.PI]] }, // le moulin à eau sur la rivière (son bief dans le lit)
-    xviii: { n: 'Quartier des manufactures', d: 'bief', p: [['scierie', XR + 0.16, 0.3, 0.32], ['moulin', 0.12, 0.6, 0.26, 0.4], ['forge', 0.5, 0.3, 0.28, -0.5], ['fonderie', 0.48, -0.38, 0.28, 0.3], ['manufacture', 0.08, -0.08, 0.42, 0.15], ['tisserand', -0.18, -0.52, 0.28, -0.2]] }, // la scierie sur la rivière
-    empire: { n: 'Quartier des manufactures', d: 'bief', p: [['scierie', XR + 0.16, 0.3, 0.32], ['forge', 0.15, 0.58, 0.28, 0.4], ['fonderie', 0.5, 0.25, 0.28, -0.5], ['manufacture', 0.45, -0.4, 0.3, 0.3], ['armurerie', 0.06, -0.06, 0.4, -0.15], ['tisserand', -0.2, -0.52, 0.28, -0.2]] },
+    // loin de l'eau : un grand moulin à vent ; au bord d'une rivière (eau : le type `<époque>_q_industrie_eau`, à tourner vers elle, voir ROT_EAU) : la scierie à roue sur son bief, que le canal d'amenée relie à la rivière voisine
+    xviii: { n: 'Quartier des manufactures', p: [['moulin', XR + 0.04, 0.02, 0.4, 0.3], ['entrepot', 0.12, 0.6, 0.26, 0.4], ['forge', 0.5, 0.3, 0.28, -0.5], ['fonderie', 0.48, -0.38, 0.28, 0.3], ['manufacture', 0.08, -0.08, 0.42, 0.15], ['tisserand', -0.18, -0.52, 0.28, -0.2]],
+      eau: { n: 'Manufactures au fil de l’eau', d: 'amenee', p: [['scierie', XR + 0.16, 0.3, 0.32], ['moulin', 0.12, 0.6, 0.26, 0.4], ['forge', 0.5, 0.3, 0.28, -0.5], ['fonderie', 0.48, -0.38, 0.28, 0.3], ['manufacture', 0.08, -0.08, 0.42, 0.15], ['tisserand', -0.18, -0.52, 0.28, -0.2]] } },
+    empire: { n: 'Quartier des manufactures', p: [['moulin', XR + 0.04, 0.02, 0.4, 0.3], ['forge', 0.15, 0.58, 0.28, 0.4], ['fonderie', 0.5, 0.25, 0.28, -0.5], ['manufacture', 0.45, -0.4, 0.3, 0.3], ['armurerie', 0.06, -0.06, 0.4, -0.15], ['tisserand', -0.2, -0.52, 0.28, -0.2]],
+      eau: { n: 'Manufactures au fil de l’eau', d: 'amenee', p: [['scierie', XR + 0.16, 0.3, 0.32], ['forge', 0.15, 0.58, 0.28, 0.4], ['fonderie', 0.5, 0.25, 0.28, -0.5], ['manufacture', 0.45, -0.4, 0.3, 0.3], ['armurerie', 0.06, -0.06, 0.4, -0.15], ['tisserand', -0.2, -0.52, 0.28, -0.2]] } },
     industrie: { c: 'usine', r: ['haut_fourneau', 'filature', 'fonderie', 'mine_charbon', 'usine', null] },
     moderne: { c: 'm:usine', r: ['m:chimie', 'm:composants', 'm:cartes', 'm:raffinerie', null, 'm:usine'] } } },
   { id: 'divertissement', nom: 'Complexe de divertissement', couleur: 0x5ab84a, par: {
@@ -1182,6 +1196,11 @@ for (const ep of ['gaulois', 'romain', ...XVIII, 'moderne']) for (const q of QUA
   CATALOG[id] = { name: s.n || q.nom, cat: 'quartiers', epoque: ep, energy: 0, lien: null, quartier: q.id, variants: ETATS.length, ...(q.cote && { rule: 'coast', quai: 0 }) };
   traverser(id, s);
   MODELS[id] = (rng, v = 2, liens) => ETATS[v] === 'chantier' ? chantier(q, ep, rng) : abime(construire(q, s, ep, rng, v < 3 ? v + 1 : 3, liens), ETATS[v], rng);
+  if (s.eau) { // la variante au bord d'une rivière : `<id>_eau` (même quartier, même catalogue, son dessin à elle)
+    const e = { ...s.eau, eau: undefined };
+    CATALOG[id + '_eau'] = { ...CATALOG[id], name: e.n, eau: true }; traverser(id + '_eau', e);
+    MODELS[id + '_eau'] = (rng, v = 2, liens) => ETATS[v] === 'chantier' ? chantier(q, ep, rng) : abime(construire(q, e, ep, rng, v < 3 ? v + 1 : 3, liens), ETATS[v], rng);
+  }
 }
 
 // ── Spécialités (époque moderne) ───────────────────────────────

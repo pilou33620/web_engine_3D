@@ -23,7 +23,7 @@ import { STYLE } from '../engine/models.js';
 import { EPOQUES, setSaison } from '../engine/Epoques.js';
 import { Anciens } from '../engine/Anciens.js';
 import { KIT } from '../engine/Empire.js';
-import { QUARTIERS, specDe, ETATS } from '../engine/Quartiers.js';
+import { QUARTIERS, specDe, ETATS, ROT_EAU } from '../engine/Quartiers.js';
 import { QuartiersVie, ICONES } from '../engine/QuartiersVie.js';
 
 STYLE.roads = 'terre'; // (chemins de terre : avant toute route)
@@ -73,15 +73,30 @@ const grid = generateMap({ seed: P.get('graine') || 'conquete', radius: 22, shap
 const TEMPERE = { jungle: 'forest', savanna: 'meadow', desert: 'grass', volcanic: 'rock' };
 for (const c of grid.cells) { if (c.h >= 0) c.temp = 0.25 + c.temp * 0.25; c.biome = TEMPERE[c.biome] || c.biome; c.lava = false; }
 grid.volcano = null;
-e.grid = grid; e.terrain.build(grid); e.rivers.build(grid.chains || []);
+// deux fleuves : de la montagne à la mer par la pente (generateMap n'en trace pas)
+{
+  const mer = grid.cells.filter(c => c.h < 0), sources = grid.cells.filter(c => c.h >= 1.2 && c.h <= 2.4).sort((a, b) => ((a.q * 31 + a.r * 17) % 23) - ((b.q * 31 + b.r * 17) % 23)), pris = new Set();
+  grid.chains = [];
+  for (const src of sources) {
+    if (grid.chains.length === 2) break;
+    if ([...pris].some(i => hexDistance(grid.cells[i], src) < 8)) continue;
+    const but = mer.reduce((u, c) => hexDistance(c, src) < hexDistance(u, src) ? c : u);
+    const ch = grid.path(src, but, (f, t) => t.lava ? Infinity : t.h > f.h + 0.05 ? 40 : 1 + Math.max(0, t.h) * 0.3);
+    if (!ch || ch.length < 9 || ch.some(c => pris.has(c.i))) continue;
+    grid.chains.push(ch.filter(c => c.h >= 0).map(c => c.i)); for (const c of ch) pris.add(c.i);
+  }
+}
+e.grid = grid; e.terrain.build(grid); e.rivers.build(grid.chains);
 
 // ── Les villes : quatre places, de la capitale au bourg ────────────
 const plat = c => c && c.h >= 0 && c.h < 1.6 && c.biome !== 'marsh' && !c.lava;
-const terrePlate = c => plat(c) && c.n.filter(plat).length >= 5;
+const terrePlate = c => plat(c) && !c.river && c.n.filter(plat).length >= 5;
+/** La case de rivière voisine, de plain-pied (le canal d'amenée des manufactures va jusqu'à elle). */
+const riviereA = c => c.n.find(n => n && n.river && n.h >= 0 && Math.abs(n.h - c.h) < 0.1);
 const MODELES = [ // nom, camp, population, quartiers [id, niveau] autour du centre ; la première, côtière
   { nom: 'Bordeaux', camp: 'roi', pop: 72000, cote: true, q: [['port', 3], ['commerce', 2], ['culte', 3], ['fort', 2], ['residentiel', 2]] },
   { nom: 'Bayonne', camp: 'esp', pop: 26000, q: [['camp', 2], ['residentiel', 1], ['industrie', 1]] },
-  { nom: 'Pau', camp: 'roi', pop: 9000, q: [['fort', 1]] },
+  { nom: 'Pau', camp: 'roi', pop: 9000, riviere: true, q: [['fort', 1], ['industrie', 2]] }, // (au bord d'une rivière : ses manufactures au fil de l'eau ; celles de Bayonne, au moulin à vent)
   { nom: 'Mont-de-Marsan', camp: 'roi', pop: 3000, q: [] },
 ];
 const villes = [];
@@ -89,7 +104,7 @@ const villes = [];
   const libres = grid.cells.filter(terrePlate), pris = [];
   const loinDe = c => pris.every(p => hexDistance(p, c) >= 8);
   for (const M of MODELES) {
-    const ok = libres.filter(c => loinDe(c) && (!M.cote || c.n.some(n => n && n.coast && plat(n))));
+    const ok = libres.filter(c => loinDe(c) && (!M.cote || c.n.some(n => n && n.coast && plat(n))) && (!M.riviere || c.n.some(n => n && plat(n) && !n.river && riviereA(n))) && (M.riviere || M.cote || !grid.within(c, 2).some(riviereA)));
     ok.sort((a, b) => Math.hypot(a.x - grid.cx, a.z - grid.cz) - Math.hypot(b.x - grid.cx, b.z - grid.cz)); // (près du milieu : les quatre tiennent dans la vue)
     const c = ok[0]; if (!c) throw new Error(`Maquette : pas de place pour ${M.nom}`);
     pris.push(c);
@@ -105,8 +120,8 @@ const territoire = cell => { let best = null, d = 4; for (const v of villes) { c
 function placesLibres(v, id) {
   const S = new Set(v.quartiers.map(q => q.cell));
   return grid.within(v.centre, 2).filter(c => !S.has(c) && plat(c) && !c.building && !c.rail && !c.river && territoire(c) === v
-    && c.n.some(n => S.has(n)) && (id !== 'port' || c.coast)); // shortcut: aucune règle de voisinage entre quartiers (bonus d'adjacence, fort à l'écart), à fixer dans quartiers.rs
-
+    && c.n.some(n => S.has(n)) && (id !== 'port' || c.coast)) // shortcut: aucune règle de voisinage entre quartiers (bonus d'adjacence, fort à l'écart), à fixer dans quartiers.rs
+    .sort((a, b) => id === 'industrie' ? !!riviereA(b) - !!riviereA(a) : 0); // (les manufactures : au bord de l'eau d'abord)
 }
 for (const v of villes) for (const [id, niveau] of v.init) { const c = placesLibres(v, id)[0]; if (c) v.quartiers.push({ id, cell: c, niveau, etat: 'niveau' }); }
 
@@ -135,12 +150,15 @@ const DECORS = [];
 // ── Le rendu : quartiers selon l'époque et l'affichage mixte ────────────
 let ep = EPOQUES.find(x => x.an === P.get('an'))?.id || 'ancien', loin = false;
 const typeDe = id => `${ep}_q_${id}`;
+/** Le type posé pour ce quartier : les manufactures au fil de l'eau si une rivière la borde (et que l'époque en a), sinon le type de base. */
+const typeQ = q => q.id === 'industrie' && riviereA(q.cell) && CATALOG[typeDe('industrie') + '_eau'] ? typeDe('industrie') + '_eau' : typeDe(q.id);
 const etatDe = q => q.etat === 'niveau' ? 'niveau' + q.niveau : q.etat;
 const visible = (v, q) => !loin || q.id === 'centre';
 function poserQuartier(v, q, animer = false) {
   if (!visible(v, q)) return;
   const id = q.id === 'centre' && loin ? 'centre' : q.id, niv = q.id === 'centre' && loin ? palierDe(v.pop).centre : null; // (de loin : le centre au niveau du palier)
-  const it = e.buildings.add(q.cell, typeDe(id), { force: true, animate: animer, variant: ETATS.indexOf(niv ? 'niveau' + niv : etatDe(q)), rot: CATALOG[typeDe(id)].rule === 'coast' ? undefined : 0 });
+  const type = niv ? typeDe(id) : typeQ(q), r = CATALOG[type].eau && riviereA(q.cell); // (au fil de l'eau : le canal d'amenée tourné vers la rivière)
+  const it = e.buildings.add(q.cell, type, { force: true, animate: animer, variant: ETATS.indexOf(niv ? 'niveau' + niv : etatDe(q)), rot: r ? Math.atan2(r.x - q.cell.x, r.z - q.cell.z) - ROT_EAU : CATALOG[type].rule === 'coast' ? undefined : 0 });
   if (it) it.fin = 0; // (les chantiers sont menés par la maquette, pas par QuartiersVie)
   e.vegetation.clearCell(q.cell);
 }
@@ -261,7 +279,7 @@ function panneau() {
     <button data-a="moins">−</button><button data-a="plus">+</button></div><div class="places">`;
   for (let i = 0; i < 8; i++) {
     const q = v.quartiers[i];
-    if (q) html += `<button class="place${q === sel ? ' sel' : ''}" data-q="${i}"><i>${ICONES[q.id] || '▪'}</i><span>${CATALOG[typeDe(q.id)]?.name || NOM(q.id)}</span><small>${libelle(q)}</small></button>`;
+    if (q) html += `<button class="place${q === sel ? ' sel' : ''}" data-q="${i}"><i>${ICONES[q.id] || '▪'}</i><span>${CATALOG[typeQ(q)]?.name || NOM(q.id)}</span><small>${libelle(q)}</small></button>`;
     else if (i < pal.places) html += `<button class="place vide" data-a="choisir"><i>＋</i><span>Emplacement libre</span><small>Construire</small></button>`;
     else { const p = PALIERS.find(p => p.places > i); html += `<div class="place ferme"><i>🔒</i><span>Verrouillé</span><small>${p.nom} (${p.min.toLocaleString('fr-FR')} hab.)</small></div>`; }
   }
@@ -327,5 +345,5 @@ loin = false; toutPoser(); e.vegetation.rebuild?.();
 const v0 = villes[Number(P.get('ville')) || 0];
 majEtiquettes();
 if (P.has("carte")) carte(); else ouvrir(v0);
-window.conquete = { villes, PALIERS, palierDe, placesLibres, batir, actions, ouvrir, carte, get loin() { return loin; }, epoque: () => ep, DECORS };
+window.conquete = { typeQ, villes, PALIERS, palierDe, placesLibres, batir, actions, ouvrir, carte, get loin() { return loin; }, epoque: () => ep, DECORS };
 e.start();
