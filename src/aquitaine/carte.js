@@ -17,7 +17,7 @@ export function carteAquitaine() {
     c.lon = A.LON0 + c.x / (A.COS * A.ECH); c.lat = A.LAT1 - c.z / A.ECH;
   }
   for (const c of g.cells) c.coast = c.h >= 0 && c.n.some(n => n && n.h < 0);
-  g.chains = A.rivieres.map(ch => [...ch]);
+  g.chains = A.rivieres.map((ch, k) => Object.assign([...ch], { large: A.larges[k] })); // (large : Rivers élargit les grands fleuves)
   return g;
 }
 

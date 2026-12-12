@@ -69,6 +69,7 @@ e.post.dofEnabled = false; e.post.build();
 window.hexa = e;
 
 const grid = carteAquitaine(); // (l'ancienne Aquitaine, cases de 8 km : src/aquitaine)
+e.terrain.brown = 0.15; // (l'estuaire et le bassin d'Arcachon en eau claire : on les reconnaît)
 e.grid = grid; e.terrain.build(grid); e.rivers.build(grid.chains);
 
 // ── Les villes : quatre places, de la capitale au bourg ────────────
