@@ -31,7 +31,7 @@ export function fait(m, de, contre, f, d = FAITS[f].d) {
 /** Les plaintes de pollution du mois (environnement.js : { de, contre, d }), branchées dans avancer. */
 export const plaintes = (m, liste) => { for (const p of liste) fait(m, p.de, p.contre, 'pollution', p.d); };
 
-const score = (i) => i.pop + i.tresor / 4;
+const score = (i) => i.pop + i.tresor / 40; // (comme le classement)
 /** L'agenda de `ile` envers `autre` : { attitude: +1 aimé, −1 détesté, 0, texte } (Stratège si présent, sinon les phrases de DIRIGEANTS). */
 export function agenda(m, ile, autre) {
   if (!ile.ia || ile === autre) return { attitude: 0, texte: '' };

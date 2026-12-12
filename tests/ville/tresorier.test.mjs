@@ -65,18 +65,17 @@ for (const graine of [1, 2, 3]) {
   const ia = m.iles.filter(i => i.ia);
   console.log(`OK  graine ${graine} : 10 ans sans faillite, pop IA ${Math.round(ia.reduce((s, i) => s + i.pop, 0) / ia.length)}, trésor min ${Math.round(Math.min(...ia.map(i => i.tresor)))} €`);
 }
-// 4. mode survie : une île mise à −22 000 € remonte sans faire faillite
+// 4. mode survie : une île mise sous le seuil de survie (73 % de la faillite) remonte sans faire faillite
 {
   const m = monde(5); for (let k = 0; k < 36; k++) S.avancer(m);
-  const f0 = D.FAILLITE; D.regler({ FAILLITE: -30000 }); // (le mode survie, calibré à −20 000 €, sous l'ancien seuil : la faillite du joueur est passée à −10 000 €)
-  const i = m.iles.filter(x => x.ia).sort((a, b) => b.pop - a.pop)[0]; i.tresor = -22000; i.prets = [];
+  const i = m.iles.filter(x => x.ia).sort((a, b) => b.pop - a.pop)[0]; i.tresor = Math.round(D.FAILLITE * 0.73); i.prets = [];
   const P = T.choixTresorier(m, i);
   assert.ok(P.filter(p => p.action === 'budget').every(p => p.valeur === 0.8 || p.valeur >= 1) && P.some(p => p.action === 'budget'), 'services à 80 %');
   assert.ok(i.taux === 13 || P.some(p => p.action === 'impots' && Math.abs(p.taux - 13) < Math.abs(i.taux - 13)), 'impôts vers 13 %');
   assert.equal(T.tresorier(m, i), true, 'aucune dépense non vitale'); assert.ok(i.pensees.some(p => /survie/.test(p.texte)));
   let min = i.tresor; for (let k = 0; k < 24; k++) { S.avancer(m); min = Math.min(min, i.tresor); assert.ok(!G.enFaillite(i), `survie : ${i.nom} en faillite (${i.tresor} €)`); }
-  assert.ok(i.tresor > -15000, `survie efficace : ${Math.round(i.tresor)} € après 2 ans (au plus bas ${Math.round(min)} €)`); D.regler({ FAILLITE: f0 });
-  console.log(`OK  survie : ${i.nom} de −22 000 € à ${Math.round(i.tresor)} € en 2 ans (au plus bas ${Math.round(min)} €)`);
+  assert.ok(i.tresor > D.FAILLITE / 2, `survie efficace : ${Math.round(i.tresor)} € après 2 ans (au plus bas ${Math.round(min)} €)`);
+  console.log(`OK  survie : ${i.nom} de ${Math.round(D.FAILLITE * 0.73)} € à ${Math.round(i.tresor)} € en 2 ans (au plus bas ${Math.round(min)} €)`);
 }
 // 5. le Gardien subit moins de dégâts qu'un Conquérant après les mêmes catastrophes (mêmes îles, même hasard)
 {
