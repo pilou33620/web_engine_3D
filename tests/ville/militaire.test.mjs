@@ -54,6 +54,10 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
 {
   const f = S.creerMonde(carte, null, 7, { difficulte: 'facile', militaire: true }); for (let k = 0; k < 120; k++) S.avancer(f);
   assert.equal(f.annales.guerres, 0, 'facile : aucune guerre');
+  // le Conquérant avec une base mais rien pour traverser la mer : il cherche de quoi frapper (techIA et voeuxIA lisent ce besoin)
+  const w = S.creerMonde(carte, 0, 3, { militaire: true }), q = w.iles.find(i => i.dirigeant?.cle === 'conquerant');
+  q.quartiers.push({ type: 'militaire', c: w.carte.iles[q.id].cases.find(c => w.carte.cases[c].sol && !S.quartierEn(w, c)), niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }); S.changer(w);
+  S.avancer(w); assert.ok(q.etatMajor.besoin, 'le Conquérant prépare de quoi frapper au-delà de la mer');
 }
 
 // ── le joueur : base, recrutement, défenses, guerre, mission, paix
@@ -105,6 +109,35 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
   assert.ok(S.classement(j).length === 12 && moi.armee.puissance > 0);
   verifierVue(S.vueMilitaire(j, []));
   console.log(`joueur : raid ${phases.join(' → ')}, puissance ${moi.armee.puissance}, entretien ${S.entretienArmee(moi)} €/mois`);
+}
+
+// ── les cas limites : clés héritées, doublons, alliée, paix au mois 0, cible démolie, capitulation au journal, menace sans île côtière
+{
+  const j = S.creerMonde(carte, 8, 5, { militaire: true }), moi = j.iles[8], C = j.carte.cases, X = 3, B = j.iles[X];
+  const libre = (ile, f = () => true) => j.carte.iles[ile.id].cases.find(c => C[c].sol && f(C[c]) && !S.quartierEn(j, c));
+  const poser = (ile, type, f) => { ile.quartiers.push({ type, c: libre(ile, f), niveau: type === 'militaire' ? 5 : 1, etat: 'actif', specs: [], bon: 0, malus: 0 }); S.changer(j); };
+  for (const i of [moi, B]) { poser(i, 'port', c => c.cote); i.pop = 9000; }
+  poser(moi, 'militaire'); for (let k = 0; k < 4; k++) poser(B, 'residentiel');
+  moi.techs.push('marine', 'motorisation'); moi.tresor = 1e6; S.calculer(j, moi);
+  for (const u of ['blinde', 'blinde', 'blinde', 'transport', 'fregate', 'fregate', 'fregate']) assert.equal(S.recruter(j, moi, u), '', u);
+  const ids = (f) => moi.armee.unites.filter(f).map(u => u.id), sol = ids(u => u.modele !== 'fregate'), flotte = ids(u => u.modele === 'fregate');
+  assert.match(S.recruter(j, moi, 'toString'), /inconnue/); assert.match(S.poserDefense(j, moi, 'constructor', libre(moi)), /inconnue/); assert.match(S.peutLancer(j, moi, 'toString', X, sol), /inconnue/);
+  (j.alliances ??= []).push(S.cle(8, X)); assert.match(S.peutDeclarer(j, 8, X), /Alliée/); j.alliances.pop();
+  j.guerres.push({ a: 8, b: X, debut: 0, paix: 0 }); assert.ok(!S.enGuerre(j, 8, X), 'une paix signée au mois 0 est une paix'); j.guerres.pop();
+  assert.equal(S.declarerGuerre(j, moi, X), '');
+  assert.match(S.peutLancer(j, moi, 'conquete', X, [sol[0], sol[0], sol[0], sol[3]]), /Choisissez/, 'une unité citée deux fois');
+  assert.equal(S.lancerMission(j, moi, 'conquete', X, sol), ''); assert.equal(S.lancerMission(j, moi, 'blocus', X, flotte), '');
+  const vise = j.missions.find(x => x.type === 'conquete').vers; assert.equal(S.demolir(j, B, vise), ''); B.routes.push(vise); S.changer(j); // (une route : l'IA ne rebâtit pas dessus)
+  for (let k = 0; k < 8 && !j.missions.some(x => x.type === 'blocus' && x.tenu); k++) S.avancer(j);
+  assert.ok(!j.journal.some(x => /Conquête sur .*succès/.test(x.texte)), 'la conquête d’un quartier démoli rentre sans succès');
+  assert.equal(S.demolir(j, B, B.quartiers.find(q => q.type === 'port').c), ''); S.avancer(j);
+  assert.ok(!S.bloque(j, X), 'le blocus d’un port démoli est levé');
+  for (let k = 0; k < 12 && j.missions.some(x => x.camp === 8); k++) S.avancer(j);
+  B.quartiers.slice(1, 3).forEach(q => { q.occupe = { par: 8 }; }); B.armee.unites = []; B.armee.defenses = []; // (deux quartiers pris, plus d'armée : le centre-ville)
+  assert.equal(S.lancerMission(j, moi, 'conquete', X, sol), '');
+  for (let k = 0; k < 8 && !B.vassal; k++) S.avancer(j);
+  assert.ok(j.journal.some(x => /capitule : elle vous verse/.test(x.texte)), 'la capitulation au journal du joueur');
+  const d = S.creerMonde(carte, 2, 6 * 7919, { militaire: true, difficulte: 'difficile', catastrophes: 'normales' }); for (let k = 0; k < 30; k++) S.avancer(d); // (mois 29 : une menace sans île côtière)
 }
 
 /** La vue respecte le contrat (CONTRAT.md : les champs, leurs types et leurs valeurs). */
