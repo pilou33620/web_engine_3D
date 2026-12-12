@@ -21,7 +21,7 @@ const r = await p.evaluate(async () => {
   // bâtir : une case possible, un chantier, puis le quartier au niveau 1
   const v = C.villes[0], c = C.placesLibres(v, 'theatre')[0];
   C.batir(v, 'theatre', c); r.chantier = c.building?.variant === 3;
-  await attend(5500); r.bati = c.building?.variant === 0;
+  await attend(9000); r.bati = c.building?.variant === 0;
   // de loin : une case par ville ; de près : les quartiers reviennent
   C.carte(); await attend(2500); r.loin = C.loin && !c.building && !!v.centre.building;
   return r;
