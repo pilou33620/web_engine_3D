@@ -28,7 +28,7 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   const sans = S.calculer(m, j).entretien; assert.equal(S.poserArret(m, j, a, 'bus'), '');
   assert.ok(Math.abs(S.calculer(m, j).entretien - sans - 15 * 0.5) < 1e-9, 'l’entretien des arrêts suit le budget des transports');
 }
-// 2. emprunts : trésor crédité, mensualités prélevées, remboursement anticipé, refus, faillite comptant la dette
+// 2. emprunts : trésor crédité, mensualités prélevées, remboursement anticipé, refus, faillite au découvert (sans compter les emprunts)
 {
   const m = monde(), j = m.iles[0];
   assert.match(S.offreEmprunt(m, j, 100000, 24).raison, /5 000 à 50 000/);
@@ -42,9 +42,11 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   const p = j.prets[0], cout = S.coutRemboursement(p), t0 = j.tresor;
   assert.ok(cout > p.reste, 'pénalité'); assert.equal(S.rembourser(m, j, p.id), ''); assert.equal(j.tresor, t0 - cout); assert.equal(j.prets.length, 0);
   S.avancer(m); assert.equal(j.finances.emprunts, 0);
-  j.tresor = -5000; j.prets.push({ id: 1, montant: 40000, reste: 40000, taux: 5, mensualite: 800, mois: 60, debut: 0 }); S.avancer(m);
-  assert.ok(!m.faillite && /Au bord de la faillite/.test(m.journal[0].texte), 'faillite : d’abord l’alerte (un mois pour réagir)'); S.avancer(m);
-  assert.ok(m.faillite, 'faillite : trésor dans le rouge et dette trop lourde');
+  j.tresor = -2000; j.prets.push({ id: 1, montant: 40000, reste: 40000, taux: 5, mensualite: 800, mois: 60, debut: 0 }); S.avancer(m);
+  assert.ok(!m.faillite && !j.auBord, 'un gros emprunt et un petit découvert : pas de faillite');
+  j.tresor = -9000; S.avancer(m);
+  assert.ok(!m.faillite && /Au bord de la faillite/.test(m.journal[0].texte), 'faillite : d’abord l’alerte (un mois pour réagir)');
+  j.tresor = -12000; S.avancer(m); assert.ok(m.faillite, 'faillite : découvert sous −10 000 €');
 }
 // 3. événements : tempête, crue (annoncées, puis subies), canicule, grève ; réparation
 {
