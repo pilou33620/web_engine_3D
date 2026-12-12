@@ -7,7 +7,7 @@ const cles = (o, ok, ou) => { for (const k of Object.keys(o || {})) if (!ok.incl
 const res = (o, ou) => { for (const [k, v] of Object.entries(o || {})) { if (!RES[k]) err.push(`${ou} : ressource inconnue ${k}`); if (typeof v !== 'number') err.push(`${ou}.${k} n'est pas un nombre`); } };
 for (const f of voulues) for (const b of FAMILLES[f]) {
   const liste = specialitesDe(b), n = liste.filter(s => s.id !== 'digue').length; // (la digue, commune, en plus des 3 ou 4)
-  if (n < 3 || n > (b === 'residentiel' || b === 'agricole' ? 5 : 4)) err.push(`${f}/${b} : ${n} spécialités (3 ou 4 voulues, 5 pour le résidentiel avec l’école et l’agricole avec les silos)`);
+  if (n < 3 || n > (b === 'residentiel' || b === 'agricole' || b === 'energie' ? 5 : 4)) err.push(`${f}/${b} : ${n} spécialités (3 ou 4 voulues, 5 pour le résidentiel avec l’école, l’agricole avec les silos et l’énergie avec la fusion)`);
   if (!TYPES[b]) err.push(`${f} : base inconnue ${b}`);
   for (const s of liste) {
     const ou = `${f}/${s.base}~${s.id}`;
