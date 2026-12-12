@@ -24,6 +24,10 @@ for (const f of voulues) for (const b of FAMILLES[f]) {
     for (const p of s.profils || []) if (!PROFILS[p]) err.push(`${ou} : profil inconnu ${p}`);
   }
 }
+// l'équilibrage mesuré : le nucléaire coûte moins par ⚡ que la thermique, et l'assemblage robotisé paie des impôts même sans électronique
+const prixKw = (id) => specialite('energie', id).entretien / specialite('energie', id).effets.prod.elec;
+if (voulues.includes('energie') && !(prixKw('nucleaire') < prixKw('thermique'))) err.push('energie~nucleaire : plus chère par ⚡ que la thermique');
+if (voulues.includes('industrie') && !(specialite('industrie', 'robotique').effets.impots > 0)) err.push('industrie~robotique : sans impôts, elle perd de l’argent sans électronique');
 // le catalogue se complète et se règle (après les vérifications : l'ajout fausserait le compte)
 nouvelleSpecialite('industrie', 'essai', { nom: 'Essai', icone: '🧪', cout: 1, entretien: 0, effets: { emplois: 1 }, r: ['-', '-', '-'] });
 if (specialite('industrie', 'essai')?.base !== 'industrie') err.push('nouvelleSpecialite : absente des règles');
