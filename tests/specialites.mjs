@@ -23,7 +23,7 @@ const nom = (famille || 'tout') + (dense ? '-dense' : '');
 await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/spe-${nom}-vue.png` });
 if (proches) for (let k = 0; k < n.poses; k++) { await p.evaluate(k => window.voir(k), k); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/spe-${nom}-${k}.png` }); }
 // le quartier agricole : chaque spécialité, seule ou par paire, dessine ses secteurs (son modèle n'est pas celui du quartier seul)
-const muettes = await p.evaluate(() => { const n = t => hexa.buildings.model(t, 2).body.pos.length; return window.specialites.liste.filter(t => t.startsWith('moderne_q_agricole~') && n(t) === n('moderne_q_agricole')); });
+const muettes = await p.evaluate(() => { const B = hexa.buildings, n = t => B.model.call({ models: { [t]: new Array(B.models[t].length) } }, t, 2).body.pos.length; /* (un modèle neuf : celui affiché a vidé ses tableaux) */ return window.specialites.liste.filter(t => t.startsWith('moderne_q_agricole~') && n(t) === n('moderne_q_agricole')); });
 const ok = !errs.length && n.poses === n.attendus && !muettes.length;
 if (muettes.length) console.log('spécialités agricoles sans dessin :', muettes.join(', '));
 console.log(ok ? 'OK ' : 'ÉCHEC', 'spécialités', nom, `${n.poses}/${n.attendus} posés`, errs.slice(0, 3).join(' | '));
