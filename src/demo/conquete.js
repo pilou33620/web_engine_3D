@@ -119,8 +119,10 @@ const DECORS = [];
   let k = 0;
   for (const c of grid.cells) {
     if (!terrePlate(c) || c.road || c.river || villes.some(v => hexDistance(v.centre, c) <= 3)) continue;
-    if (((c.q * 7 + c.r * 13) % 11 + 11) % 11 !== 0) continue; // (un peu partout, de façon stable)
-    DECORS.push({ cell: c, cle: c.h > 1 ? 'mine_fer' : ['moulin', 'ferme', 'vignoble', 'bergerie'][k++ % 4] });
+    const p = c.paysage, n = ((c.q * 7 + c.r * 13) % 29 + 29) % 29; // (de façon stable ; plus serré dans les vignobles et les plaines à blé)
+    if (p === 'm' || n % (p === 'v' ? 3 : p === 'b' ? 5 : 9)) continue;
+    const L = { v: ['vignoble'], b: ['ferme', 'moulin', 'ferme'], o: ['bergerie', 'ferme'], f: ['bucheron', 'forestier'], M: ['bergerie', 'mine_fer'] }[p] || ['moulin', 'ferme', 'bergerie']; // (le décor suit le pays : vignes, blé et moulins, bocage, forêts, montagnes)
+    DECORS.push({ cell: c, cle: L[k++ % L.length] });
   }
 }
 
