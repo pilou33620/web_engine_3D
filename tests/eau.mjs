@@ -1,5 +1,5 @@
 // L'eau et le ciel selon la qualité (engine.q.eau, engine.q.ciel) : au niveau 0, rien ne change (mêmes shaders, pas de réflexion, mêmes
-// appels de dessin, même image après un aller-retour 0 → 2 → 0) ; au niveau 2, la réflexion plane existe, se met à jour à chaque image
+// appels de dessin, même image après un aller-retour 0 → 2 → 0) ; au niveau 2, la réflexion plane existe, se met à jour (à chaque image où la caméra bouge, une sur deux sinon)
 // et suit la caméra. Affiche le coût (appels de dessin, définition de la réflexion). Échoue sinon.
 //   node tests/eau.mjs
 import { createRequire } from 'module';
