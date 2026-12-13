@@ -82,7 +82,7 @@ let avant = performance.now();
 R.setAnimationLoop((now) => {
   const dt = Math.min(0.05, (now - avant) / 1000); avant = now; animer(dt);
   if (auto) angle += dt * 0.35;
-  const d = 3.3; cam.position.set(Math.sin(angle) * d, d * 0.55, Math.cos(angle) * d); cam.lookAt(0, vise, 0);
+  const d = 4; cam.position.set(Math.sin(angle) * d, d * 0.55, Math.cos(angle) * d); cam.lookAt(0, vise, 0);
   R.render(scene, cam);
 });
 
