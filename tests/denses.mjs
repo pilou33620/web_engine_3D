@@ -113,6 +113,17 @@ for (let k = 0; k < 4000; k++) {
   }
 }
 if (!dedans || ecart > demiLargeurRoute()) erreurs.push(`voitures dans les quartiers : ${dedans} positions, jusqu'à ${ecart.toFixed(3)} de l'axe d'une chaussée (demi-largeur ${demiLargeurRoute()})`); // (sur l'asphalte, quelle que soit la largeur des routes)
+// voitures instanciées (un maillage par variante) : chaque voiture a son instance à sa matrice (en float32) ; les bus remplacés libèrent la leur ;
+// les modèles d'époque, refaits à chaque voiture, n'en font qu'un maillage par modèle
+const ligne = [X.n[0], X.n[0].n[0]];
+V.setBus([ligne, ligne]); V.setBus([ligne]);
+V.addCars(9, makeRng('epoque'), k => new THREE.BoxGeometry(0.05, 0.04, 0.1 + (k % 3) * 0.02));
+V.update(0.05, 1);
+const mI = new THREE.Matrix4(), mF = new THREE.Matrix4(), lots = [...V.lots.values()];
+const malPlacees = V.cars.filter(c => !c.g.userData.lots.every(L => [...Array(L.m.count)].some((_, i) => L.m.getMatrixAt(i, mI).equals(mF.fromArray(Float32Array.from(c.g.matrix.elements)))))).length;
+const inscrites = lots.reduce((n, L) => n + L.k, 0), dessinees = lots.reduce((n, L) => n + L.m.count, 0), parVoiture = V.cars.reduce((n, c) => n + c.g.userData.lots.length, 0);
+const epoque = new Set(V.cars.slice(-9).map(c => c.g.userData.lots[0])).size;
+if (malPlacees || inscrites !== parVoiture || dessinees !== parVoiture || epoque !== 3) erreurs.push(`voitures instanciées : ${malPlacees} mal placées, ${inscrites} inscrites et ${dessinees} dessinées pour ${parVoiture}, ${epoque} maillages pour 3 modèles d'époque`);
 STYLE.quartiers = 'normal';
 const ok = !erreurs.length;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'quartiers denses', `${ids.length} types × ${ETATS.length} états, ${traversables} traversables à six rues`, `triangles au niveau 3 : ${somme.normal} → ${somme.dense} (×${(somme.dense / somme.normal).toFixed(2)}, au pire ×${pire.r.toFixed(2)} : ${pire.id})`, `; ${nLiens} modèles à liens, ${nRayon} dans la case, voitures dans les quartiers : ${dedans} positions, au plus ${ecart.toFixed(3)} d'une chaussée`);
