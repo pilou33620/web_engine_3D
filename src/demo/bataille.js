@@ -59,11 +59,11 @@ e.anciens = e.add(new Anciens(e));
 const L = 32, H = 22, grid = rectGrid(L, H, 'bataille'), bruit = makeNoise2D('bataille');
 for (const c of grid.cells) {
   const u = c.col / L, v = c.row / H, n = fbm(bruit, u * 3, v * 3, 3);
-  c.h = 0.15 + Math.round(Math.max(0, n) * 2) * 0.12 + (Math.abs(u - 0.6) < 0.1 ? 0.24 : 0); // (deux ou trois paliers seulement, et la crête au milieu-est : moins de marches entre les cases)
+  c.h = 0.15 + (Math.abs(u - 0.6) < 0.08 + n * 0.05 ? 0.1 : 0); // (la plaine d'un seul tenant, une crête basse au milieu-est : une seule marche, que les cases en hexagones ne fassent pas d'escalier)
   c.biome = n > 0.25 && Math.abs(v - 0.5) > 0.12 ? 'forest' : n < -0.2 ? 'meadow' : 'grass'; c.temp = 0.5; c.moist = 0.5;
 }
 const riv = []; // la rivière : du nord au sud, vers la colonne 12, en méandres
-for (let row = 0; row < H; row++) { const col = Math.round(12 + Math.sin(row * 0.45) * 1.6), c = grid.cells[row * L + col]; c.h = 0.05; c.biome = 'meadow'; riv.push(c.i); }
+for (let row = 0; row < H; row++) { const col = Math.round(12 + Math.sin(row * 0.45) * 1.6), c = grid.cells[row * L + col]; c.h = 0.1; c.biome = 'meadow'; riv.push(c.i); }
 grid.chains = [riv];
 const route = grid.path(grid.cells[10 * L + 1], grid.cells[11 * L + 25], (f, t) => 1 + Math.abs(t.h - f.h) * 3 + (t.river ? 0 : 0));
 for (const c of route) { c.road = true; if (c.biome === 'forest') c.biome = 'grass'; }
