@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mode militaire · Cités de l'archipel</title>
+<meta name="claude:search" content="Maquette 3D du mode militaire du city builder Cités de l'archipel : une scène qui se déroule seule, en boucle. Lyon bâtit sa base, recrute, pose ses défenses (portées visibles) ; Marseille lui déclare la guerre, refuse la paix, fait le blocus de son port, débarque et occupe des quartiers ; des pirates attaquent Nice ; Lyon capitule et paie un tribut.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e0; font: 14px/1.35 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #app, #noms { position: fixed; inset: 0; }
+  #noms { pointer-events: none; }
+  .ile { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 3px 9px; border-radius: 10px; background: rgba(28, 33, 43, 0.85); color: #fff; border-left: 5px solid #888; font-size: 12px; }
+  .drapeau { position: absolute; left: 0; top: 0; font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+  #frise { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; margin: 0; padding: 5px 8px; list-style: none;
+    max-width: calc(100vw - 24px); overflow-x: auto; border-radius: 12px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+  #frise li { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 3px 4px; border-radius: 8px; cursor: pointer; color: #555; font-size: 11px; opacity: 0.6; }
+  #frise li i { font-style: normal; font-size: 18px; }
+  #frise li.fait { opacity: 0.9; } #frise li.on { opacity: 1; background: #2a2730; color: #fff; }
+  #legende { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); box-sizing: border-box;
+    padding: 10px 14px 10px; border-radius: 14px; background: rgba(250, 247, 240, 0.94); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25); }
+  #legende .tete { display: flex; align-items: flex-start; gap: 10px; }
+  #titre { flex: 1; font-size: 17px; font-weight: 600; color: #222; }
+  #date { color: #777; font-size: 12px; white-space: nowrap; padding-top: 3px; }
+  #nouvelles { margin: 6px 0 0; padding: 0; list-style: none; color: #444; font-size: 13px; }
+  #nouvelles li { padding: 1px 0; }
+  #boutons { display: flex; gap: 4px; }
+  button { font: inherit; font-size: 15px; border: 0; border-radius: 8px; width: 36px; height: 32px; background: #2a2730; color: #fff; cursor: pointer; touch-action: manipulation; }
+  button:hover, button:focus-visible { background: #ff8a3d; }
+  #prepa { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; color: #2a2730; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="noms"></div>
+<ol id="frise" aria-label="Étapes"></ol>
+<div id="legende" aria-live="polite">
+  <div class="tete"><div id="titre">Préparation de l’archipel…</div><span id="date"></span>
+    <span id="boutons"><button id="lecture" title="Pause" aria-label="Pause">⏸</button><button id="suivante" title="Étape suivante" aria-label="Étape suivante">⏭</button><button id="recommencer" title="Recommencer" aria-label="Recommencer">↺</button></span></div>
+  <ul id="nouvelles"></ul>
+</div>
+<div id="prepa">Préparation de l’archipel…</div>
+<script src="js/militaire.js"></script>
+</body>
+</html>
