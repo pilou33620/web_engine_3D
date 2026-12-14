@@ -308,6 +308,14 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 
 ## Performances
 - **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 16 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
+- **Végétation de loin :** au-delà de 70 unités (× `vegetation.scale`) d'un secteur, les petites plantes sans ombre ne sont plus dessinées ;
+  au-delà de 45, les arbres ronds prennent une forme simple (80 triangles au lieu de 420 : `lo` de l'espèce). Cités de l'archipel, qualité
+  haute : 7,5 → 5,0 millions de triangles par image de près, 11,4 → 5,6 en vue large, 17,2 → 6,3 sur tout l'archipel.
+- **Passes regroupées (`PostFX.js`) :** une seule passe normales + profondeur (`GBufferPass`) pour l'occlusion ambiante et les arêtes ; flou de
+  maquette et rayons de soleil dans la même passe (pas dessinée quand ni l'un ni l'autre n'agit) ; sortie (tonemapping, sRGB) et finition
+  dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.
+- **Pixels plafonnés :** au plus ceux d'un écran 4K (4 millions sur iOS), suréchantillonnage compris : Ultra 2K sur un écran Retina ne rend
+  plus 9 fois les pixels de l'écran.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
 - **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes : une passe normales + profondeur de plus, ultra et haute), `ibl` (éclairage
   d'environnement, sauf en basse, qui garde la lumière d'hémisphère entière), `taps` (échantillons du filtrage des ombres : 16, 5 en basse ;

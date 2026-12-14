@@ -1,6 +1,8 @@
 // Le coût du post-traitement (PostFX, Ambiance) dans Chromium, depuis src/ : en Ultra, une seule cible multiéchantillonnée (la chaîne
 // sans MSAA ni profondeur), l'ombre calculée au plus une fois par image et pas à chaque image quand
 // rien ne tourne, l'éclairage d'environnement recuit dans la même cible ; en Basse, pas de cibles pour le halo coupé.
+// Passes regroupées (une passe normales + profondeur pour l'occlusion et les arêtes, flou + rayons, sortie + finition), pixels plafonnés,
+// végétation de loin (herbes cachées, arbres en forme simple).
 //   node tests/postfx.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -23,6 +25,7 @@ await new Promise(ok => srv.once('listening', ok));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 640, height: 400 } }), erreurs = [];
 p.on('pageerror', e => erreurs.push(e.message));
+p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); }); // (un shader qui ne compile pas)
 await p.goto(`http://127.0.0.1:${srv.address().port}/postfx.html`);
 await p.waitForFunction(() => window.M, null, { timeout: 60000 });
 const R = await p.evaluate(async () => {
@@ -30,6 +33,13 @@ const R = await p.evaluate(async () => {
   const e = creerVille(document.getElementById('app'), generateMap({ seed: 'postfx', radius: 8 }), { quality: 'ultra' }), P = e.post, R = e.renderer;
   await images(3);
   const co = P.composer, r = {};
+  r.passes = co.passes.map(x => x.constructor.name).join();
+  r.gbuffer = [P.ao._renderGBuffer, P.ao.normalRenderTarget === undefined, P.ao.depthTexture === co.passes[1].rt.depthTexture, P.edge.gb === co.passes[1]];
+  r.pixels = R.domElement.width * R.domElement.height <= 3840 * 2160;
+  // végétation : de près tout est là, de loin les herbes sont cachées et les arbres ronds simplifiés
+  const V = e.vegetation, S = Object.values(V.secteurs), herbes = S.filter(m => m.k.herbe && m.crown.count), ronds = S.filter(m => m.k.lo && m.crown.count);
+  const vue = (d) => { e.camera.position.set(0, d, d); V.update(); return [herbes.every(m => m.crown.visible), ronds.every(m => m.crown.geometry === m.k.crown)]; };
+  r.veg = [herbes.length > 0 && ronds.length > 0, ...vue(3), ...vue(400)]; vue(3);
   r.cibles = [co.renderTarget1.samples, co.renderTarget2.samples, co.renderTarget1.depthBuffer, co.passes[0].ms?.samples];
   // ombres : calculs (l'ombre dessinée) par image, caméra et soleil immobiles
   let ombres = 0, img = 0; const sm = R.shadowMap.render, I = R.info.render;
@@ -40,6 +50,7 @@ const R = await p.evaluate(async () => {
   // éclairage d'environnement : recuit (autre heure) dans la même texture
   const A = e.ambiance, t0 = e.scene.environment; A.setHour(A.hour + 3); A.envT = -1e9; A.update(0);
   r.env = [!!t0, e.scene.environment === t0];
+  e.ambiance.setHour(0); P.dofEnabled = false; P.build(); await images(2); r.nuit = P.fx.enabled; // (sans flou ni rayons : pas de passe)
   e.setQuality('basse'); await images(2);
   r.basse = [P.bloom === null, co !== P.composer, P.composer.renderTarget1.depthBuffer, P.composer.passes.some(x => x.constructor.name === 'UnrealBloomPass')];
   return r;
@@ -47,6 +58,11 @@ const R = await p.evaluate(async () => {
 await b.close(); srv.close();
 const tests = [
   ['aucune erreur', !erreurs.length, erreurs.join(' | ')],
+  ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,GBufferPass,HexaAOPass,EdgePass,ShaderPass,UnrealBloomPass,FinishPass', R.passes],
+  ['occlusion et arêtes lisent la même passe normales + profondeur', R.gbuffer.join() === 'false,true,true,true', R.gbuffer.join()],
+  ['pixels plafonnés à ceux d\'un écran 4K', R.pixels],
+  ['nuit sans flou : la passe flou + rayons n\'est pas dessinée', R.nuit === false],
+  ['végétation : tout de près, de loin herbes cachées et arbres simplifiés', R.veg.join() === 'true,true,true,false,false', R.veg.join()],
   ['Ultra : chaîne sans MSAA ni profondeur, une seule cible MSAA (rendu de la scène)', R.cibles.join() === '0,0,false,4', R.cibles.join()],
   ['ombre : au plus une fois par image, pas à chaque image quand rien ne bouge', R.ombres[1] >= 8 && R.ombres[0] <= Math.ceil(R.ombres[1] / 2) && R.ombres[0] >= 1, R.ombres.join(' ombres en ') + ' images'],
   ['éclairage d\'environnement recuit dans la même cible', R.env.join() === 'true,true', R.env.join()],
