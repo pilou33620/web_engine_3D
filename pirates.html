@@ -4,31 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Archipel des pirates</title>
-<link rel="stylesheet" href="css/style.css">
+<meta name="claude:search" content="Maquette 3D animée d'un archipel de pirates en hexagones : chaque île est un repaire avec son port, sa taverne, son chantier naval, son phare et son camp au pavillon noir. On suit une visite guidée : abordage d'un navire marchand avec grappins, pirate qui canonne et incendie un port, corsaire qui chasse un pirate, équipages et buveurs animés. Un panneau règle l'heure, la météo, les saisons et les effets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e0; font: 14px/1.35 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
-  #app { position: fixed; inset: 0; }
-  #barre { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); box-sizing: border-box;
-    padding: 10px 12px; border-radius: 14px; background: rgba(30, 24, 20, 0.88); color: #f2e6cc; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); }
-  .tete { display: flex; align-items: center; gap: 8px; }
-  #lieu { flex: 1; font-size: 17px; font-weight: 600; }
-  #lieux { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-  #lieux button, #heures button { width: auto; padding: 0 9px; font-size: 12px; height: 26px; background: rgba(255, 255, 255, 0.1); }
-  #lieux button.on, #heures button.on { background: #c08a2a; color: #1c1a1a; }
-  button { font: inherit; font-size: 15px; border: 0; border-radius: 8px; width: 34px; height: 30px; background: #4a3a2a; color: #f2e6cc; cursor: pointer; touch-action: manipulation; }
-  button:hover, button:focus-visible { background: #c08a2a; color: #1c1a1a; }
-  #heures { display: flex; gap: 4px; }
-  #prepa { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; color: #2a2730; }
+  :root { color-scheme: dark; --bois: rgba(28, 22, 18, 0.9); --cuivre: #c08a2a; --parchemin: #f2e6cc; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2a36; color: var(--parchemin); font: 14px/1.35 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #app, #iles { position: fixed; inset: 0; }
+  #iles { pointer-events: none; overflow: hidden; }
+  #iles div { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); line-height: 1.05; }
+  #iles b { display: block; font: 22px 'Pirata One', serif; }
+  #iles i { display: block; font-size: 11px; opacity: 0.8; }
+  #barre { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(880px, calc(100vw - 24px));
+    padding: 10px 12px; border-radius: 14px; background: var(--bois); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); }
+  .tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  h1 { margin: 0; font: 26px/1 'Pirata One', serif; color: var(--cuivre); }
+  #lieu { flex: 1 1 260px; font-size: 16px; font-weight: 600; }
+  #etat { margin: 4px 0 0; min-height: 18px; color: #e8c88a; font-size: 13px; }
+  .ligne { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+  select { flex: 1 1 240px; height: 36px; font: inherit; font-size: 16px; border-radius: 8px; border: 0; padding: 0 8px; background: #4a3a2a; color: var(--parchemin); }
+  button { font: inherit; font-size: 15px; border: 0; border-radius: 8px; min-width: 40px; height: 36px; padding: 0 10px; background: #4a3a2a; color: var(--parchemin); cursor: pointer; touch-action: manipulation; }
+  button:hover, button:focus-visible, button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--cuivre); color: #1c1a1a; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #ambiance { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 210px); overflow-y: auto;
+    padding: 12px 14px; border-radius: 14px; background: var(--bois); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); }
+  #ambiance h2 { margin: 0; font: 24px 'Pirata One', serif; color: var(--cuivre); flex: 1; }
+  #ambiance h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: #e8c88a; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { height: 32px; font-size: 13px; padding: 0 9px; }
+  input[type=range] { width: 100%; accent-color: var(--cuivre); }
+  label { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cuivre); }
+  #prepa { position: fixed; inset: 0; display: grid; place-items: center; font: 30px 'Pirata One', serif; color: var(--cuivre); background: #1c2a36; }
+  @media (max-width: 600px) { h1 { display: none; } #ambiance { max-height: calc(100vh - 260px); } }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="iles"></div>
 <div id="barre">
-  <div class="tete"><span id="lieu">☠ Archipel des pirates</span>
-    <span id="heures"><button data-h="jour" title="Jour">☀️</button><button data-h="soir" title="Crépuscule">🌅</button><button data-h="nuit" title="Nuit">🌙</button></span>
-    <button id="precedent" title="Lieu précédent" aria-label="Lieu précédent">⏮</button><button id="visite" title="Arrêter la visite">⏸</button><button id="suivant" title="Lieu suivant" aria-label="Lieu suivant">⏭</button></div>
-  <div id="lieux"></div>
+  <div class="tete"><h1>Archipel des pirates</h1><span id="lieu">Les pirates hissent le pavillon noir…</span></div>
+  <p id="etat" aria-live="polite"></p>
+  <div class="ligne">
+    <select id="lieux" aria-label="Aller à un lieu"></select>
+    <button id="precedent" title="Lieu précédent" aria-label="Lieu précédent">⏮</button><button id="visite" title="Arrêter la visite" aria-label="Arrêter la visite">⏸</button><button id="suivant" title="Lieu suivant" aria-label="Lieu suivant">⏭</button>
+    <button id="ouvrir-ambiance" aria-expanded="false" aria-controls="ambiance">Ambiance</button>
+  </div>
 </div>
+<section id="ambiance" hidden aria-label="Ambiance">
+  <div class="tete"><h2>Ambiance</h2><button id="fermer-ambiance" aria-label="Fermer">✕</button></div>
+  <h3>Moment de la journée</h3><div class="seg" id="presets"></div>
+  <h3>Heure <span id="heure-v"></span></h3><input type="range" id="heure" min="0" max="23.99" step="0.05" aria-label="Heure">
+  <h3>Cycle jour et nuit</h3><div class="seg" id="cycle"></div>
+  <h3>Météo</h3><div class="seg" id="meteos"></div>
+  <h3>Vent</h3><input type="range" id="vent" min="0" max="1" step="0.05" value="0.4" aria-label="Vent">
+  <label><input type="checkbox" id="wauto"> Météo changeante</label>
+  <label><input type="checkbox" id="aurores"> Aurores la nuit (par temps froid)</label>
+  <h3>Saison</h3><div class="seg" id="saisons"></div>
+  <h3>Effets</h3>
+  <label><input type="checkbox" id="fx-ao"> Ombres de contact</label>
+  <label><input type="checkbox" id="fx-rayons"> Rayons de soleil</label>
+  <label><input type="checkbox" id="fx-flou"> Flou de maquette</label>
+</section>
 <div id="prepa">Les pirates hissent le pavillon noir…</div>
 <script src="js/pirates.js"></script>
 </body>
