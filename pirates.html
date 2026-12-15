@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Archipel des pirates</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e0; font: 14px/1.35 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #app { position: fixed; inset: 0; }
+  #barre { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); box-sizing: border-box;
+    padding: 10px 12px; border-radius: 14px; background: rgba(30, 24, 20, 0.88); color: #f2e6cc; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); }
+  .tete { display: flex; align-items: center; gap: 8px; }
+  #lieu { flex: 1; font-size: 17px; font-weight: 600; }
+  #lieux { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  #lieux button, #heures button { width: auto; padding: 0 9px; font-size: 12px; height: 26px; background: rgba(255, 255, 255, 0.1); }
+  #lieux button.on, #heures button.on { background: #c08a2a; color: #1c1a1a; }
+  button { font: inherit; font-size: 15px; border: 0; border-radius: 8px; width: 34px; height: 30px; background: #4a3a2a; color: #f2e6cc; cursor: pointer; touch-action: manipulation; }
+  button:hover, button:focus-visible { background: #c08a2a; color: #1c1a1a; }
+  #heures { display: flex; gap: 4px; }
+  #prepa { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; color: #2a2730; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="barre">
+  <div class="tete"><span id="lieu">☠ Archipel des pirates</span>
+    <span id="heures"><button data-h="jour" title="Jour">☀️</button><button data-h="soir" title="Crépuscule">🌅</button><button data-h="nuit" title="Nuit">🌙</button></span>
+    <button id="precedent" title="Lieu précédent" aria-label="Lieu précédent">⏮</button><button id="visite" title="Arrêter la visite">⏸</button><button id="suivant" title="Lieu suivant" aria-label="Lieu suivant">⏭</button></div>
+  <div id="lieux"></div>
+</div>
+<div id="prepa">Les pirates hissent le pavillon noir…</div>
+<script src="js/pirates.js"></script>
+</body>
+</html>
