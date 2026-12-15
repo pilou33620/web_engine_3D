@@ -38,6 +38,7 @@ const EPOQUE = 'ancien', NOIR = 0x1c1a1a, BLANC = 0xf2ede0, OR = 0xe8b830, ROUGE
 const PIRATE = '#1c1a1a', CORSAIRE = '#b02a2a', MARCHAND = '#2f5fa8';
 /** Le nom pirate de chaque île (la ville de la carte d'origine en petit). */
 const NOMS = { Paris: 'Île du Crâne', Marseille: 'Port-Requin', Lyon: 'Baie des Forbans', Toulouse: 'Anse du Kraken', Nice: 'Île de la Sirène', Nantes: 'Pointe du Boucanier', Montpellier: 'Crique du Rhum', Strasbourg: 'Roc du Vautour', Bordeaux: 'Île Perroquet', Lille: 'Récif des Naufrageurs', Bayonne: 'Fort-Flibuste', 'Clermont-Ferrand': 'Île du Volcan', Corse: 'Île de la Tête-de-Mort' };
+const BARS = ['Le Rhum et la Ronde', 'Chez Jambe-de-Bois', 'Le Comptoir du Kraken', 'La Gigue du Forban', 'Le Bar des Mille Sabords', 'Le Tonneau qui danse', 'La Chope du Boucanier'];
 const TAVERNES = ['Au Perroquet borgne', 'La Sirène ivre', 'Le Tonneau percé', 'La Jambe de bois', 'Au Rhum qui chante', 'Le Grand Hunier', 'La Bouteille à la mer', 'Au Kraken repu', 'La Dent du requin', 'Le Coffre vide', 'Au Boulet rouge', 'La Mouette saoule', 'Le Pavillon noir'];
 
 // ── Le moteur (comme la démo, carte de l'archipel) ───────────
@@ -80,6 +81,15 @@ const homme = (o, k = 1.6, extra) => geoDe(g => { K.figurine(g, 0, 0, o, k); ext
 const chope = (g, k) => { g.cyl(0.004 * k, 0.004 * k, 0.008 * k, 6, 0xb08a5a, { x: 0.011 * k, y: 0.026 * k, z: 0.004 * k }); g.box(0.006 * k, 0.002 * k, 0.006 * k, BLANC, { x: 0.011 * k, y: 0.034 * k, z: 0.004 * k }); };
 const tonneauEpaule = (g, k) => g.cyl(0.008 * k, 0.008 * k, 0.018 * k, 8, 0x8a5a3a, { x: 0.004 * k, y: 0.044 * k, rz: Math.PI / 2 });
 const sabreLeve = (g, k) => g.box(0.002 * k, 0.03 * k, 0.002 * k, 0xc8ccd6, { x: 0.012 * k, y: 0.04 * k, z: 0.004 * k });
+/** Un perroquet (rouge, ailes bleues et jaunes, bec jaune), le bec vers +z ; l : sa longueur. */
+const perroquet = (l = 0.05, corps = pick([0xd8302a, 0x2a9a4a, 0x2a6ad8])) => geoDe(g => { g.ball(l * 0.22, corps, { sz: 1.6 }, 0); g.ball(l * 0.15, corps, { y: l * 0.14, z: l * 0.28 }, 0); g.cone(l * 0.06, l * 0.12, 4, 0xf0c030, { y: l * 0.12, z: l * 0.44, rx: Math.PI / 2 }); g.box(l * 0.12, l * 0.05, l * 0.5, 0x2a6ad8, { z: -l * 0.45 }); for (const s of [-1, 1]) g.box(l * 0.5, l * 0.03, l * 0.3, s < 0 ? 0x2a6ad8 : 0xf0c030, { x: s * l * 0.32 }); });
+/** Le perroquet sur l'épaule (pour homme(…, k, extra)). */
+const surEpaule = (g, k) => { g.ball(0.0035 * k, 0xd8302a, { x: -0.008 * k, y: 0.03 * k, sz: 1.4 }, 0); g.ball(0.0026 * k, 0xd8302a, { x: -0.008 * k, y: 0.035 * k, z: 0.002 * k }, 0); g.cone(0.001 * k, 0.003 * k, 4, 0xf0c030, { x: -0.008 * k, y: 0.035 * k, z: 0.005 * k, rx: Math.PI / 2 }); g.box(0.002 * k, 0.001 * k, 0.008 * k, 0x2a6ad8, { x: -0.008 * k, y: 0.027 * k, z: -0.006 * k, rx: -0.6 }); };
+/** Des perroquets qui tournent au-dessus d'un point, en battant des ailes. */
+function perroquets(x, y, z, n = 2, r = 0.4) {
+  for (let i = 0; i < n; i++) { const ph = rng() * 6, v = 0.8 + rng() * 0.5, h = y + 0.3 + rng() * 0.25, rr = r * (0.7 + rng() * 0.6);
+    A.acteur(perroquet(), (t, dt, o) => { const a = t * v + ph; o.position.set(x + Math.cos(a) * rr, h + Math.sin(t * 2 + ph) * 0.05, z + Math.sin(a) * rr); o.rotation.set(0, -a, Math.sin(t * 18 + ph) * 0.0); o.scale.set(0.6 + Math.abs(Math.sin(t * 14 + ph)) * 0.6, 1, 1); }); }
+}
 const teteDeMort = (l = 0.016) => geoDe(g => { g.ball(l * 0.36, BLANC, { y: l * 0.6 }, 0); for (const s of [-1, 1]) g.box(l, l * 0.16, l * 0.36, BLANC, { rz: s * 0.6 }); });
 
 /** Recolorie une géométrie du kit (couleur de sommet de → vers). */
@@ -169,7 +179,8 @@ function camp(c) {
   A.pose(modeleRepaire(rng), c.x, c.h, c.z, ry); prendre(c); clairiere(c);
   for (let k = 0; k < 2; k++) A.acteur(homme(tenue.pirate()), A.marche([w(-0.5, -0.1), w(0.1, 0.3), w(0.3, -0.2), w(-0.2, -0.4)], 0.06 + k * 0.01, true, k * 7));
   const [fx, fy, fz] = w(0.05, -0.1); A.acteur(geoDe(g => { for (let k = 0; k < 5; k++) { const a = k * 1.256; K.figurine(g, Math.cos(a) * 0.12, Math.sin(a) * 0.12, tenue.pirate(), 1.6, -a); } }), (t, dt, o) => { o.position.set(fx, fy + Math.abs(Math.sin(t * 4)) * 0.008, fz); o.rotation.y = t * 0.6; }); // la ronde autour du feu
-  const [tx, ty, tz] = w(-0.25, 0.25); A.acteur(homme(tenue.capitaine(), 1.8), (t, dt, o) => { o.position.set(tx, ty, tz); o.rotation.y = ry + Math.sin(t * 0.4) * 0.6; }); // le capitaine compte son trésor
+  const [tx, ty, tz] = w(-0.25, 0.25); A.acteur(homme(tenue.capitaine(), 1.8, surEpaule), (t, dt, o) => { o.position.set(tx, ty, tz); o.rotation.y = ry + Math.sin(t * 0.4) * 0.6; }); // le capitaine compte son trésor, son perroquet sur l'épaule
+  perroquets(c.x, c.h, c.z, 3, 0.45);
 }
 
 /** Une taverne sur la case c (face à l'eau) et ses buveurs devant la porte : on lève la chope, on danse, un violoneux joue. */
@@ -178,9 +189,51 @@ function taverne(c) {
   A.pose(REFAITS[EPOQUE].taverne(rng, Math.floor(rng() * 3)), c.x, c.h, c.z, ry); prendre(c); clairiere(c);
   for (let k = 0; k < 4; k++) { const [x, y, z] = w(-0.35 + k * 0.2, 0.55 + (k % 2) * 0.12), ph = rng() * 9; // les buveurs : la chope monte aux lèvres
     A.acteur(homme(tenue.pirate(), 1.5, chope), (tt, dt, o) => { o.position.set(x, y, z); o.rotation.y = ry + Math.PI + Math.sin(tt * 0.3 + ph) * 0.8; o.rotation.x = Math.max(0, Math.sin(tt * 0.9 + ph)) ** 4 * -0.35; }); }
-  const [dx, dy, dz] = w(0.3, 0.3); A.acteur(homme(tenue.pirate(), 1.5), (tt, dt, o) => { o.position.set(dx + Math.sin(tt * 2) * 0.04, dy + Math.abs(Math.sin(tt * 6)) * 0.02, dz); o.rotation.y = tt * 3; }); // le danseur
+  const [dx, dy, dz] = w(0.3, 0.3); perroquets(c.x, c.h, c.z, 1, 0.5); A.acteur(homme(tenue.pirate(), 1.5, surEpaule), (tt, dt, o) => { o.position.set(dx + Math.sin(tt * 2) * 0.04, dy + Math.abs(Math.sin(tt * 6)) * 0.02, dz); o.rotation.y = tt * 3; }); // le danseur
   const [vx, vy, vz] = w(0.45, 0.2); A.acteur(homme(tenue.marin(), 1.5, (g, k) => { g.box(0.004 * k, 0.006 * k, 0.014 * k, 0x8a4a1a, { x: 0.006 * k, y: 0.032 * k, z: 0.006 * k, rx: 0.4 }); g.box(0.0015 * k, 0.0015 * k, 0.02 * k, 0xe8e2d8, { x: -0.004 * k, y: 0.036 * k, z: 0.006 * k, ry: 0.8 }); }), (tt, dt, o) => { o.position.set(vx, vy, vz); o.rotation.y = ry + Math.PI * 0.75; o.rotation.z = Math.sin(tt * 5) * 0.08; }); // le violoneux
   const [bx, by, bz] = w(-0.5, 0.3); A.acteur(homme(tenue.pirate(), 1.5, chope), (tt, dt, o) => { o.position.set(bx, by + 0.03, bz); o.rotation.z = Math.sin(tt * 0.8) * 0.15; }); // assis sur un tonneau, il tangue
+}
+/** Des pirates enterrent un trésor sur la plage c, en boucle de 32 s : ils creusent, apportent le coffre, le descendent dans le trou,
+ *  rebouchent, et le capitaine marque l'endroit d'une croix sur sa carte (et sur le sable). */
+function enterrer(c, nom, groupe) {
+  const mer = merDe(c)[0], ry = direction(c, mer), w = local(c, ry), T = 32, u = (t) => t % T; prendre(c); clairiere(c);
+  const [hx, hy, hz] = w(0, 0.1), creuse = (s) => (s < 8 ? s / 8 : s < 20 ? 1 : s < 26 ? (26 - s) / 6 : 0);
+  A.acteur(geoDe(g => { g.cyl(0.1, 0.08, 0.01, 10, 0x3a2a1a, {}); g.cyl(0.13, 0.15, 0.012, 10, 0xc8a870, { y: -0.004 }); }), (t, dt, o) => { const k = creuse(u(t)); o.visible = k > 0.02; o.position.set(hx, hy - 0.006, hz); o.scale.set(k, 1, k); }); // le trou
+  const [tx, ty, tz] = w(0.3, 0.3); A.acteur(geoDe(g => { for (let i = 0; i < 6; i++) g.ball(0.04 - i * 0.004, 0xc8a870, { x: (i % 3) * 0.03, y: i * 0.008, z: (i >> 1) * 0.02 }, 0); }), (t, dt, o) => { o.position.set(tx, ty - 0.01, tz); o.scale.setScalar(0.2 + creuse(u(t)) * 0.9); }); // le tas de sable
+  const pelle = (g, k) => { g.box(0.0015 * k, 0.03 * k, 0.0015 * k, BOIS, { x: 0.01 * k, y: 0.012 * k, z: 0.008 * k, rx: 0.5 }); g.box(0.006 * k, 0.008 * k, 0.001 * k, 0x8a8f99, { x: 0.01 * k, y: 0.006 * k, z: 0.0 }); };
+  for (const [i, dx, dz] of [[0, -0.16, 0.05], [1, 0.16, 0.15]]) { const [px, py, pz] = w(dx, dz); // les deux qui creusent (puis rebouchent)
+    A.acteur(homme(tenue.pirate(), 1.6, pelle), (t, dt, o) => { const s = u(t), b = s < 8 || (s > 20 && s < 26); o.position.set(px, py, pz); o.rotation.set(b ? Math.max(0, Math.sin(t * 5 + i * 2)) * 0.6 : 0, ry + (dx < 0 ? Math.PI / 2 : -Math.PI / 2), 0); }); }
+  const coffre = geoDe(g => { g.box(0.07, 0.04, 0.045, 0x6a3a1a, {}); g.box(0.074, 0.008, 0.049, OR, { y: 0.04 }); g.box(0.01, 0.012, 0.05, OR, { y: 0.02 }); });
+  const de = w(-0.6, -0.5), au = w(0, 0.1), pos = (s) => { const k = Math.min(1, Math.max(0, (s - 8) / 6)); return [de[0] + (au[0] - de[0]) * k, de[1] + (au[1] - de[1]) * k, de[2] + (au[2] - de[2]) * k]; };
+  A.acteur(coffre, (t, dt, o) => { const s = u(t), [x, y, z] = pos(s); o.visible = s > 6 && s < 20; o.position.set(x, y + (s < 14 ? 0.05 : 0.05 - Math.min(1, (s - 14) / 3) * 0.09), z); o.rotation.y = ry; }); // le coffre, porté puis descendu
+  for (const s0 of [-1, 1]) A.acteur(homme(tenue.pirate(), 1.6), (t, dt, o) => { const s = u(t), [x, y, z] = pos(s); o.visible = s > 6 && s < 18; o.position.set(x + s0 * 0.06 * Math.cos(ry), y + (s < 14 ? Math.abs(Math.sin(t * 6)) * 0.006 : 0), z - s0 * 0.06 * Math.sin(ry)); o.rotation.y = Math.atan2(au[0] - de[0], au[2] - de[2]); }); // les porteurs
+  const [cx, cy, cz] = w(-0.25, 0.4); A.acteur(homme(tenue.capitaine(), 1.8, (g, k) => { surEpaule(g, k); g.box(0.012 * k, 0.001 * k, 0.009 * k, 0xe8dcb0, { x: 0.006 * k, y: 0.026 * k, z: 0.008 * k, rx: -0.6 }); }), (t, dt, o) => { o.position.set(cx, cy, cz); o.rotation.y = ry + Math.PI * 0.8 + Math.sin(t * 0.5) * 0.3; }); // le capitaine et sa carte
+  A.acteur(geoDe(g => { for (const s of [-1, 1]) g.box(0.12, 0.006, 0.02, ROUGE, { ry: s * 0.785 }); }), (t, dt, o) => { o.visible = u(t) > 26 || u(t) < 1; o.position.set(hx, hy - 0.004, hz); }); // la croix sur le sable
+  perroquets(c.x, c.h, c.z, 1, 0.35);
+  const etat = () => { const s = u(A.t); return s < 8 ? 'On creuse le trou sur la plage' : s < 14 ? 'Le coffre au trésor arrive, porté à deux' : s < 20 ? 'Le coffre descend dans le trou' : s < 26 ? 'On rebouche : personne ne doit savoir' : 'Une croix sur la carte… et sur le sable'; };
+  LIEUX.push({ groupe, nom: `💰 ${nom} : on enterre le trésor`, x: hx, z: hz, d: 3, tilt: 0.5, etat });
+}
+/** Un bar en plein air sur c, face à la mer : plancher, toit de paille sur poteaux, guirlande de lanternes, comptoir et bouteilles, tonneaux ;
+ *  le barman, les buveurs accoudés qui lèvent la chope, une ronde qui danse, deux danseurs de gigue, un chanteur debout sur un tonneau. */
+function bar(c) {
+  const mer = merDe(c)[0], ry = mer ? direction(c, mer) : rng() * 6, w = local(c, ry), m = M(); K.style(EPOQUE);
+  m.body.box(1.1, 0.02, 0.9, 0x9a7048, { z: 0.05 }); for (let i = 0; i < 8; i++) m.body.box(1.1, 0.002, 0.004, 0x6a4a30, { y: 0.02, z: -0.38 + i * 0.12 }); // le plancher
+  for (const [x, z] of [[-0.5, -0.36], [0.5, -0.36], [-0.5, 0.46], [0.5, 0.46]]) m.body.cyl(0.012, 0.014, 0.3, 5, BOIS, { x, z });
+  m.body.roof(1.2, 0.5, 0.1, 0xc9a85a, { y: 0.3, z: -0.2 }); // l'auvent de paille, sur le comptoir seulement : la piste de danse est à ciel ouvert
+  m.body.box(0.7, 0.1, 0.1, 0x6a3a1a, { y: 0.02, z: -0.22 }); m.body.box(0.74, 0.012, 0.13, 0x8a5a3a, { y: 0.12, z: -0.22 }); // le comptoir
+  for (let i = 0; i < 9; i++) m.body.cyl(0.006, 0.007, 0.03, 5, [0x2a6a3a, 0x8a2a1a, 0x5a3a1a][i % 3], { x: -0.3 + i * 0.075, y: 0.132, z: -0.22 }); // les bouteilles
+  for (let i = 0; i < 4; i++) m.body.cyl(0.02, 0.02, 0.04, 8, BOIS, { x: -0.3 + i * 0.2, y: 0.18, z: -0.36, rz: Math.PI / 2 }); // les tonneaux en perce, derrière
+  K.tonneaux(m, 0.42, 0.3, 3); K.tonneaux(m, -0.46, 0.32, 2);
+  for (let i = 0; i < 10; i++) m.win.ball(0.01, [0xffb060, 0xff7a4a, 0xffe08a][i % 3], { x: -0.5 + i * 0.11, y: 0.27 - Math.sin(i / 9 * Math.PI) * 0.05, z: 0.47 }, 0); // la guirlande
+  K.torche(m, -0.55, 0.5, 0.14); K.torche(m, 0.55, 0.5, 0.14);
+  A.pose(m, c.x, c.h, c.z, ry); prendre(c); clairiere(c);
+  const [bx, by, bz] = w(0, -0.3); A.acteur(homme({ ...tenue.marin(), habit: 0xe8e2d8 }, 1.5, chope), (t, dt, o) => { o.position.set(bx + Math.sin(t * 0.7) * 0.2, by + 0.02, bz); o.rotation.y = ry; }); // le barman
+  for (let i = 0; i < 4; i++) { const [x, y, z] = w(-0.27 + i * 0.18, -0.1), ph = rng() * 9; // accoudés au comptoir
+    A.acteur(homme(tenue.pirate(), 1.5, chope), (t, dt, o) => { o.position.set(x, y + 0.02, z); o.rotation.y = ry + Math.PI + Math.sin(t * 0.4 + ph) * 0.3; o.rotation.x = Math.max(0, Math.sin(t * 1.1 + ph)) ** 4 * -0.4; }); }
+  const [rx, ry0, rz] = w(-0.15, 0.25); A.acteur(geoDe(g => { for (let i = 0; i < 6; i++) { const a = i * 1.047; K.figurine(g, Math.cos(a) * 0.13, Math.sin(a) * 0.13, tenue.pirate(), 1.5, -a); } }), (t, dt, o) => { o.position.set(rx, ry0 + 0.02 + Math.abs(Math.sin(t * 5)) * 0.012, rz); o.rotation.y = -t * 1.2; }); // la ronde
+  for (const [dx, ph] of [[0.25, 0], [0.38, 1.6]]) { const [x, y, z] = w(dx, 0.3); A.acteur(homme(tenue.pirate(), 1.5, chope), (t, dt, o) => { o.position.set(x, y + 0.02 + Math.abs(Math.sin(t * 7 + ph)) * 0.02, z); o.rotation.y = Math.sin(t * 3 + ph) * 1.4; o.rotation.z = Math.sin(t * 7 + ph) * 0.12; }); } // la gigue
+  const [sx, sy, sz] = w(0.42, 0.3); A.acteur(homme(tenue.capitaine(), 1.6, (g, k) => { surEpaule(g, k); chope(g, k); }), (t, dt, o) => { o.position.set(sx, sy + 0.06, sz); o.rotation.y = ry + Math.PI + Math.sin(t * 1.5) * 0.4; o.rotation.z = Math.sin(t * 3) * 0.08; }); // le chanteur sur son tonneau
+  perroquets(c.x, c.h, c.z, 1, 0.5);
 }
 /** Un bâtiment de 1700 sur c, tourné vers `vers` (ou vers la mer). */
 function batiment(cle, c, vers) { const m = vers || merDe(c)[0]; A.pose(REFAITS[EPOQUE][cle](rng, Math.floor(rng() * 3)), c.x, c.h, c.z, m ? direction(c, m) : rng() * 6); prendre(c); }
@@ -197,10 +250,12 @@ function repaire(g, v, k) {
   const voisins = port.n.filter(c => c && cases.includes(c) && libre(c)).sort((a, b) => merDe(b).length - merDe(a).length);
   const tav = prends(voisins[0]); if (tav) taverne(tav);
   const entrepot = prends(voisins[1]); if (entrepot) batiment('entrepot', entrepot, port);
+  const barc = prends(voisins[2] || cases.find(c => libre(c) && hexDistance(c, port) <= 2 && merDe(c).length)); if (barc) bar(barc);
   for (const c of cases.filter(c => libre(c) && hexDistance(c, port) === 2 && !merDe(c).length).slice(0, 2)) { prends(c); batiment('cabane', c, port); }
   const campc = prends(cotes.find(c => libre(c) && loinDe(c, 2))); if (campc) camp(campc);
   const chantier = prends(cotes.find(c => libre(c) && loinDe(c, 2))); if (chantier) batiment('chantier_naval', chantier);
-  const phare = prends(cotes.filter(c => libre(c) && loinDe(c, 2)).sort((a, b) => (chantier ? hexDistance(a, chantier) - hexDistance(b, chantier) : 0) || merDe(b).length - merDe(a).length)[0]); // (près du chantier : on les voit ensemble) if (phare) batiment('phare', phare);
+  const phare = prends(cotes.filter(c => libre(c) && loinDe(c, 2)).sort((a, b) => (chantier ? hexDistance(a, chantier) - hexDistance(b, chantier) : 0) || merDe(b).length - merDe(a).length)[0]); if (phare) batiment('phare', phare); // (près du chantier : on les voit ensemble)
+  const plage = k % 2 === 0 && prends(cotes.find(c => libre(c) && loinDe(c, 2))); if (plage) enterrer(plage, nom, `${nom} (${v.nom})`);
   // le port : dockers et leurs tonneaux, un flâneur sur le quai, le navire du repaire au mouillage et sa chaloupe
   const q = (a, b) => [port.x + fx * a + lx * b, port.h + 0.012, port.z + fz * a + lz * b];
   for (let i = 0; i < 2; i++) A.acteur(homme(tenue.marin(), 1.5, tonneauEpaule), A.marche([q(-0.1, -0.2 + i * 0.4), q(0.7, -0.2 + i * 0.4)], 0.08, false, i * 3));
@@ -211,6 +266,7 @@ function repaire(g, v, k) {
   // la visite : le port et sa taverne, le camp, le chantier et le phare
   const groupe = `${nom} (${v.nom})`, T = tav || port;
   LIEUX.push({ groupe, nom: `⚓ ${nom} : le port et la taverne « ${TAVERNES[k % TAVERNES.length]} »`, x: (port.x + T.x) / 2 + fx * 0.4, z: (port.z + T.z) / 2 + fz * 0.4, d: 4.5, tilt: 0.5 });
+  if (barc) LIEUX.push({ groupe, nom: `🍻 ${nom} : le bar « ${BARS[k % BARS.length]} »`, x: barc.x, z: barc.z, d: 3, tilt: 0.5 });
   if (campc) LIEUX.push({ groupe, nom: `☠ ${nom} : le camp au pavillon noir`, x: campc.x, z: campc.z, d: 4, tilt: 0.5 });
   if (chantier || phare) { const a = chantier || phare, b = phare || chantier; LIEUX.push({ groupe, nom: `🔨 ${nom} : ${[chantier && 'le chantier naval', phare && 'le phare'].filter(Boolean).join(' et ')}`, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, d: Math.min(8, 4 + hexDistance(a, b)), tilt: 0.5 }); }
   NOMS_ILES.push({ nom, v });
@@ -287,19 +343,22 @@ function monter() {
 }
 
 // ── La visite ─────────────────────────────────────────────────
-let lieu = 0, visite = true, acc = 0;
+let lieu = 0, visite = true, acc = 0, enRoute = true, libre3d = false;
 const DUREE = Number(P.get('duree')) || 16;
 const cibleDe = (L) => (L.suivre ? { x: L.suivre.position.x, z: L.suivre.position.z } : L);
 function aller(n) {
   lieu = (n + LIEUX.length) % LIEUX.length; acc = 0; const L = LIEUX[lieu];
-  e.rig.goalDist = L.d; e.rig.goalTilt = L.tilt;
+  e.rig.goalDist = L.d; e.rig.goalTilt = L.tilt; enRoute = true; if (libre3d) camLibre(false);
   $('#lieu').textContent = L.nom; $('#lieux').value = String(lieu); $('#etat').textContent = L.etat?.() || '';
 }
 e.on('frame', (dt) => {
   if (!LIEUX.length) return;
   if (visite && (acc += Math.min(dt, 0.25)) > DUREE) aller(lieu + 1);
-  const L = LIEUX[lieu], c = cibleDe(L), T = e.rig.target, k = 1 - Math.exp(-Math.min(dt, 0.25) * (Math.hypot(c.x - T.x, c.z - T.z) > 15 ? 4 : 1.5)); // (les grands trajets vont plus vite)
-  T.x += (c.x - T.x) * k; T.z += (c.z - T.z) * k; e.rig.goalYaw += dt * 0.05; e.rig.apply();
+  const L = LIEUX[lieu];
+  if (enRoute && !libre3d) { // (vers le lieu, puis on le suit s'il bouge ; un geste sur la scène rend la main)
+    const c = cibleDe(L), T = e.rig.target, k = 1 - Math.exp(-Math.min(dt, 0.25) * (Math.hypot(c.x - T.x, c.z - T.z) > 15 ? 4 : 1.5)); // (les grands trajets vont plus vite)
+    T.x += (c.x - T.x) * k; T.z += (c.z - T.z) * k; if (visite) e.rig.goalYaw += dt * 0.05; e.rig.apply();
+  }
   if (L.etat) { const s = L.etat(); if ($('#etat').textContent !== s) $('#etat').textContent = s; }
 });
 
@@ -334,8 +393,55 @@ $('#fermer-ambiance').onclick = () => panneau(false);
 e.on('frame', () => { if (e.ambiance.speed && !$('#ambiance').hidden) majHeure(); });
 
 // ── Les boutons de la visite ─────────────────────────────────
+$('#app').addEventListener('pointerdown', () => { if (libre3d) return; enRoute = false; if (visite) { visite = false; majVisite(); } });
+$('#app').addEventListener('wheel', () => { if (!libre3d) enRoute = false; }, { passive: true });
+
+// ── La caméra libre : on vole où l'on veut (clavier, souris ou doigt), jusqu'au ras des hommes ─
+const cam = e.camera, majRig = e.rig.update.bind(e.rig), CL = { yaw: 0, pitch: 0, v: 1.5, touches: new Set(), pad: new Set(), glisse: null };
+e.rig.update = (dt) => { if (!libre3d) majRig(dt); };
+const AVANT = new THREE.Vector3(), DROITE = new THREE.Vector3();
+function camLibre(on) {
+  libre3d = on; e.rig.enabled = !on; $('#libre').setAttribute('aria-pressed', on); $('#pad').hidden = !on; document.body.classList.toggle('libre', on);
+  if (on) {
+    visite = false; majVisite(); cam.near = 0.03; cam.updateProjectionMatrix();
+    cam.getWorldDirection(AVANT); CL.yaw = Math.atan2(-AVANT.x, -AVANT.z); CL.pitch = Math.asin(Math.max(-1, Math.min(1, AVANT.y)));
+    $('#lieu').textContent = '🎥 Caméra libre'; $('#etat').textContent = 'Glisser pour regarder · ZQSD ou flèches pour avancer · Espace monte, Maj descend · molette : vitesse';
+  } else {
+    cam.near = 0.5; cam.updateProjectionMatrix(); cam.getWorldDirection(AVANT);
+    const R = e.rig, d = Math.max(R.minDist, Math.min(12, cam.position.y / Math.max(0.2, -AVANT.y))); // (la maquette reprend autour du point regardé)
+    R.target.set(cam.position.x + AVANT.x * d, 0.3, cam.position.z + AVANT.z * d); R.dist = R.goalDist = Math.max(R.minDist, d); R.yaw = R.goalYaw = Math.atan2(cam.position.x - R.target.x, cam.position.z - R.target.z); R.tilt = R.goalTilt = 0.3; R.apply(true);
+    enRoute = false; $('#lieu').textContent = LIEUX[lieu].nom;
+  }
+}
+const sol = (x, z) => { const c = e.grid?.at(x, z); return c && c.h > 0 ? c.h : 0; };
+e.on('frame', (dt) => {
+  if (!libre3d) return; dt = Math.min(dt, 0.1);
+  const k = CL.touches, p = CL.pad, a = (...l) => l.some(x => k.has(x) || p.has(x));
+  const f = (a('z', 'w', 'arrowup', 'av') ? 1 : 0) - (a('s', 'arrowdown', 'ar') ? 1 : 0), d = (a('d', 'arrowright', 'dr') ? 1 : 0) - (a('q', 'a', 'arrowleft', 'ga') ? 1 : 0), m = (a(' ', 'pageup', 'mo') ? 1 : 0) - (a('shift', 'pagedown', 'de') ? 1 : 0);
+  AVANT.set(-Math.sin(CL.yaw) * Math.cos(CL.pitch), Math.sin(CL.pitch), -Math.cos(CL.yaw) * Math.cos(CL.pitch)); DROITE.set(Math.cos(CL.yaw), 0, -Math.sin(CL.yaw));
+  const v = CL.v * (1 + Math.max(0, cam.position.y - 1) * 0.6) * dt; // (plus vite en altitude)
+  cam.position.addScaledVector(AVANT, f * v).addScaledVector(DROITE, d * v); cam.position.y += m * v;
+  cam.position.y = Math.max(sol(cam.position.x, cam.position.z) + 0.06, Math.min(200, cam.position.y));
+  cam.rotation.set(CL.pitch, CL.yaw, 0, 'YXZ');
+  const R = e.rig, vise = Math.min(6, Math.max(0.6, cam.position.y * 2)); // (ombres, flou et faune suivent le point regardé)
+  R.target.set(cam.position.x + AVANT.x * vise, 0.3, cam.position.z + AVANT.z * vise); R.dist = vise;
+});
+addEventListener('keydown', (ev) => { if (!libre3d || ev.target.closest?.('input,select,textarea,button')) return; CL.touches.add(ev.key.toLowerCase()); if (ev.key === ' ') ev.preventDefault(); if (ev.key === 'Escape') camLibre(false); });
+addEventListener('keyup', (ev) => CL.touches.delete(ev.key.toLowerCase()));
+addEventListener('blur', () => CL.touches.clear());
+const toile = $('#app');
+toile.addEventListener('pointerdown', (ev) => { if (!libre3d) return; CL.glisse = { x: ev.clientX, y: ev.clientY }; try { toile.setPointerCapture(ev.pointerId); } catch { /* ignoré */ } });
+toile.addEventListener('pointermove', (ev) => { if (!libre3d || !CL.glisse) return; CL.yaw -= (ev.clientX - CL.glisse.x) * 0.004; CL.pitch = Math.max(-1.45, Math.min(1.45, CL.pitch - (ev.clientY - CL.glisse.y) * 0.004)); CL.glisse = { x: ev.clientX, y: ev.clientY }; });
+for (const t of ['pointerup', 'pointercancel']) toile.addEventListener(t, () => { CL.glisse = null; });
+toile.addEventListener('wheel', (ev) => { if (libre3d) CL.v = Math.max(0.2, Math.min(40, CL.v * Math.exp(-ev.deltaY * 0.001))); }, { passive: true });
+for (const b of document.querySelectorAll('#pad button')) { // (les boutons du pavé, maintenus au doigt ou à la souris)
+  const on = (ev) => { ev.preventDefault(); CL.pad.add(b.dataset.k); }, off = () => CL.pad.delete(b.dataset.k);
+  b.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, off);
+}
+$('#libre').onclick = () => camLibre(!libre3d);
+
 const majVisite = () => { $('#visite').textContent = visite ? '⏸' : '▶'; $('#visite').title = visite ? 'Arrêter la visite' : 'Reprendre la visite'; $('#visite').setAttribute('aria-label', $('#visite').title); };
-$('#visite').onclick = () => { visite = !visite; acc = 0; majVisite(); };
+$('#visite').onclick = () => { visite = !visite; acc = 0; majVisite(); if (visite) aller(lieu); };
 $('#precedent').onclick = () => aller(lieu - 1);
 $('#suivant').onclick = () => aller(lieu + 1);
 $('#lieux').onchange = () => { aller(Number($('#lieux').value)); visite = false; majVisite(); };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Archipel des pirates</title>
-<meta name="claude:search" content="Maquette 3D animée d'un archipel de pirates en hexagones : chaque île est un repaire avec son port, sa taverne, son chantier naval, son phare et son camp au pavillon noir. On suit une visite guidée : abordage d'un navire marchand avec grappins, pirate qui canonne et incendie un port, corsaire qui chasse un pirate, équipages et buveurs animés. Un panneau règle l'heure, la météo, les saisons et les effets.">
+<meta name="claude:search" content="Maquette 3D animée d'un archipel de pirates en hexagones : chaque île est un repaire avec son port, sa taverne, son bar où les pirates dansent et boivent, son chantier naval, son phare et son camp au pavillon noir. On suit une visite guidée : abordage d'un navire marchand avec grappins, pirate qui canonne et incendie un port, corsaire qui chasse un pirate, équipages, buveurs, perroquets et trésor qu'on enterre. Une caméra libre permet de voler partout. Un panneau règle l'heure, la météo, les saisons et les effets.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet">
@@ -37,6 +37,11 @@
   input[type=range] { width: 100%; accent-color: var(--cuivre); }
   label { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cuivre); }
+  #pad { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: 150px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+  #pad button { height: 52px; font-size: 20px; background: var(--bois); touch-action: none; }
+  #pad button:active { background: var(--cuivre); }
+  #pad[hidden] { display: none; }
+  body.libre #app { cursor: grab; }
   #prepa { position: fixed; inset: 0; display: grid; place-items: center; font: 30px 'Pirata One', serif; color: var(--cuivre); background: #1c2a36; }
   @media (max-width: 600px) { h1 { display: none; } #ambiance { max-height: calc(100vh - 260px); } }
 </style>
@@ -50,8 +55,13 @@
   <div class="ligne">
     <select id="lieux" aria-label="Aller à un lieu"></select>
     <button id="precedent" title="Lieu précédent" aria-label="Lieu précédent">⏮</button><button id="visite" title="Arrêter la visite" aria-label="Arrêter la visite">⏸</button><button id="suivant" title="Lieu suivant" aria-label="Lieu suivant">⏭</button>
+    <button id="libre" aria-pressed="false" title="Caméra libre : voler où l’on veut">🎥 Caméra libre</button>
     <button id="ouvrir-ambiance" aria-expanded="false" aria-controls="ambiance">Ambiance</button>
   </div>
+</div>
+<div id="pad" hidden aria-label="Déplacer la caméra libre">
+  <button data-k="mo" aria-label="Monter">⤒</button><button data-k="av" aria-label="Avancer">▲</button><button data-k="de" aria-label="Descendre">⤓</button>
+  <button data-k="ga" aria-label="À gauche">◀</button><button data-k="ar" aria-label="Reculer">▼</button><button data-k="dr" aria-label="À droite">▶</button>
 </div>
 <section id="ambiance" hidden aria-label="Ambiance">
   <div class="tete"><h2>Ambiance</h2><button id="fermer-ambiance" aria-label="Fermer">✕</button></div>
