@@ -8,6 +8,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
 - Reconstruire après modification : `npm install` puis `npm run build` (`js/hexa.js` et `js/quartiers.js`).
 - Maquette des quartiers à la Civilization VI de chaque époque : `quartiers.html`.
+- Les modèles des quartiers modernes et de la nature sur l'archipel : `modeles.html` (`?ville=Lille`, `?qualite=`), après `npm install`.
 - Carte de l'ancienne Aquitaine en hexagones (cases de 8 km) : `carteAquitaine()` de `src/aquitaine/carte.js`, refaite d'après la géographie de web_conquete par `node outils/aquitaine.mjs <web_conquete>/game/data/geo_v2.json`.
 - Carte de la France entière en hexagones (cases de 15 km : côtes, Corse, lacs, estuaires, 35 fleuves de Natural Earth sans zigzag jusqu'à la mer, relief en mètres écrit à la main, régions : Landes, Sologne, Beauce, bocage, vignobles, Camargue…, frontières) : `carteFrance()` de `src/france/carte.js`, refaite par `node outils/france.mjs <web_conquete> <dossier natural-earth>` (ne_10m_rivers_lake_centerlines, ne_10m_rivers_europe, ne_10m_lakes, v5.1.2).
 - Maquette de web_conquete : `conquete.html` (sur la carte de France : Paris, Bruxelles, Lyon, Bordeaux ; décor selon le pays : vignes, blé et moulins, bocage, forêts, montagnes) — villes en quartiers façon Rome II (rues raccordées d'un quartier à l'autre, chemin de fer et train à vapeur en 1816) (centre-ville, emplacements débloqués par la population : bourg 2, ville 4, grande ville 6, capitale 8), affichage mixte (une case par ville de loin, les quartiers de près), remparts selon la taille, liserés des camps, chantiers, pillage, réparation, décor isolé (moulins, fermes, mines), époques 1700 à 1816 (`?an=1789`, `?ville=2`, `?carte`). Quartier « fort » (`Quartiers.js`) : redoute palissadée au niveau 1, citadelle bastionnée aux niveaux 2 et 3.
@@ -55,11 +56,14 @@ src/engine/                   le moteur (réutilisable)
   InstallationsEnergie.js, InstallationsEau.js   les installations et quartiers modernes des jeux (énergie, réseau, eau, déchets, chantier)
   Maquette.js    monte un modèle en groupe autonome (pièces animées, fenêtres la nuit) hors du catalogue instancié
   Ville.js       la scène prête à l'emploi d'un city builder (creerVille) et l'API des quartiers (e.ville)
+src/modeles/                  les modèles des quartiers modernes et de la nature (facultatif, voir « Modèles des quartiers »)
+src/archipel/fleuves.js       les fleuves et la mer de l'archipel dans ses centres-villes
 src/ville/                    la simulation de ville, sans rendu (voir « Simulation de ville ») : règles, économie, saisons, IA
 tests/ville/                  ses tests sous Node (npm test) : spécialités, simulation, gestion, environnement
 tests/epoques.mjs             ouvre la démo à chaque époque dans Chromium (npm test)
 tests/contenu.mjs             les trois réglages quartiers / bâtiments / tous (npm test)
 tests/scene.mjs               creerVille et l'API des quartiers (npm test)
+tests/modeles.mjs             les modèles des quartiers, leurs raccords, l'eau dans les villes (npm test)
 tests/vie.mjs                 la vie des quartiers : événements, états, bonus, banlieue, voitures (npm test)
 tests/pollution.mjs, pollution.html  le banc d'essai de la pollution (captures avant / après)
 tests/jeux.mjs, jeux.html     la bibliothèque des jeux (lib/) sur une carte au format de web_engine
@@ -117,6 +121,20 @@ Test : `tests/scene.mjs` (npm test).
 
 ### Quartiers modernes des jeux de gestion
 En plus des 19 quartiers à la Civilization VI, l'époque moderne a 13 quartiers pour les city builders (web_cites) : `centrale` (thermique), `eolien`, `solaire`, `nucleaire`, `dechets` (incinération, tri, déchèterie, compost), `dessalement` (côte), `epuration`, `hopital`, `securite` (police et pompiers), `tourisme` (station balnéaire, côte), `vignoble` (rangs de vigne et chai), `electronique`, `chimie` — au catalogue `moderne_q_<id>`, avec leurs niveaux, chantiers, ruines et friches, et leur icône dans la vue « carte ».
+
+### Modèles des quartiers (`src/modeles/`)
+`installerModeles(e, villes, options)` (`src/modeles/index.js`, dans un jeu `graphismes/modeles/index.js`), après `creerVille`, redessine les quartiers
+modernes et la nature de près. Un jeu qui ne l'importe pas garde les dessins de `Quartiers.js` et n'en charge rien.
+- **Qui dessine quoi :** `choix.js`, modèle par modèle : le moteur, le modèle, ou la fusion des deux (`fusion.js`). Un quartier du moteur remplacé reste sur
+  sa case (rues, voitures, simulation), son dessin est escamoté. Chantier, ruine, friche et époques passées : toujours le moteur.
+- **Modèles :** `quartiers/` (spécialités, niveaux, treize centres-villes ; `catalogue.js`) et `arbres/` (forêts, plantes, roches). `villes` : `[{ nom, cell, x, z, rad, R }]`,
+  par exemple `ILES` ; le centre d'une ville prend le modèle de son nom (`centre_ville_lille`…), sinon le centre-ville du moteur.
+- **Routes :** chaque côté relié à une route, un quartier ou une ruelle reçoit son bout de chaussée (`raccords.js`), les autres non ; voitures et trams font le
+  tour des bâtiments, les trains entrent dans la gare par ses quais (`voies.js`). Au-delà d'une marche de 0,05 entre deux cases, le moteur ne relie rien.
+- **Mer :** `cell.mer = true` : le terrain dessine la case comme de l'eau, le modèle apporte sol et quais (plages, villes portuaires) ; le reste du moteur la voit en terre.
+- **Archipel :** `tracerEaux(grille)` avant `creerVille` (fleuves déviés à travers les villes, marches adoucies à 0,044), `raccorderEaux(e)` après (`src/archipel/fleuves.js`).
+- **Prise du moteur :** `e.modeles` (`modeleDe`, `rotation`, `retoucher`, `parRue`, `parGare`), lu par `Buildings.js` ; absent, rien ne change.
+- **Pour tous les jeux :** à l'époque moderne, le liseré des quartiers est un trottoir gris neutre (plus de couleur par quartier), et leurs rues ont la couleur des routes.
 
 ### Quartiers denses (`STYLE.quartiers = 'dense'`)
 Un mode facultatif pour les quartiers **modernes** (et leurs spécialités), désactivé par défaut (`STYLE.quartiers = 'normal'`) :

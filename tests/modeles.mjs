@@ -1,0 +1,64 @@
+// Les modèles des quartiers (src/modeles) et l'eau dans les centres-villes (src/archipel/fleuves.js), depuis src/ :
+//  - sans navigateur : chaque fleuve de l'archipel entre et sort de sa ville, le terrain reste relié (une marche se monte), la mer entre dans les ports ;
+//  - dans Chromium : sur une petite île sans villes, chaque quartier moderne posé est dessiné par le modèle que dit choix.js, ses bords sont
+//    neutres, ses côtés reliés ont leur chaussée ; retiré, son modèle s'en va. Échoue à la moindre erreur.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'module';
+import { carteArchipel, ILES } from '../src/archipel/carte.js';
+import { tracerEaux } from '../src/archipel/fleuves.js';
+import { carteDepuisGrille, creerMonde } from '../src/ville/simulation.js';
+import { notesCases } from '../src/ville/ia/urbaniste.js';
+
+for (let k = 0; k < 2; k++) { // (deux cartes de suite dans la même page)
+  const g = carteArchipel({ terrasses: true }); tracerEaux(g); tracerEaux(g);
+  const ville = (nom) => ILES.find(v => v.nom === nom).cell, passe = (c) => g.chains.some(ch => ch.includes(c.i));
+  for (const nom of ['Paris', 'Lyon', 'Toulouse', 'Nantes', 'Strasbourg', 'Bordeaux', 'Bayonne']) assert(passe(ville(nom)), nom + ' : son fleuve la traverse');
+  for (const nom of ['Marseille', 'Nice']) { assert(ville(nom).mer, nom + ' : la mer entre'); assert(ville(nom).n.some(n => n.h < 0), nom + ' : sur la côte'); }
+  for (const ch of g.chains) ch.forEach((i, k) => k && assert(g.cells[i].n.includes(g.cells[ch[k - 1]]), 'un fleuve ne saute pas de case'));
+  for (const c of g.cells) if (c.h >= 0 && !c.mont) for (const n of c.n) if (n && n.h >= 0 && !n.mont) assert(Math.abs(n.h - c.h) < 0.05, 'deux terres voisines se relient');
+  for (const ch of g.chains) for (const i of ch) g.cells[i].river = true; // (ce que fait Rivers.build)
+  const carte = carteDepuisGrille(g, ILES), m = creerMonde(carte, 0, 12345, { difficulte: 'normal' });
+  for (const ile of m.iles) assert(notesCases(m, ile, 'residentiel').length, ile.nom + ' : même un dirigeant prudent trouve où bâtir près du fleuve');
+}
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
+const PAGE = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}#app{width:100vw;height:100vh}</style><div id="app"></div>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">import * as M from '/src/engine/index.js'; import * as Q from '/src/modeles/index.js'; import { CHOIX } from '/src/modeles/choix.js'; window.M = { ...M, ...Q, CHOIX };</script>`;
+const srv = createServer(async (q, r) => {
+  const chemin = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (chemin === '/modeles_test.html') { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end(PAGE); }
+  const f = normalize(join(RACINE, chemin));
+  if (!f.startsWith(RACINE)) { r.writeHead(403); return r.end(); }
+  try { const d = await readFile(f); r.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); }
+}).listen(0, '127.0.0.1');
+await new Promise(ok => srv.once('listening', ok));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 800, height: 500 } }), erreurs = [];
+p.on('pageerror', e => erreurs.push(e.message));
+await p.goto(`http://127.0.0.1:${srv.address().port}/modeles_test.html`);
+await p.waitForFunction(() => window.M, null, { timeout: 60000 });
+const R = await p.evaluate(async () => {
+  const { creerVille, generateMap, installerModeles, QUARTIERS, CHOIX } = window.M, image = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const e = creerVille(document.getElementById('app'), generateMap({ seed: 'modeles', radius: 14, shape: 'plaine' }), { quality: 'basse' }), m = installerModeles(e), V = e.ville, faux = [];
+  const libres = e.grid.cells.filter(c => c.h >= 0 && !c.lava && !c.building), poses = [];
+  for (const q of QUARTIERS) if (q.par.moderne) for (const n of [1, 2, 3]) { const c = libres.shift(); V.poser(c, q.id, { etat: 'niveau' + n, animer: false }); poses.push(c); }
+  await image(); await image();
+  for (const c of poses) { // escamoté si et seulement si un modèle le dessine ; jamais par un modèle que choix.js laisse au moteur
+    const id = m.modeleDe(c.building), cache = e.buildings.baseMatrix(c.building).elements[13] < -10;
+    if (!!id !== cache || CHOIX[id] === 'moteur') faux.push([c.building.type, id, cache]);
+  }
+  const raccords = m.monde.getObjectByName('raccords').geometry.attributes.position.count, avant = m.poses(), n = poses.filter(c => m.modeleDe(c.building)).length;
+  const c = poses.find(c => m.modeleDe(c.building)); V.retirer(c); await image(); await image();
+  const ancien = m.modeleDe({ type: 'empire_q_residentiel', variant: 2, cell: c }) ?? null; // (les autres époques restent au moteur)
+  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien };
+});
+await b.close(); srv.close();
+assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.equal(R.ancien, null);
+console.log('OK  modèles', JSON.stringify(R));

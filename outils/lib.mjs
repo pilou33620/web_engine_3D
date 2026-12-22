@@ -4,6 +4,7 @@
 //   lib/archipel/ la carte « France en archipel » (src/archipel)
 //   lib/france/  la carte de la France entière en hexagones (src/france, refaite par outils/france.mjs)
 //   lib/aquitaine/ la carte de l'ancienne Aquitaine en hexagones (src/aquitaine, refaite par outils/aquitaine.mjs)
+//   lib/modeles/ les modèles des quartiers modernes et de la nature (src/modeles), pour les jeux qui les importent
 //   lib/ville/   la simulation de ville (src/ville) : règles des quartiers, spécialités, économie, saisons, politique
 //   lib/three/   three.js (three.module.js, three.core.js, addons/utils/BufferGeometryUtils.js) et les modules d'exemples
 //                qu'importe le moteur (post-traitements), sous examples/jsm/
@@ -25,6 +26,7 @@ function cible(src) {
   if (src.startsWith(join(SRC, 'archipel'))) return join(LIB, 'archipel', relative(join(SRC, 'archipel'), src));
   if (src.startsWith(join(SRC, 'aquitaine'))) return join(LIB, 'aquitaine', relative(join(SRC, 'aquitaine'), src));
   if (src.startsWith(join(SRC, 'france'))) return join(LIB, 'france', relative(join(SRC, 'france'), src));
+  if (src.startsWith(join(SRC, 'modeles'))) return join(LIB, 'modeles', relative(join(SRC, 'modeles'), src));
   if (src.startsWith(join(SRC, 'ville'))) return join(LIB, 'ville', relative(join(SRC, 'ville'), src));
   if (src.startsWith(join(THREE, 'examples/jsm'))) return join(LIB, 'three/examples/jsm', relative(join(THREE, 'examples/jsm'), src));
   if (src.startsWith(join(THREE, 'build'))) return join(LIB, 'three', relative(join(THREE, 'build'), src));
@@ -46,7 +48,7 @@ function copier(src) {
   });
   mkdirSync(dirname(dst), { recursive: true }); writeFileSync(dst, code);
 }
-for (const d of ['rendu', 'engine', 'archipel', 'aquitaine', 'france', 'ville', 'ville/ia'].filter(d => existsSync(join(SRC, d)))) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
+for (const d of ['rendu', 'engine', 'archipel', 'aquitaine', 'france', 'modeles', 'ville', 'ville/ia'].filter(d => existsSync(join(SRC, d)))) for (const f of readdirSync(join(SRC, d))) if (f.endsWith('.js')) copier(join(SRC, d, f));
 for (const f of ['rendu.css', 'img', 'icons']) cpSync(join(SRC, 'rendu', f), join(LIB, 'rendu', f), { recursive: true });
 copier(join(THREE, 'build/three.module.js'));
 copier(join(THREE, 'examples/jsm/utils/BufferGeometryUtils.js'));
