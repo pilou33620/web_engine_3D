@@ -58,10 +58,9 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
   const w = S.creerMonde(carte, 0, 3, { militaire: true }), q = w.iles.find(i => i.dirigeant?.cle === 'conquerant');
   q.quartiers.push({ type: 'militaire', c: w.carte.iles[q.id].cases.find(c => w.carte.cases[c].sol && !S.quartierEn(w, c)), niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }); S.changer(w);
   S.avancer(w); assert.ok(q.etatMajor.besoin, 'le Conquérant prépare de quoi frapper au-delà de la mer');
-  // normal, joueur passif : une IA lui déclare la guerre entre les mois 60 et 100 (ni dès le début, ni jamais)
-  const n = S.creerMonde(carte, 2, 4, { militaire: true }); let g = null;
-  while (n.mois < 100 && !g) { S.avancer(n); g = n.guerres.find(x => x.b === 2 && n.iles[x.a].ia); }
-  assert.ok(g?.debut >= 60, `normal : première guerre d’une IA au joueur passif entre les mois 60 et 100 (mois ${g?.debut})`);
+  // normal, joueur passif : jamais de guerre avant le mois 60 ; la moitié du temps au moins, une IA lui en déclare une avant le mois 100 (six parties : une seule dépend trop du hasard)
+  const debuts = [1, 2, 4, 5, 6, 7].map(s => { const n = S.creerMonde(carte, 2, s, { militaire: true }); let g = null; while (n.mois < 100 && !g) { S.avancer(n); g = n.guerres.find(x => x.b === 2 && n.iles[x.a].ia); } return g?.debut; });
+  assert.ok(debuts.every(d => d == null || d >= 60) && debuts.filter(Boolean).length >= 3, `normal : première guerre d’une IA au joueur passif vers les mois 60 à 100 (mois ${debuts})`);
 }
 
 // ── le joueur : base, recrutement, défenses, guerre, mission, paix

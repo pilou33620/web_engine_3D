@@ -198,6 +198,13 @@ e.roads.setStyle('bords'); // redessine tout de suite ; 'centre' pour revenir au
   massif de fleurs). `e.liaisons.pavillons` : les maisons posées (tests).
 - **Essayer :** dans la console de `index.html`, `hexa.roads.setStyle('bords')` ; `node tests/routes.mjs`.
 
+### Avenues (`e.roads.setStyle('avenues')`, ou `creerVille(el, grille, { routes: 'avenues' })`)
+
+La chaussée passe par le milieu des cases (`src/engine/Avenues.js`, d'après la maquette `voies.html`) : une avenue avec le tram au milieu là où une ligne
+passe (`e.trams`), une rue plus étroite ailleurs, ronds-points, ponts, rampes, une rue vers chaque quartier voisin. Un train sur les mêmes cases roule de
+l'autre côté ; là où il croise une route, un passage à niveau (`e.roads.passages`) arrête voitures et trams. Rien à appeler quand une ligne change : les
+routes se redessinent à l'image suivante. `node tests/avenues.mjs`.
+
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
 ```js
