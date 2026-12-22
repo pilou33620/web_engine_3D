@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maquette des voies</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e0; font: 14px/1.3 system-ui, sans-serif; }
+  #app { position: fixed; inset: 0; touch-action: none; }
+  nav { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; pointer-events: none; }
+  nav div { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; padding: 4px; border-radius: 12px; background: rgba(30, 36, 44, .86); pointer-events: auto; }
+  @media (max-width: 760px) { nav { gap: 6px !important; } nav div { flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; max-width: 100%; } button { flex: none; padding: 11px 12px !important; } }
+  button { font: inherit; border: 0; border-radius: 9px; padding: 9px 12px; background: none; color: #f1f3f5; cursor: pointer; }
+  button:hover { background: rgba(255, 255, 255, .12); } button[aria-pressed="true"] { background: #f2c84a; color: #23282e; } button:focus-visible { outline: 2px solid #f2c84a; outline-offset: 2px; }
+  #attente { position: fixed; inset: 0; display: grid; place-items: center; color: #23282e; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/examples/jsm/": "./node_modules/three/examples/jsm/" } }</script>
+</head>
+<body><div id="app"></div><div id="attente">La maquette se construit…</div>
+<nav aria-label="Vues">
+  <div><button data-vue="ensemble" aria-pressed="true">Toute la ville</button><button data-vue="centre">Centre-ville</button><button data-vue="carrefour">Rond-point</button><button data-vue="quartiers">Entre deux quartiers</button><button data-vue="pont">Pont</button><button data-vue="niveau">Passage à niveau</button><button data-vue="gare">Gare</button><button data-vue="port">Vers le port</button><button data-vue="plage">Plage</button><button data-vue="tram">Suivre le tram</button><button data-vue="train">Suivre le train</button></div>
+  <div><button data-heure="10" aria-pressed="true">Jour</button><button data-heure="19">Soir</button><button data-heure="21.5">Nuit</button></div>
+</nav>
+<script type="module" src="src/demo/voies.js"></script>
+</body>
+</html>
