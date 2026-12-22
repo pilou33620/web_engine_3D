@@ -9,6 +9,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 - Reconstruire après modification : `npm install` puis `npm run build` (`js/hexa.js` et `js/quartiers.js`).
 - Maquette des quartiers à la Civilization VI de chaque époque : `quartiers.html`.
 - Maquette de la ville (une proposition pour les voies, pas encore celles des jeux) : `voies.html` (`?vue=`, `?qualite=`), après `npm install` — l'île de Bordeaux avec avenues et tram au milieu, boucle de train, gare, ponts, ronds-points, passages à niveau, rue pavée entre deux quartiers.
+- Le film de démarrage de Cités de l'archipel, tourné dans cette maquette : `src/demo/film.js` et `node outils/film.mjs <sortie.mp4>` (Chrome, `npm i --no-save playwright mp4-muxer`).
 - Les modèles des quartiers modernes et de la nature sur l'archipel : `modeles.html` (`?ville=Lille`, `?qualite=`), après `npm install`.
 - Carte de l'ancienne Aquitaine en hexagones (cases de 8 km) : `carteAquitaine()` de `src/aquitaine/carte.js`, refaite d'après la géographie de web_conquete par `node outils/aquitaine.mjs <web_conquete>/game/data/geo_v2.json`.
 - Carte de la France entière en hexagones (cases de 15 km : côtes, Corse, lacs, estuaires, 35 fleuves de Natural Earth sans zigzag jusqu'à la mer, relief en mètres écrit à la main, régions : Landes, Sologne, Beauce, bocage, vignobles, Camargue…, frontières) : `carteFrance()` de `src/france/carte.js`, refaite par `node outils/france.mjs <web_conquete> <dossier natural-earth>` (ne_10m_rivers_lake_centerlines, ne_10m_rivers_europe, ne_10m_lakes, v5.1.2).

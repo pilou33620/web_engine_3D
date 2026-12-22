@@ -187,6 +187,7 @@ for (const T of Object.values(TRAMS)) {
     for (const o of [-TRAM, TRAM]) rails(decale(pts, o), Y2 + 0.0022); });
 }
 
+const etapes = { route: geo.pos.length / 3 }; // (la maquette se dessine dans l'ordre : film.js la montre peu à peu)
 // ── Le train : ballast, traverses, rails ; les ponts à arches d'acier
 { const L = [...trainPts, trainPts[0]], hors = L.map(p => Math.hypot(p[0] - GARE.x, p[1] - GARE.z) > 0.6); let seg = []; const segs = []; L.forEach((p, i) => { if (hors[i]) seg.push(p); else if (seg.length) { segs.push(seg); seg = []; } }); if (seg.length) segs.push(seg);
   for (const s of segs) {
@@ -218,6 +219,7 @@ for (const o of ROUTES) {
   o.croisement = N; NIVEAUX.push(N);
 }
 
+etapes.train = geo.pos.length / 3;
 // ── Ce qui est pris : [x, z, demi-largeur] de chaque voie, pour poser arbres, bancs et maisons à côté
 const PRIS = [...ROUTES.flatMap(r => r.pts.map(p => [p[0], p[1], r.bord])), ...trainPts.map(p => [p[0], p[1], 0.085]), ...RONDS.map(({ c, r, l }) => [c.x, c.z, r + l / 2 + TROT]), ...NIVEAUX.map(N => [N.x, N.z, N.d + 0.03]), ...COEUR.pts.map(p => [p[0], p[1], PLAT + 0.05]), [COEUR.f[0], COEUR.f[1], 0.25]];
 const grille = new Map(), cle = (x, z) => Math.floor(x) + ',' + Math.floor(z); for (const p of PRIS) (grille.get(cle(p[0], p[1])) || grille.set(cle(p[0], p[1]), []).get(cle(p[0], p[1]))).push(p);
@@ -291,8 +293,8 @@ for (const [x, z, h] of places.values()) if (libre(x, z, 0.12)) { geo.cyl(0.145,
     lum.box(w * 0.55, 0.009, d + 0.003, 0xfff0c0, { x, y: y + h * 0.45, z }); geo.box(0.012, 0.0035, 0.03, PAVE, { x, y, z: z + 0.04 }); geo.box(0.115, 0.012, 0.006, 0x4f7a32, { x, y, z: z - 0.048 }); arbre(x + 0.045, z - 0.02, 0.55, y);
   }
 }
-const poser = (G, m, ombre) => { const o = new THREE.Mesh(G.build(), m); o.castShadow = ombre; o.receiveShadow = true; e.scene.add(o); };
-poser(geo, e.roads.decorMat, true); poser(lum, e.buildings.winMat, false); e.lights.setExtra(halos);
+const poser = (G, m, ombre) => { const o = new THREE.Mesh(G.build(), m); o.castShadow = ombre; o.receiveShadow = true; o.frustumCulled = false; e.scene.add(o); return o; };
+etapes.fin = geo.pos.length / 3; const dessin = poser(geo, e.roads.decorMat, true), lueurs = poser(lum, e.buildings.winMat, false); e.lights.setExtra(halos);
 
 // ── Ce qui roule : des boucles fermées [x, z, y] suivies à distance constante
 const suivi = (pts) => { const P = [...pts, pts[0]], s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + long(P[i - 1], P[i])); return { pts: P, s, L: s.at(-1) }; };
@@ -347,14 +349,15 @@ e.add({ update(dt, t) {
   for (const o of trains) { rouler(o, dt, 0.7, 5, (o) => trains.some(q => q !== o && ((q.d - o.d) % VT.L + VT.L) % VT.L < 2.2)); wagons(o.r, VT, o.d, 0.235, 0.024); }
   for (const o of trams) { rouler(o, dt, 0.26, 2.5, tramGene); wagons(o.r, o.T, o.d, 0.144, 0.0205, 0.62); }
   for (const N of NIVEAUX) {
-    N.s ??= abscisse(VT, N.x, N.z)[0]; N.clos = trains.some(o => { const r = ((N.s - o.d) % VT.L + VT.L) % VT.L; return r < 1.4 || r > VT.L - 1.25; }); const but = N.clos ? 1 : 0; N.ferme += Math.sign(but - N.ferme) * Math.min(dt * 0.9, Math.abs(but - N.ferme));
+    N.s ??= abscisse(VT, N.x, N.z)[0]; N.clos = trains.some(o => { const r = ((N.s - o.d) % VT.L + VT.L) % VT.L; return r < 1.4 || r > VT.L - 1.55; /* (jusqu'à ce que la dernière voiture soit passée) */ }); const but = N.clos ? 1 : 0; N.ferme += Math.sign(but - N.ferme) * Math.min(dt * 0.9, Math.abs(but - N.ferme));
     for (const b of N.bras) b.rotation.z = (1 - N.ferme) * 1.35; for (const [f, q] of N.feux) f.material.color.setHex(N.clos && Math.sin(t * 7) * q > 0 ? 0xff3a2a : 0x551a16);
   }
   for (const c of autos) {
-    let v = c.v0; for (const [s, N] of c.stops) { const r = ((s - c.d) % c.T.L + c.T.L) % c.T.L; if ((N.clos || N.ferme > 0.3) && r < 0.12) v = Math.min(v, r < 0.012 ? 0 : r * 2.5); }
+    let v = c.v0, reste = 9; for (const [s, N] of c.stops) if (N.clos || N.ferme > 0.3) { const r = ((s - c.d) % c.T.L + c.T.L) % c.T.L; if (r < 0.3) { reste = Math.min(reste, r); v = Math.min(v, Math.sqrt(Math.max(0, r - 0.004)) * 0.55); } } // (fermé : elle freine jusqu'à la ligne)
     const m = devantMoi(c, autos, 0.16, 0.022); if (m < 9) v = Math.min(v, Math.max(0, (m - 0.1) * 8)); if (v < 0.01) c.bloque = (c.bloque || 0) + dt; else c.bloque = 0;
     if (c.bloque > 9 && !c.stops.some(([s, N]) => N.clos)) v = 0.1; // (deux files qui s'attendent)
-    c.v += (v - c.v) * Math.min(1, dt * 6); c.d += c.v * dt; const [x, h, z, a, p] = point(c.T, c.d); c.g.position.set(x, h + 0.0185, z); c.g.rotation.set(-p, a, 0, 'YXZ');
+    c.v = v < c.v ? v : c.v + (v - c.v) * Math.min(1, dt * 2.5); c.d += Math.min(c.v * dt, Math.max(0, reste - 0.002)); // (jamais au-delà de la ligne)
+    const [x, h, z, a, p] = point(c.T, c.d); c.g.position.set(x, h + 0.0185, z); c.g.rotation.set(-p, a, 0, 'YXZ');
   }
   if (suivre) { const o = suivre(), [x, h, z] = point(o.T, o.d - 0.3); e.rig.target.set(x, h, z); e.rig.apply(true); }
 } });
@@ -366,7 +369,7 @@ const VUES = { ensemble: [O.x + 1.4, O.z - 0.2, O.h, 13.5, 0.32, 0], centre: [..
 const cadre = (d, t, a) => { e.rig.goalYaw = e.rig.yaw = a; e.rig.tilt = e.rig.goalTilt = t; return d; };
 window.vues = (nom) => { suivre = null; if (nom === 'tram') { suivre = () => trams[5]; e.rig.dist = e.rig.goalDist = cadre(1.9, -0.05, 0.7); return; } if (nom === 'train') { suivre = () => trains[0]; e.rig.dist = e.rig.goalDist = cadre(2.6, -0.05, 0.4); return; } const [x, z, y, d, t, a] = VUES[nom]; cadre(d, t, a); e.rig.focus(x, z, d, y); };
 window.heure = (h) => e.ambiance.setHour(h);
-window.voies = { VT, trains, trams, autos, NIVEAUX, ROUTES, RONDS, trainPts, CIRCUITS, LIGNES, ARRETS, at };
+window.voies = { e, PLAN, etapes, dessin, lueurs, pieces, halos, VT, trains, trams, autos, NIVEAUX, ROUTES, RONDS, trainPts, CIRCUITS, LIGNES, ARRETS, at };
 e.rig.maxDist = 60; e.rig.bulle(); vues(P.get('vue') || 'ensemble');
 const marquer = (quoi, b) => { for (const x of document.querySelectorAll(`[data-${quoi}]`)) x.setAttribute('aria-pressed', x === b); };
 for (const b of document.querySelectorAll('[data-vue]')) b.onclick = () => { vues(b.dataset.vue); marquer('vue', b); };
