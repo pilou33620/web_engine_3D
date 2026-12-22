@@ -61,7 +61,7 @@ const geo = new Geo(), lum = new Geo(), halos = [];
 // ── Les outils. Un tracé : des points [x, z, y (la hauteur de la voie), sol (celle du terrain dessous)]
 const long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const cotes = (pts) => pts.map((p, i) => { const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], l = long(q, r) || 1; return [-(r[1] - q[1]) / l, (r[0] - q[0]) / l]; }); // (vers la droite en avançant)
-const decale = (pts, o) => { const N = cotes(pts); return pts.map((p, i) => [p[0] + N[i][0] * o, p[1] + N[i][1] * o, p[2], p[3]]); };
+const decale = (pts, o) => { const N = cotes(pts); return pts.map((p, i) => { const d = o * (p[4] ?? 1); return [p[0] + N[i][0] * d, p[1] + N[i][1] * d, p[2], p[3]]; }); }; // (p[4], de 0 à 1 : deux voies qui n'en font plus qu'une)
 const quad = (A, B, C, D, col) => geo.tris(new Float32Array([...A, ...B, ...C, ...A, ...C, ...D]), col, {});
 /** Une bande le long de pts, de a à b en travers, à la hauteur y au-dessus de la voie. */
 function bande(pts, a, b, y, col) {
@@ -110,6 +110,8 @@ const lien = (a, b) => (a.i < b.i ? a.i + '-' + b.i : b.i + '-' + a.i), cote = (
 const ROUTE = new Map(), ecartRoute = new Map(), ecartTrain = new Map(), avecTram = new Set();
 const joindre = (l, tram, ferme) => l.forEach((c, i) => { const v = l[i + 1] || (ferme && l[0]); if (!v) return; for (const [a, b] of [[c, v], [v, c]]) (ROUTE.get(a) || ROUTE.set(a, new Set()).get(a)).add(cote(a, b)); if (tram) avecTram.add(lien(c, v)); });
 joindre(BOUCLE, true, true); joindre(OUEST, true); joindre(NORD, true); joindre(PLAGE, false);
+// la station de tram (un pôle de transports) : une branche de l'avenue entre dans le quartier, par son côté sur la boucle
+const STATION = { q: at(-2, -2), c: BOUCLE.at(-1) }; STATION.k = cote(STATION.c, STATION.q); ROUTE.get(STATION.c).add(STATION.k); avecTram.add(lien(STATION.c, STATION.q));
 // une arête partagée : l'avenue d'un côté, le train de l'autre, à droite du train
 TRAIN.forEach((c, i) => { const v = TRAIN[(i + 1) % TRAIN.length], k = lien(c, v); if (!ROUTE.get(c)?.has(cote(c, v)) || !ROUTE.has(v)) return; const n = n6(cote(c, v)), d = [-n[1], n[0]]; ecartRoute.set(k, [d[0] * 0.17, d[1] * 0.17]); ecartTrain.set(k, [-d[0] * 0.26, -d[1] * 0.26]); });
 const estVoie = (v) => VOIES.has(v) || v === GARE, NUL = [0, 0];
@@ -121,6 +123,8 @@ function traverse(c, a, b, E = ecartRoute, n = 26) { // (sur un rond-point : par
   const A = pointBord(c, a, E), B = pointBord(c, b, E), u = n6(a), v = n6(b), l = ROUTE.get(c)?.size > 2 && E === ecartRoute && RONDS.some(r => r.c === c && r.tram) ? 0.84 : 0.46, P1 = [A[0] - u[0] * l, A[1] - u[1] * l], P2 = [B[0] - v[0] * l, B[1] - v[1] * l], ya = hBord(c, a), yb = hBord(c, b), ym = hMilieu(c);
   return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = 1 - t, w = [q ** 3, 3 * q * q * t, 3 * q * t * t, t ** 3]; return [w[0] * A[0] + w[1] * P1[0] + w[2] * P2[0] + w[3] * B[0], w[0] * A[1] + w[1] * P1[1] + w[2] * P2[1] + w[3] * B[1], t < 0.5 ? mix(ya, ym, doux(t / 0.3)) : mix(yb, ym, doux(q / 0.3)), c.h]; });
 }
+/** Le bout d'une rue du bord k de la case dans le quartier voisin, jusqu'à la rue en anneau (fin : à combien du centre). */
+const dansQuartier = (c, k, fin) => { const u = n6(k), y0 = hBord(c, k); return [fin, 0.8, 0.84].map(d => [c.x + u[0] * (R3 * 2 - d), c.z + u[1] * (R3 * 2 - d), y0 + 0.0125 * Math.min(1, (R3 - d) / 0.02 + 0.3), y0]); };
 /** Du bord k au centre de la case (jusqu'au rayon r). */
 const branche = (c, k, r, n = 14) => { const u = n6(k), ya = hBord(c, k), A = pointBord(c, k, ecartRoute); return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, d = mix(R3, r, t), f = 1 - doux(t * 1.4), e = [A[0] - c.x - u[0] * R3, A[1] - c.z - u[1] * R3]; return [c.x + u[0] * d + e[0] * f, c.z + u[1] * d + e[1] * f, mix(ya, c.h, doux(t * 1.5)), c.h]; }); };
 
@@ -129,7 +133,7 @@ const ROUTES = [], tramEntre = (c, k) => avecTram.has(lien(c, c.n[k]));
 for (const [c, S] of ROUTE) {
   const K = [...S], T = K.filter(k => tramEntre(c, k)), large = T.length ? DEMI : ETROIT;
   if (K.length === 1) { ROUTES.push({ pts: branche(c, K[0], T.length ? BOUT : BOUT * 0.6), demi: large, tram: !!T.length, c }); RONDS.push({ c, r: T.length ? BOUT : BOUT * 0.6, l: T.length ? VOIE * 1.7 : ETROIT * 1.4 }); }
-  else if (T.length >= 3) { for (const k of K) ROUTES.push({ pts: branche(c, k, ROND), demi: DEMI, tram: true, c }); RONDS.push({ c, r: ROND, l: VOIE * 1.7, tram: true }); }
+  else if (T.length >= 3) { for (const k of K) ROUTES.push({ pts: [...(c === STATION.c && k === STATION.k ? dansQuartier(c, k, 0.752) : []), ...branche(c, k, ROND)], demi: DEMI, tram: true, c }); RONDS.push({ c, r: ROND, l: VOIE * 1.7, tram: true }); }
   else { const L = K.length === 2 ? K : T; ROUTES.push({ pts: traverse(c, L[0], L[1]), demi: large, tram: !!T.length, c }); for (const k of K) if (!L.includes(k)) ROUTES.push({ pts: null, k, demi: ETROIT, c }); }
 }
 /** Une rue du bord k de la case jusqu'à la route la plus proche, qu'elle rejoint d'équerre. dedans : elle continue dans le quartier voisin. */
@@ -138,7 +142,7 @@ function rejoindre(c, k, dedans) {
   if (rond) { const l = rond.r + rond.l / 2; q = [c.x + u[0] * l, c.z + u[1] * l, c.h]; r = 0; } else { let m = 9; for (const o of L) { const p = proche(o.pts, ...B); if (long(p, B) < m) { m = long(p, B); q = p; r = o.demi; } } }
   const l = long(q, B) || 1, F = [q[0] + (B[0] - q[0]) / l * (r + 0.004), q[1] + (B[1] - q[1]) / l * (r + 0.004), q[2]]; if (l < r + 0.05) B = [(A[0] + F[0]) / 2, (A[1] + F[1]) / 2];
   const pts = lisse([[...A, y0], [mix(A[0], B[0], 0.6), mix(A[1], B[1], 0.6), mix(y0, F[2], 0.5)], [mix(B[0], F[0], 0.3), mix(B[1], F[1], 0.3), F[2]], F], 0.03).map(p => [...p, c.h]);
-  if (dedans) { const v = c.n[k], id = M.modeleDe(v.building) || '', fin = /^centre/.test(id) ? 0.77 : /residentiel_n|commerce_n|industrie_n|energie|dechets|port|divert/.test(id) || !id ? 0.79 : 0.728; pts.unshift(...[fin, 0.8, 0.84].map(d => [c.x + u[0] * (R3 * 2 - d), c.z + u[1] * (R3 * 2 - d), y0 + 0.0125 * Math.min(1, (R3 - d) / 0.02 + 0.3), y0])); }
+  if (dedans) { const v = c.n[k], id = M.modeleDe(v.building) || '', fin = /^centre/.test(id) ? 0.77 : /residentiel_n|commerce_n|industrie_n|energie|dechets|port|divert/.test(id) || !id ? 0.79 : 0.728; pts.unshift(...dansQuartier(c, k, fin)); }
   return pts;
 }
 for (const r of ROUTES) if (!r.pts) r.pts = rejoindre(r.c, r.k);
@@ -146,7 +150,7 @@ for (const r of ROUTES) if (!r.pts) r.pts = rejoindre(r.c, r.k);
 const trainPts = TRAIN.flatMap((c, i) => { const a = cote(c, TRAIN.at(i - 1)), b = cote(c, TRAIN[(i + 1) % TRAIN.length]); return traverse(c, a, b, ecartTrain, 30).map(p => (c === GARE ? [p[0], p[1], c.h + 0.004, c.h] : p)); }).filter((p, i, l) => !i || long(p, l[i - 1]) > 0.002);
 const croise = (pts) => { for (let i = 1; i < pts.length; i++) for (let j = 1; j < trainPts.length; j++) { const [a, b, c, d] = [pts[i - 1], pts[i], trainPts[j - 1], trainPts[j]]; if (Math.abs(a[0] - c[0]) > 0.2 || Math.abs(a[1] - c[1]) > 0.2) continue; const x = b[0] - a[0], z = b[1] - a[1], u = d[0] - c[0], w = d[1] - c[1], D = x * w - z * u; if (Math.abs(D) < 1e-9) continue; const s = ((c[0] - a[0]) * w - (c[1] - a[1]) * u) / D, t = ((c[0] - a[0]) * z - (c[1] - a[1]) * x) / D; if (s >= 0 && s < 1 && t >= 0 && t < 1) return { x: a[0] + x * s, z: a[1] + z * s, y: mix(a[2], b[2], s), r: [x / Math.hypot(x, z), z / Math.hypot(x, z)], v: [u / Math.hypot(u, w), w / Math.hypot(u, w)] }; } return null; };
 for (const [r, k] of PLAN.quartiers) {
-  const q = at(r, k); if (q === GARE) continue; const acces = q === O ? [0, 3, 2] : [0, 1, 2, 3, 4, 5]; // (le centre-ville : pas là où passe le fleuve)
+  const q = at(r, k); if (q === GARE || q === STATION.q) continue; const acces = q === O ? [0, 3, 2] : [0, 1, 2, 3, 4, 5]; // (le centre-ville : pas là où passe le fleuve)
   const l = acces.map(j => ({ c: q.n[j], k: (j + 3) % 6 })).filter(({ c }) => c && ROUTE.has(c) && !fleuve.has(c.i)).map(x => { const pts = rejoindre(x.c, x.k, true); return { ...x, pts, X: croise(pts) }; }).sort((a, b) => !!a.X - !!b.X);
   for (const x of l.slice(0, l[0]?.X ? 1 : 2)) if (!x.X || x === l[0]) ROUTES.push({ pts: x.pts, demi: RUE, c: x.c, rue: true });
 }
@@ -173,10 +177,16 @@ const COEUR = (() => {
   const f = pts.at(-1); geo.cyl(0.24, 0.25, 0.021, 30, TROTTOIR, { x, y: b.h, z: f[1] }); geo.cyl(0.228, 0.228, 0.0216, 30, PAVE, { x, y: b.h, z: f[1] }); porter(place, PLAT + 0.045, Y1); bande(place, -PLAT - 0.045, PLAT + 0.045, Y1 + 0.0042, PAVE);
   return { c, pts, f, h: b.h };
 })();
+// dans la station : de son quai à la rue en anneau, qu'il suit sur une seule voie, puis vers l'avenue, où la voie se dédouble
+STATION.pts = (() => {
+  const { q, c, k } = STATION, P = M.parRue(q, null, c), m = P.length - 1, y = q.h + 0.0125, L = [P[0]];
+  for (let i = 1; i < m; i++) { const [a, b, d] = [P[i - 1], P[i], P[i + 1]], la = long(a, b), ld = long(b, d); if (Math.min(la, ld) < 0.03) continue; const r = Math.min(0.1, la * 0.49, ld * 0.49), A = [b[0] + (a[0] - b[0]) * r / la, b[1] + (a[1] - b[1]) * r / la], B = [b[0] + (d[0] - b[0]) * r / ld, b[1] + (d[1] - b[1]) * r / ld]; for (let j = 0; j <= 6; j++) { const t = j / 6, w = [(1 - t) ** 2, 2 * t * (1 - t), t * t]; L.push([0, 1].map(e => w[0] * A[e] + w[1] * b[e] + w[2] * B[e])); } }
+  const E = pointBord(c, k, ecartRoute); L.push(E); const l = lisse(L.map(p => [...p, y]), 0.02), n = l.length - 1; return l.map((p, i) => { const d = long(p, E); return [p[0], p[1], mix(q.h, y, doux((d - 0.02) / 0.06)), q.h, doux((0.3 - (n - i) * 0.02) / 0.2)]; });
+})();
 // le tram : ses voies dans chaque case, au travers des ronds-points
-const TRAMS = { boucle: { cases: BOUCLE, ferme: true }, ouest: { cases: [...OUEST, BOUCLE.at(-1), BOUCLE.at(-2), BOUCLE.at(-3)] }, nord: { cases: [...NORD, COEUR.c], fin: COEUR.pts } };
+const TRAMS = { boucle: { cases: BOUCLE, ferme: true }, ouest: { cases: [...OUEST, BOUCLE.at(-1), BOUCLE.at(-2), BOUCLE.at(-3)] }, nord: { cases: [...NORD, COEUR.c], fin: COEUR.pts }, station: { cases: [STATION.q, STATION.c, ...BOUCLE.slice(0, 4)] } };
 const vuTram = new Set(), axeCase = (l, i, ferme) => {
-  if (l === TRAMS.nord.cases && i === l.length - 1) return TRAMS.nord.fin;
+  if (l === TRAMS.nord.cases && i === l.length - 1) return TRAMS.nord.fin; if (l[i] === STATION.q) return STATION.pts;
   const c = l[i], a = l[i - 1] || (ferme && l.at(-1)), b = l[i + 1] || (ferme && l[0]), seul = a || b, bout = ROUTE.get(c).size === 1;
   if (a && b) return traverse(c, cote(c, a), cote(c, b)); const k = cote(c, seul), pts = bout ? branche(c, k, 0.02) : traverse(c, k, [...ROUTE.get(c)].find(j => j !== k && tramEntre(c, j))).slice(0, 16); return a ? pts : [...pts].reverse(); // (un terminus)
 };
@@ -184,7 +194,9 @@ for (const T of Object.values(TRAMS)) {
   T.axe = T.cases.flatMap((c, i) => axeCase(T.cases, i, T.ferme)).filter((p, i, l) => !i || long(p, l[i - 1]) > 0.004);
   T.cases.forEach((c, i) => { const a = T.cases[i - 1] || (T.ferme && T.cases.at(-1)), b = T.cases[i + 1] || (T.ferme && T.cases[0]), k = c.i + ':' + [a?.i ?? '', b?.i ?? ''].sort(); if (vuTram.has(k)) return; vuTram.add(k);
     const pts = axeCase(T.cases, i, T.ferme), rond = RONDS.find(r => r.c === c); if (rond?.tram) { const d = pts.filter(p => Math.hypot(p[0] - c.x, p[1] - c.z) < ROND + VOIE); bande(d, -PLAT, PLAT, Y2 + 0.0006, PAVE2); }
-    for (const o of [-TRAM, TRAM]) rails(decale(pts, o), Y2 + 0.0022); });
+    if (c === STATION.q) { const d = pts.filter(p => long(p, pts.at(-1)) < 0.13); bande(d, -PLAT, PLAT, Y2 + 0.0006, PAVE2); }
+    const vus = c === STATION.q ? pts.filter(p => Math.abs(p[0] - c.x) > 0.64 || Math.abs(p[1] - c.z) > 0.1) : pts; // (dans la station : les voies du modèle)
+    for (const o of [-TRAM, TRAM]) rails(decale(vus, o), Y2 + 0.0022); });
 }
 
 const etapes = { route: geo.pos.length / 3 }; // (la maquette se dessine dans l'ordre : film.js la montre peu à peu)
@@ -301,11 +313,11 @@ const suivi = (pts) => { const P = [...pts, pts[0]], s = [0]; for (let i = 1; i 
 const point = (T, d) => { const { pts, s, L } = T; d = ((d % L) + L) % L; let a = 0, b = s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (s[m] <= d) a = m; else b = m; } const p = pts[a], q = pts[b], u = (d - s[a]) / (s[b] - s[a] || 1); return [mix(p[0], q[0], u), mix(p[2], q[2], u), mix(p[1], q[1], u), Math.atan2(q[0] - p[0], q[1] - p[1]), Math.atan2(q[2] - p[2], long(p, q) || 1)]; };
 const abscisse = (T, x, z) => { let m = null, d = 9; T.pts.forEach((p, i) => { const q = Math.hypot(p[0] - x, p[1] - z); if (q < d) { d = q; m = T.s[i]; } }); return [m, d]; };
 // les trams : l'aller et le retour de chaque ligne, à droite ; la boucle dans les deux sens
-const demiTour = (pts, o) => { const n = pts.length, A = decale(pts, o), B = decale([...pts].reverse(), o), tour = (p, q, c) => { const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]), a1 = Math.atan2(q[1] - c[1], q[0] - c[0]); return arc(c, o, a0, a0 - ((a0 - a1 + 12.566) % 6.283), c[2]).slice(1, -1); }; return [...A, ...tour(A[n - 1], B[0], pts[n - 1]), ...B, ...tour(B[n - 1], A[0], pts[0])]; };
+const demiTour = (pts, o, rebrousse) => { const n = pts.length, A = decale(pts, o), B = decale([...pts].reverse(), o), tour = (p, q, c) => { const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]), a1 = Math.atan2(q[1] - c[1], q[0] - c[0]); return arc(c, o, a0, a0 - ((a0 - a1 + 12.566) % 6.283), c[2]).slice(1, -1); }; return rebrousse ? [...B, ...tour(B[n - 1], A[0], pts[0]), ...A] : [...A, ...tour(A[n - 1], B[0], pts[n - 1]), ...B, ...tour(B[n - 1], A[0], pts[0])]; }; // (rebrousse : au bout de pts, il repart en marche arrière ; le tracé commence là)
 const V = e.vehicles, rame = (n, genre) => { const t = V.addTrain({ curve: new THREE.CatmullRomCurve3([new THREE.Vector3(0, -9, 0), new THREE.Vector3(1, -9, 0)]) }, n, genre); t.speed = 0; t.wait = 1e9; t.fumee = false; return t; };
-const LIGNES = [suivi(decale(TRAMS.boucle.axe, TRAM)), suivi(decale([...TRAMS.boucle.axe].reverse(), TRAM)), suivi(demiTour(TRAMS.ouest.axe, TRAM)), suivi(demiTour(TRAMS.nord.axe, TRAM))];
+const LIGNES = [suivi(decale(TRAMS.boucle.axe, TRAM)), suivi(decale([...TRAMS.boucle.axe].reverse(), TRAM)), suivi(demiTour(TRAMS.ouest.axe, TRAM)), suivi(demiTour(TRAMS.nord.axe, TRAM)), suivi(demiTour([...TRAMS.station.axe].reverse(), TRAM, true))];
 const attentes = (T, demi, longueur) => NIVEAUX.map(N => ({ N, s: abscisse(T, N.x, N.z) })).filter(({ s }) => s[1] < demi).flatMap(({ N }) => { const l = []; T.pts.forEach((p, i) => { const a = Math.hypot(p[0] - N.x, p[1] - N.z), q = T.pts[i + 1]; if (q && a >= N.d + 0.03 && Math.hypot(q[0] - N.x, q[1] - N.z) < N.d + 0.03) l.push([T.s[i] - longueur, N]); }); return l; });
-const trams = [[0, 0.1], [0, 0.6], [1, 0.3], [1, 0.8], [2, 0.2], [3, 0.1]].map(([i, u]) => { const T = LIGNES[i]; return { T, d: T.L * u, v: 0, r: rame(2, 'tram'), attente: 0, feux: attentes(T, 0.12, 0.02), stops: ARRETS.flatMap(([x, z]) => { const l = []; let der = -9; T.pts.forEach((p, k) => { if (Math.hypot(p[0] - x, p[1] - z) < 0.034 && T.s[k] - der > 0.5) { der = T.s[k]; l.push(T.s[k] + 0.12); } }); return l; }) }; });
+const trams = [[0, 0.1], [0, 0.6], [1, 0.3], [1, 0.8], [2, 0.2], [3, 0.1], [4, 0.02]].map(([i, u]) => { const T = LIGNES[i]; return { rebrousse: i === 4, T, d: T.L * u, v: 0, r: rame(2, 'tram'), attente: 0, feux: attentes(T, 0.12, 0.02), stops: ARRETS.flatMap(([x, z]) => { const l = []; let der = -9; T.pts.forEach((p, k) => { if (Math.hypot(p[0] - x, p[1] - z) < 0.034 && T.s[k] - der > 0.5) { der = T.s[k]; l.push(T.s[k] + 0.12); } }); return l; }).concat(i === 4 ? [T.L - 0.004] : []) }; });
 // le train, en boucle ; il s'arrête à la gare
 const VT = suivi(trainPts), sGare = abscisse(VT, GARE.x, GARE.z)[0] + 0.5, trains = [0.35, 0.85].map((u, i) => ({ T: VT, d: VT.L * u, v: 0, r: rame(5, i ? 'fret' : 'voyageurs'), attente: 0, stops: i ? [] : [sGare], feux: [] }));
 // les voitures : la voie de droite de chaque case, et les ronds-points dans le bon sens
@@ -330,7 +342,7 @@ const CIRCUITS = [trajet(BOUCLE, true), trajet(inv, true),
 const autos = [], auto = (T, d, i, v) => { const G = V.variante(i % 6 === 3 ? 'bus' : 'van', i), g = new THREE.Group(), m = new THREE.Mesh(G.body, mat); m.castShadow = true; g.add(m); if (G.win) g.add(new THREE.Mesh(G.win, e.buildings.winMat)); g.scale.setScalar(0.32); e.scene.add(g); autos.push({ T, d, g, v: 0, v0: v, stops: attentes(T, 0.2, 0.03) }); };
 [8, 8, 6, 6, 5].forEach((n, k) => { for (let i = 0; i < n; i++) auto(CIRCUITS[k], CIRCUITS[k].L * (i + 0.3 * rng()) / n, k * 9 + i, 0.3 + rng() * 0.05); });
 
-const wagons = (r, T, d, ecart, y, k) => r.parts.forEach((g, i) => { const [x, h, z, a, p] = point(T, d - i * ecart); g.position.set(x, h + y, z); g.rotation.set(-p, a, 0, 'YXZ'); if (k) g.scale.setScalar(k); });
+const wagons = (r, T, d, ecart, y, k, envers) => r.parts.forEach((g, i) => { const [x, h, z, a, p] = point(T, d - (envers ? r.parts.length - 1 - i : i) * ecart); g.position.set(x, h + y, z); g.rotation.set(envers ? p : -p, envers ? a + Math.PI : a, 0, 'YXZ'); if (k) g.scale.setScalar(k); });
 /** Avance d'arrêt en arrêt ; gene(o) : on attend. */
 function rouler(o, dt, vmax, pause, gene) {
   if (o.attente > 0) { o.attente -= dt; o.v = 0; return; } if (gene?.(o) && (o.patience = (o.patience || 0) + dt) < 12) { o.v = 0; return; } if (o.patience >= 12) { o.v = 0.15; o.patience += dt; if (o.patience > 14) o.patience = 0; } else o.patience = 0; // (douze secondes au plus : personne ne reste coincé)
@@ -347,7 +359,9 @@ const tramGene = (o) => trams.some((q, i) => q !== o && surMaVoie(o, q) && !(tra
 e.add({ update(dt, t) {
   dt = Math.min(dt, 0.05);
   for (const o of trains) { rouler(o, dt, 0.7, 5, (o) => trains.some(q => q !== o && ((q.d - o.d) % VT.L + VT.L) % VT.L < 2.2)); wagons(o.r, VT, o.d, 0.235, 0.024); }
-  for (const o of trams) { rouler(o, dt, 0.26, 2.5, tramGene); wagons(o.r, o.T, o.d, 0.144, 0.0205, 0.62); }
+  for (const o of trams) { rouler(o, dt, 0.26, 2.5, tramGene);
+    if (o.rebrousse && o.attente > 0 && o.d % o.T.L > o.T.L - 0.02) { o.d += o.T.L - o.d % o.T.L + (o.r.parts.length - 1) * 0.144 + 0.004; o.envers = !o.envers; o.attente = 5; } // (au fond de la station : la queue devient la tête)
+    wagons(o.r, o.T, o.d, 0.144, 0.0205, 0.62, o.envers); }
   for (const N of NIVEAUX) {
     N.s ??= abscisse(VT, N.x, N.z)[0]; N.clos = trains.some(o => { const r = ((N.s - o.d) % VT.L + VT.L) % VT.L; return r < 1.4 || r > VT.L - 1.55; /* (jusqu'à ce que la dernière voiture soit passée) */ }); const but = N.clos ? 1 : 0; N.ferme += Math.sign(but - N.ferme) * Math.min(dt * 0.9, Math.abs(but - N.ferme));
     for (const b of N.bras) b.rotation.z = (1 - N.ferme) * 1.35; for (const [f, q] of N.feux) f.material.color.setHex(N.clos && Math.sin(t * 7) * q > 0 ? 0xff3a2a : 0x551a16);
@@ -364,7 +378,7 @@ e.add({ update(dt, t) {
 
 // ── Les vues
 let suivre = null; const X = (c) => [c.x, c.z, c.h];
-const VUES = { ensemble: [O.x + 1.4, O.z - 0.2, O.h, 13.5, 0.32, 0], centre: [...X(O), 4.2, 0.35, 0.3], carrefour: [...X(BOUCLE[9]), 2.4, 0.4, 0.3], pont: [...X(BOUCLE[6]), 2.6, 0.2, 0.9], niveau: [NIVEAUX[0].x, NIVEAUX[0].z, 0.1, 2, 0.3, 0.5], quartiers: [O.x + 3 * R3, O.z + 0.15, O.h, 2.9, 0.5, 0.35], gare: [...X(GARE), 3.2, 0.3, -0.5], port: [...X(at(0, -7)), 4, 0.35, -0.6], plage: [...X(at(5, 7)), 3.6, 0.3, 0.2] };
+const VUES = { ensemble: [O.x + 1.4, O.z - 0.2, O.h, 13.5, 0.32, 0], centre: [...X(O), 4.2, 0.35, 0.3], carrefour: [...X(BOUCLE[9]), 2.4, 0.4, 0.3], pont: [...X(BOUCLE[6]), 2.6, 0.2, 0.9], niveau: [NIVEAUX[0].x, NIVEAUX[0].z, 0.1, 2, 0.3, 0.5], quartiers: [O.x + 3 * R3, O.z + 0.15, O.h, 2.9, 0.5, 0.35], gare: [...X(GARE), 3.2, 0.3, -0.5], port: [...X(at(0, -7)), 4, 0.35, -0.6], plage: [...X(at(5, 7)), 3.6, 0.3, 0.2], usine: [...X(at(-1, -7)), 1.5, 0.05, 0.3], parc: [...X(at(3, -1)), 1.5, 0.05, 0.2], pompiers: [...X(at(3, 7)), 1.3, 0.05, 0.3], campus: [...X(at(-4, 6)), 1.6, 0.05, 0.3], station: [STATION.q.x + 0.15, STATION.q.z + 0.15, STATION.q.h, 2.4, 0.05, 0.2] };
 { const N = NIVEAUX.find(N => Math.hypot(N.x - OUEST[1].x, N.z - OUEST[1].z) < 0.9) || NIVEAUX[0]; VUES.niveau = [N.x, N.z, OUEST[1].h, 2.1, 0.12, 0.5]; }
 const cadre = (d, t, a) => { e.rig.goalYaw = e.rig.yaw = a; e.rig.tilt = e.rig.goalTilt = t; return d; };
 window.vues = (nom) => { suivre = null; if (nom === 'tram') { suivre = () => trams[5]; e.rig.dist = e.rig.goalDist = cadre(1.9, -0.05, 0.7); return; } if (nom === 'train') { suivre = () => trains[0]; e.rig.dist = e.rig.goalDist = cadre(2.6, -0.05, 0.4); return; } const [x, z, y, d, t, a] = VUES[nom]; cadre(d, t, a); e.rig.focus(x, z, d, y); };

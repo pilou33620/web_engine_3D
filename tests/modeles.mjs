@@ -54,11 +54,18 @@ const R = await p.evaluate(async () => {
     const id = m.modeleDe(c.building), cache = e.buildings.baseMatrix(c.building).elements[13] < -10;
     if (!!id !== cache || CHOIX[id] === 'moteur') faux.push([c.building.type, id, cache]);
   }
+  // les gens : du monde dans chaque quartier, debout au sol, dans leur case et hors des voies ; personne dans une ruine
+  const vides = [], dehors = []; e.ambiance.setHour(10); e.ambiance.speed = 0;
+  for (const c of poses.filter((c, i) => i % 3 === 1)) {
+    e.rig.focus(c.x, c.z, 4, c.h); let v = null; for (let k = 0; k < 40 && !v; k++) { await image(); v = [...m.gens.villages].find(([k]) => k.startsWith(c.i + ':'))?.[1]; }
+    if (!v || v.gens.length < 5) vides.push(c.building.type + ' ' + (v?.gens.length ?? 'rien')); for (const p of v?.gens || []) for (const [x, z, y] of p.trajet?.pts || [[p.x, p.z, p.y]]) if (Math.hypot(x, z) > 0.9 || y > 0.1 || (/_(gare|transports)/.test(c.building.type) && c.building.variant > 0 && z > -0.15 && z < 0.01)) dehors.push([c.building.type, x, z, y]);
+  }
+  const ruine = poses[4]; V.etat(ruine, 'ruine'); await image(); await image(); const fantomes = [...m.gens.villages.keys()].filter(k => k.startsWith(ruine.i + ':')).length;
   const raccords = m.monde.getObjectByName('raccords').geometry.attributes.position.count, avant = m.poses(), n = poses.filter(c => m.modeleDe(c.building)).length;
   const c = poses.find(c => m.modeleDe(c.building)); V.retirer(c); await image(); await image();
   const ancien = m.modeleDe({ type: 'empire_q_residentiel', variant: 2, cell: c }) ?? null; // (les autres époques restent au moteur)
-  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien };
+  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes };
 });
 await b.close(); srv.close();
-assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.equal(R.ancien, null);
+assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.equal(R.ancien, null);
 console.log('OK  modèles', JSON.stringify(R));

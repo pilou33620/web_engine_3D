@@ -135,6 +135,7 @@ modernes et la nature de près. Un jeu qui ne l'importe pas garde les dessins de
   tour des bâtiments, les trains entrent dans la gare par ses quais (`voies.js`). Au-delà d'une marche de 0,05 entre deux cases, le moteur ne relie rien.
 - **Mer :** `cell.mer = true` : le terrain dessine la case comme de l'eau, le modèle apporte sol et quais (plages, villes portuaires) ; le reste du moteur la voit en terre.
 - **Archipel :** `tracerEaux(grille)` avant `creerVille` (fleuves déviés à travers les villes, marches adoucies à 0,044), `raccorderEaux(e)` après (`src/archipel/fleuves.js`).
+- **Les gens :** `gens.js` : dans chaque quartier, à moins de 15 de la caméra, des habitants marchent, travaillent, portent, jouent, nagent… selon le métier du quartier (`METIERS`), son niveau, l'heure et la pluie ; ils vont là où le dessin laisse de la place (`solDe`). Deux appels de dessin en tout.
 - **Prise du moteur :** `e.modeles` (`modeleDe`, `rotation`, `retoucher`, `parRue`, `parGare`), lu par `Buildings.js` ; absent, rien ne change.
 - **Pour tous les jeux :** à l'époque moderne, le liseré des quartiers est un trottoir gris neutre (plus de couleur par quartier), et leurs rues ont la couleur des routes.
 
