@@ -1,7 +1,7 @@
 // Les modèles des quartiers (src/modeles) et l'eau dans les centres-villes (src/archipel/fleuves.js), depuis src/ :
 //  - sans navigateur : chaque fleuve de l'archipel entre et sort de sa ville, le terrain reste relié (une marche se monte), la mer entre dans les ports ;
 //  - dans Chromium : sur une petite île sans villes, chaque quartier moderne posé est dessiné par le modèle que dit choix.js, ses bords sont
-//    neutres, ses côtés reliés ont leur chaussée ; retiré, son modèle s'en va. Échoue à la moindre erreur.
+//    ouverts (son sol va jusqu'au bord), ses côtés reliés ont leur accès ; retiré, son modèle s'en va. Échoue à la moindre erreur.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -62,10 +62,14 @@ const R = await p.evaluate(async () => {
   }
   const ruine = poses[4]; V.etat(ruine, 'ruine'); await image(); await image(); const fantomes = [...m.gens.villages.keys()].filter(k => k.startsWith(ruine.i + ':')).length;
   const raccords = m.monde.getObjectByName('raccords').geometry.attributes.position.count, avant = m.poses(), n = poses.filter(c => m.modeleDe(c.building)).length;
+  // les bords : le sol de chaque quartier va jusqu'au bord de sa case (sauf vers l'eau d'un port ou d'une plage), et une voiture ressort d'une impasse par où elle est entrée, sans saut
+  const loin = new Map(); for (const nom of ['sols', 'raccords']) for (let S = m.monde.getObjectByName(nom).geometry.attributes.position, i = 0; i < S.count; i++) { const x = S.getX(i), z = S.getZ(i), y = S.getY(i); if (![x, y, z].every(Number.isFinite)) faux.push('sol NaN'); for (const c of poses) { const d = Math.max(...[0, 1, 2, 3, 4, 5].map(k => (x - c.x) * Math.cos(k * Math.PI / 3) + (z - c.z) * Math.sin(k * Math.PI / 3))); if (d < 0.868) loin.set(c, Math.max(loin.get(c) || 0, d)); } }
+  const courts = poses.filter(c => c !== ruine && !(loin.get(c) > 0.86) && !/plage|tourisme|dessalement/.test(m.modeleDe(c.building) || c.building.type)).map(c => c.building.type + c.building.variant); let sauts = 0, tours = 0;
+  for (const c of poses) for (const v of c.n) if (v && e.modeles.place(c, v)) { const { P } = e.vehicles.chemin(c, v, v); tours++; if (P.some((p, i) => i && Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.12) || Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) > 0.03) sauts++; }
   const c = poses.find(c => m.modeleDe(c.building)); V.retirer(c); await image(); await image();
   const ancien = m.modeleDe({ type: 'empire_q_residentiel', variant: 2, cell: c }) ?? null; // (les autres époques restent au moteur)
-  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes };
+  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes, courts, tours, sauts };
 });
 await b.close(); srv.close();
-assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.equal(R.ancien, null);
+assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.deepEqual(R.courts, []); assert(R.tours > 0); assert.equal(R.sauts, 0); assert.equal(R.ancien, null);
 console.log('OK  modèles', JSON.stringify(R));
