@@ -428,7 +428,7 @@ e.on('frame', (dt) => {
     $('#w-wind').textContent = Math.round(W.wind * 95) + ' km/h';
     $('#w-snow').textContent = Math.round(U.uSnow.value * 100) + ' %';
     $('#w-level').textContent = (W.level >= 0 ? '+' : '−') + Math.abs(Math.round(W.level * 120)) + ' cm';
-    $('#w-extra').textContent = W.rainbow > 0.2 ? 'Arc-en-ciel' : W.aurora > 0.2 ? 'Aurores' : U.uDry.value > 0.3 ? 'Sécheresse' : W.ice > 0.3 ? 'Eau gelée' : U.uWet.value > 0.3 ? 'Sol mouillé' : '—';
+    $('#w-extra').textContent = W.rainbow > 0.2 ? 'Arc-en-ciel' : W.aurora > 0.2 ? 'Aurores' : U.uDry.value > 0.06 ? 'Sécheresse' : W.ice > 0.3 ? 'Eau gelée' : U.uWet.value > 0.3 ? 'Sol mouillé' : '—';
     if (e.ambiance.speed && $('#panel-ambiance').classList.contains('on')) syncTime();
     store.set('hour', Math.round(e.ambiance.hour * 100) / 100);
   }

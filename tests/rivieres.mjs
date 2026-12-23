@@ -18,6 +18,13 @@ for (const ch of g.chains) ch.forEach((i, k) => {
 });
 for (const v of villes) for (const n of v.n) for (const [x, z, , w] of R.lits.get(n?.i) || []) if (Math.abs(Math.hypot(x - v.x, z - v.z) - 0.866) < 0.01) etroit = Math.min(etroit, w);
 for (const m of R.group.children) for (const k in m.geometry.attributes) assert(!m.geometry.attributes[k].array.some(Number.isNaN), k);
+// un fleuve traverse Paris (du sud-est au sud-ouest) : l'eau de la ville continue celle de dehors, au même point, à la même hauteur, avec le même courant
+const P = villes[0], S3 = 0.75, [, eau] = R.traverser(P, [[[0.433, S3, 0.02, 0.08], [0, 0.3, 0.045, 0.05], [-0.433, S3, 0.02, 0.08]]]), E = eau.geometry.attributes, X = E.position, nX = X.count;
+for (const [i, sens] of [[2, -1], [nX - 3, 0]]) {
+  const [x, y, z] = [X.getX(i) + P.x, X.getY(i) + P.h + 0.004, X.getZ(i) + P.z], bout = P.n.filter(n => R.lits.has(n?.i)).map(n => R.lits.get(n.i).at(sens)).reduce((a, b) => (Math.hypot(a[0] - x, a[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? a : b));
+  assert(Math.hypot(bout[0] - x, bout[1] - z) < 0.01 && Math.abs(bout[2] - y) < 0.004 && Math.abs(bout[3] - 0.08) < 0.01, 'la ville continue le fleuve : ' + [x, y, z, ...bout]);
+  assert(R.seuils.some(s => Math.abs(s[2] - E.aFlow.getX(i)) < 1e-4), 'le même courant');
+}
 const pont = g.cells[g.chains[0][5]]; pont.road = true; R.semer(); const m = new THREE.Matrix4(); let n = 0;
 for (const o of R.decor.children) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); n++; assert(g.at(m.elements[12], m.elements[14]) !== pont || Math.hypot(m.elements[12] - pont.x, m.elements[14] - pont.z) > 0.6, 'rien sous le pont'); }
 assert(joints > 150); assert(marche < 0.045, 'pas de marche : ' + marche); assert(large < 0.3); assert(etroit < 0.1, 'resserré aux portes : ' + etroit); assert(R.falls.length > 0); assert(n > 500);
