@@ -113,7 +113,7 @@ export function populateEpoque(engine, rng, epoque) {
   const prendre = pred => { const i = libres.findIndex(pred); return i >= 0 ? libres.splice(i, 1)[0] : null; };
   const contenu = CONTENUS[engine.contenu] ? engine.contenu : 'tous', Q = contenu !== 'batiments', Bat = contenu !== 'quartiers';
   const ere = EPOQUES.find(x => x.id === epoque), tout = typesDe(epoque);
-  const quartiers = Q ? tout.filter(id => genre(id) === 'quartier') : [], batiments = Bat ? tout.filter(id => !['defense', 'agents', 'quartiers'].includes(CATALOG[id].cat)) : [];
+  const quartiers = Q ? tout.filter(id => genre(id) === 'quartier' && !CATALOG[id].eau) : [] /* (pas les variantes au fil de l'eau : leur canal doit rejoindre une rivière) */, batiments = Bat ? tout.filter(id => !['defense', 'agents', 'quartiers'].includes(CATALOG[id].cat)) : [];
   const mairie = Q ? quartiers.find(id => /_q_centre$/.test(id)) : batiments.find(id => /_(hotel|chef|forum)$/.test(id)), troupes = id => /armee/.test(CATALOG[id].cat + id);
   // les ouvrages du monde vivant d'abord : ils gardent leurs cases (et celles du camp de siège autour du fort)
   const defense = routes.slice().sort((a, b) => b.length - a.length)[0];
