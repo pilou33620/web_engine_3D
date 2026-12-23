@@ -5,7 +5,7 @@
 import * as S from '../ville/simulation.js';
 import { caseIA } from '../ville/ia/urbaniste.js';
 
-const GRAINE = 5; // (une graine où l'histoire va au bout : deux quartiers pris, pirates repoussés, capitulation ; sans autre menace)
+const GRAINE = 5, ESSAIS = 20; // la première graine essayée, et combien (voir preparer)
 const TECHS_MIL = ['instruction', 'motorisation', 'marine', 'camouflage', 'blindage', 'aeronautique', 'moteurs', 'artillerie', 'radar', 'infanterie_moderne', 'defense_cotiere',
   'missiles', 'blindes_modernes', 'electronique_mil', 'destroyers', 'chasseurs_modernes', 'robotique_mil', 'robots_fantassins', 'grands_robots'];
 let carte, C;
@@ -18,7 +18,8 @@ export function charger(instantane) { m = S.charger(instantane, carte); pirates 
 // ── La préparation : 48 mois d'IA sans armée, puis le mode militaire ; Marseille et Nice s'arment ─
 const base = (i) => i.quartiers.find(q => q.type === 'militaire');
 const port = (i) => i.quartiers.find(q => q.type === 'port');
-const refus = (r, quoi) => { if (r) console.warn(`maquette militaire : ${quoi} refusé (${r})`); return r; };
+let refuses = null; // pendant une répétition : le compte des refus, au lieu de la console
+const refus = (r, quoi) => { if (r) { if (refuses != null) refuses++; else console.warn(`maquette militaire : ${quoi} refusé (${r})`); } return r; };
 /** Un quartier là où l'IA le poserait (caseIA) ; sinon sur la case possible la plus proche de la ville, reliée par une route. */
 function batir(i, type) {
   let c = caseIA(m, i, type);
@@ -41,9 +42,30 @@ function caseDefense(i, type) {
 const poser = (i, type) => refus(S.poserDefense(m, i, type, caseDefense(i, type)), `défense ${type} de ${i.nom}`);
 const recruter = (i, modeles) => { for (const k of modeles) refus(S.recruter(m, i, k), `${k} pour ${i.nom}`); };
 const libres = (i, f) => i.armee.unites.filter(u => u.ou !== 'mission' && f(u)).map(u => u.id);
-/** La carte du jeu (S.carteDepuisGrille) ; rend l'instantané du monde prêt (S.sauver). */
-export function preparer(c, graine = GRAINE) {
+/** La carte du jeu (S.carteDepuisGrille) ; rend l'instantané du monde prêt (S.sauver), à la première graine où l'histoire va au bout.
+ *  Pas de graine fixe : Math.exp, pow, sin… n'ont pas les mêmes derniers chiffres d'un navigateur à l'autre, et 48 mois d'IA suffisent
+ *  pour qu'une même graine y donne deux mondes ; la carte et les règles changent aussi. */
+export function preparer(c) {
   carte = c; C = c.cases;
+  let premier;
+  for (let g = GRAINE; g < GRAINE + ESSAIS; g++) {
+    refuses = 0; const instantane = monter(g), bon = !refuses && repeter(instantane); refuses = null;
+    if (bon) return instantane;
+    premier ??= instantane;
+  }
+  console.warn(`maquette militaire : l’histoire ne va au bout avec aucune des ${ESSAIS} graines`); return premier;
+}
+/** Joue toute l'histoire sans rendu ; vrai si elle va au bout sans refus : deux quartiers pris, les seuls pirates du scénario repoussés, capitulation. */
+function repeter(instantane) {
+  charger(instantane);
+  for (const E of ETAPES) {
+    E.faire(); S.changer(m);
+    for (let k = 0; k < E.mois; k++) { E.chaqueMois?.(k); S.avancer(m); }
+    if (refuses) return false;
+  }
+  const a = m.annales; return a.conquetes >= 2 && a.repoussees === 1 && a.capitulations === 1 && L().vassal?.de === M().id;
+}
+function monter(graine) {
   m = S.creerMonde(carte, null, graine);
   for (let k = 0; k < 48; k++) S.avancer(m);
   m.militaire = true; m = S.charger(S.sauver(m), carte); // (charger : les champs du mode militaire)
@@ -84,7 +106,7 @@ export const ETAPES = [
     faire() { refus(S.declarerGuerre(m, M(), L().id), 'guerre'); } },
   { frise: ['🕊️', 'Paix refusée'], mois: 0, garde: 6, vue: () => ({ c: [M().quartiers[0].c], d: 20, tilt: 0.55 }),
     titre: () => `Lyon propose la paix… ${reponsePaix || 'Marseille accepte'}`,
-    faire() { const B = M(); B.ia = true; reponsePaix = S.faireLaPaix(m, L(), B.id); B.ia = false; } }, // (Marseille répond comme une île de l'IA)
+    faire() { const B = M(); B.opinion = Math.max(B.opinion, 60); B.ia = true; reponsePaix = S.faireLaPaix(m, L(), B.id); B.ia = false; } }, // (Marseille répond comme une île de l'IA ; derrière son maire : sous 40 d'opinion, elle accepterait)
   { frise: ['⚓', 'Blocus'], mois: 3, vue: () => ({ c: [port(L()).c], d: 18, tilt: 0.55 }), suivre: 'Marseille',
     titre: () => 'Marseille envoie ses destroyers : blocus du port de Lyon',
     faire() { refus(S.lancerMission(m, M(), 'blocus', L().id, libres(M(), u => u.modele === 'destroyer')), 'blocus'); } },
@@ -98,7 +120,9 @@ export const ETAPES = [
     titre: () => m.annales.repoussees > pirates?.avant ? 'Nice repousse les pirates : ses batteries côtières et sa frégate ont tenu' : 'Des pirates attaquent Nice : ses batteries côtières ouvrent le feu', faire: menacePirate },
   { frise: ['🏳️', 'Capitulation'], mois: 3, vue: () => ({ c: [L().quartiers[0].c], d: 18, tilt: 0.55 }), suivre: 'Marseille',
     titre: () => L().vassal ? 'Lyon capitule devant Marseille : la paix, contre un tribut de 4 ans' : 'Lyon lance toutes ses forces sur Marseille ; Marseille marche sur le centre-ville de Lyon',
-    faire() { refus(S.lancerMission(m, L(), 'bombardement', M().id, libres(L(), () => true)), 'bombardement'); conquete(4, 9); } },
+    faire() { refus(S.lancerMission(m, L(), 'bombardement', M().id, libres(L(), () => true)), 'bombardement');
+      for (let n = libres(M(), u => u.modele === 'transport').length; n < 3; n++) recruter(M(), ['transport']); // (3 places chacun, pour 7 unités à terre : remplace les transports coulés)
+      conquete(4, 9); } },
   { frise: ['💰', 'Tribut'], mois: 2, vue: () => ({ c: [L().quartiers[0].c, M().quartiers[0].c], d: 100, tilt: 0.9 }),
     titre: () => `Lyon verse son tribut à Marseille : ${Math.round(M().finances.tribut || 0).toLocaleString('fr-FR')} € ce mois-ci`, faire() {} },
 ];
