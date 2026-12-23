@@ -115,6 +115,7 @@ joindre(BOUCLE, true, true); joindre(OUEST, true); joindre(NORD, true); joindre(
 const STATION = { q: at(-2, -2), c: BOUCLE.at(-1) }; STATION.k = cote(STATION.c, STATION.q); ROUTE.get(STATION.c).add(STATION.k); avecTram.add(lien(STATION.c, STATION.q));
 // une arête partagée : l'avenue d'un côté, le train de l'autre, à droite du train
 TRAIN.forEach((c, i) => { const v = TRAIN[(i + 1) % TRAIN.length], k = lien(c, v); if (!ROUTE.get(c)?.has(cote(c, v)) || !ROUTE.has(v)) return; const n = n6(cote(c, v)), d = [-n[1], n[0]]; ecartRoute.set(k, [d[0] * 0.17, d[1] * 0.17]); ecartTrain.set(k, [-d[0] * 0.26, -d[1] * 0.26]); });
+e.rivers.ponts = new Set([...VOIES].filter(c => fleuve.has(c.i))); e.rivers.decorSale = true;
 const estVoie = (v) => VOIES.has(v) || v === GARE, NUL = [0, 0];
 const hBord = (c, k) => { const v = c.n[k]; return v && v.h >= 0 && (estVoie(v) || v.building) ? Math.max(c.h, v.h) : c.h; };
 const hMilieu = (c) => (fleuve.has(c.i) ? c.h + PONT : c.h);

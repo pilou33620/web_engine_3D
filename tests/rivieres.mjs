@@ -1,0 +1,24 @@
+// Les rivières (src/engine/Rivers.js) sur les fleuves de l'archipel, sans navigateur : un cours continu d'une case à l'autre (même point, même hauteur,
+// même largeur), au-dessus du sol, qui descend les petites marches sans saut, resserré aux portes des villes ; ni galet ni roseau sous une route.
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { Rivers } from '../src/engine/Rivers.js';
+import { carteArchipel, ILES } from '../src/archipel/carte.js';
+import { tracerEaux, raccorderEaux } from '../src/archipel/fleuves.js';
+
+const g = carteArchipel({ terrasses: true }); tracerEaux(g);
+const e = { scene: new THREE.Scene(), q: {}, grid: g, on() {} }, R = e.rivers = new Rivers(e); raccorderEaux(e);
+const villes = ILES.filter(v => v.eaux?.fleuves).map(v => v.cell); let joints = 0, marche = 0, large = 0, etroit = 9;
+for (const ch of g.chains) ch.forEach((i, k) => {
+  const c = g.cells[i], d = g.cells[ch[k + 1]], L = R.lits.get(i); if (c.h < 0) return;
+  assert(c.river, 'case de fleuve'); assert(R.points().get(i).length > 8, 'son tracé'); if (villes.includes(c)) return;
+  for (const [n, [x, z, y, w]] of L.entries()) { assert([x, z, y, w].every(Number.isFinite)); assert(y > c.h - 0.04 && y < c.h + 0.06, 'au ras du sol'); large = Math.max(large, w); if (n) marche = Math.max(marche, Math.abs(y - L[n - 1][2])); }
+  const M = d && d.h >= 0 && R.lits.get(d.i); if (!M || villes.includes(d) || Math.abs(d.h - c.h) > 0.06 || ch.indexOf(d.i) !== k + 1 || g.chains.filter(o => o.includes(i) || o.includes(d.i)).length > 1) return;
+  const a = L.at(-1), b = M[0]; assert(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]) < 1e-6, 'deux cases se raccordent'); joints++;
+});
+for (const v of villes) for (const n of v.n) for (const [x, z, , w] of R.lits.get(n?.i) || []) if (Math.abs(Math.hypot(x - v.x, z - v.z) - 0.866) < 0.01) etroit = Math.min(etroit, w);
+for (const m of R.group.children) for (const k in m.geometry.attributes) assert(!m.geometry.attributes[k].array.some(Number.isNaN), k);
+const pont = g.cells[g.chains[0][5]]; pont.road = true; R.semer(); const m = new THREE.Matrix4(); let n = 0;
+for (const o of R.decor.children) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); n++; assert(g.at(m.elements[12], m.elements[14]) !== pont || Math.hypot(m.elements[12] - pont.x, m.elements[14] - pont.z) > 0.6, 'rien sous le pont'); }
+assert(joints > 150); assert(marche < 0.045, 'pas de marche : ' + marche); assert(large < 0.3); assert(etroit < 0.1, 'resserré aux portes : ' + etroit); assert(R.falls.length > 0); assert(n > 500);
+console.log(`OK  rivières : ${joints} raccords, plus forte pente ${marche.toFixed(3)}, demi-largeur ${large.toFixed(2)} au plus, ${etroit.toFixed(2)} aux portes des villes, ${R.falls.length} chutes, ${n} galets, roseaux et touffes`);
