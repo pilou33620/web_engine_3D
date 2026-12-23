@@ -19,7 +19,7 @@ const r = await p.evaluate(async () => {
   Q.etat(c, 'ruine'); const ruine = c.building.variant; Q.etat(c, 'friche'); const friche = c.building.variant;
   const { type } = c.building; B.remove(c); Q.batir(c, type, { duree: 0.01, niveau: 2 }); const chantier = c.building.variant;
   await attendre(1500); const apres = c.building.variant;
-  hexa.liaisons.bonus = true; hexa.liaisons.dirty = true; hexa.liaisons.update();
+  hexa.liaisons.bonus = true; hexa.liaisons.dirty = true; hexa.liaisons.attente = 0; hexa.liaisons.update(); // (attente : sans laisser passer d'images)
   hexa.ambiance.setHour(8); B.update(0, hexa.time); const pointe = B.affluence; hexa.ambiance.setHour(3); B.update(0, hexa.time); const nuit = B.affluence;
   Q.actifs.length = 0; Q.jour = 5; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
   const samedi = Q.actifs.filter(x => x.type === 'marche').length; // le marché revient tout seul le samedi à 8 h

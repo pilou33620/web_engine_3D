@@ -40,8 +40,9 @@ assert.ok(S.embargo(m, cible.id, 0), 'embargo décrété');
 assert.ok(!m.contrats.some(c => c.id === 999999), 'contrats rompus par l’embargo');
 j.tresor = Math.max(j.tresor, 20000); // (le câble se paie avant de parler à l'île)
 assert.match(S.proposer(m, { de: 0, vers: cible.id, res: 'eau', qte: 5, prix: 10, mois: 6 }).raison || '', /embargo/i, 'proposition refusée');
-// faillite
-j.tresor = -40000; S.avancer(m); assert.ok(m.faillite, 'faillite déclarée');
+// faillite : une alerte d'abord (un mois pour réagir), la faillite le mois suivant
+j.tresor = -40000; j.auBord = false; S.avancer(m); assert.ok(!m.faillite && j.auBord, 'au bord de la faillite : l’alerte');
+S.avancer(m); assert.ok(m.faillite, 'faillite déclarée');
 // les ferries : deux ports, une ligne payée une fois, l'entretien de chaque côté, deux fois plus de touristes de l'une vers l'autre
 const touristes = (avecFerry) => {
   const mf = S.creerMonde(carte, 0, 5), a = mf.iles[0], b = mf.iles[1]; a.tresor = b.tresor = 1e6;

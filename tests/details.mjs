@@ -1,6 +1,6 @@
 // Niveau de détail des bâtiments (qualité `details`, couches m.d1 et m.d2 de models.js, Buildings.detailler), sans navigateur :
 //   node tests/details.mjs            (node tests/details.mjs reference : imprime l'empreinte des modèles, à reporter dans EMPREINTE)
-// 1. Les modèles eux-mêmes ne changent pas avec les détails : mêmes triangles et mêmes sommets qu'avant leur ajout (empreinte de tout le
+// 1. Les modèles eux-mêmes ne changent pas avec les détails : mêmes triangles et mêmes sommets que l'empreinte (de tout le
 //    catalogue, quartiers modernes en mode normal et dense) ; les quartiers résidentiel, commerce, industrie et centre ont leurs deux couches.
 // 2. Sur une petite carte : en details 0, on dessine exactement les triangles des modèles posés ; en details 2, les détails des cases proches
 //    de la caméra en plus, et rien de plus quand la caméra est loin ; jamais plus de cases détaillées que la limite.
@@ -12,7 +12,7 @@ import '../src/engine/Quartiers.js';
 import '../src/engine/Specialites.js';
 import { makeRng } from '../src/engine/noise.js';
 
-const EMPREINTE = { triangles: 8404236, somme: 24583.396 }; // { triangles, somme } : mesurée avant l'ajout des détails (node tests/details.mjs reference sur la version d'avant)
+const EMPREINTE = { triangles: 9725421, somme: 29294.964 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les quartiers des époques passées refaits
 const nTri = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const neuf = (t, v) => MODELS[t](makeRng(t + v), v); // (un modèle affiché a vidé ses tableaux : Buildings._ensure)
 const tri = m => ['body', 'win', 'neon'].reduce((n, k) => n + m[k].pos.length / 9, 0) + m.parts.reduce((n, p) => n + nTri(p.geo), 0);
@@ -38,7 +38,8 @@ if (EMPREINTE && (emp.triangles !== EMPREINTE.triangles || emp.somme !== EMPREIN
 // ── 2. Sur une carte : les triangles dessinés (instances visibles des lots), caméra près d'un quartier, puis loin
 const visibles = B => { let n = 0; for (const k in B.lots) { const M = B.lots[k].mesh; M._instanceInfo.forEach((x, i) => { if (x.active && x.visible) n += M.getGeometryRangeAt(M.getGeometryIdAt(i)).count / 3; }); } return n; };
 const carte = (details, types = ['residentiel', 'commerce', 'industrie', 'centre'].map(t => 'moderne_q_' + t)) => {
-  const e = { scene: new THREE.Scene(), time: 0, grid: rectGrid(24, 24), q: { details }, camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 1000), on: () => {}, emit: () => {} };
+  const e = { scene: new THREE.Scene(), time: 0, grid: rectGrid(24, 24), q: { details }, camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 1000), on: () => {}, emit: () => {},
+    ambiance: { hour: 8 }, weather: { s: { rain: 1, snow: 0, hail: 0, storm: 0, wind: 0.4 } } }; // (heure de pointe sous la pluie : tous les passants dehors, tous les parapluies ouverts, donc rien de caché)
   const B = new Buildings(e), poses = [];
   for (let j = 0, k = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) poses.push(B.add(e.grid.cells[j * 24 + i], types[k++ % types.length], { force: true, rot: 0, animate: false }));
   const voir = (c, d) => { e.camera.position.set(c.x + d * 0.5, d * 0.6, c.z + d * 0.6); e.camera.lookAt(c.x, 0, c.z); e.camera.updateMatrixWorld(); B.update(0.016, e.time += 0.016); return { tri: visibles(B), proches: B.proches.size, liste: [...B.proches] }; };
