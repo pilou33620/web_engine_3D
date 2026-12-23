@@ -265,8 +265,8 @@ relève de la garde, cerfs dans les réserves.
 
 - **Époques passées (`QuartiersPasse.js`) :** le même dessin que les quartiers modernes : un grand sujet au milieu, sa rue en anneau, des îlots serrés
   propres à chaque quartier (`ILOTS` : maisons, échoppes, ateliers, hôtels particuliers, tentes, parcelles de culture…), aucun contour, un sol fondu dans
-  la carte ; le centre et le fort ont leur muraille, avec une porte à chaque route. Une époque de `QUARTIERS` qui a un genre d'îlots (`g`) y passe ;
-  sans `g`, elle garde son dessin d'avant. 1700 et 1750 partagent un seul « XVIIIe siècle » (`EPOQUES_CHOIX` : les époques à proposer) ; les types
+  la carte ; le centre et le fort ont leur muraille, avec une porte à chaque route. Toutes les époques passées de `QUARTIERS`
+  ont un genre d'îlots (`g`), canal, barrage et aqueduc compris. 1700 et 1750 partagent un seul « XVIIIe siècle » (`EPOQUES_CHOIX` : les époques à proposer) ; les types
   `ancien_q_…` restent, pour les jeux qui ont les deux dates. `node tests/passe.mjs [époque…]` les vérifie sans navigateur.
 - **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
   port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,
