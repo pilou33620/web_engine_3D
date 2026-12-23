@@ -41,7 +41,9 @@ assert.ok(m.iles.some(i => i.armee.unites.some(u => ['robot_fantassin', 'grand_r
 assert.ok(m.iles.filter(i => i.armee.base).length >= 8 && m.iles.some(i => i.armee.base?.niveau === 5), 'les IA bâtissent leur base jusqu’au niveau 5');
 assert.ok(m.iles.filter(i => i.armee.defenses.length).length >= 6, 'les IA posent des défenses');
 assert.ok(m.iles.every(i => i.pop > 1500 && i.quartiers.length > 5 && i.quartiers.filter(q => q.etat === 'ruine').length < i.quartiers.length / 4), 'aucune île anéantie : ' + m.iles.map(i => `${i.nom} ${i.pop}`).join(', '));
-assert.ok(combats >= 10 && ['raid', 'defense', 'menace'].every(t => missionsVues.has(t)), `des combats (${combats}) et des missions (${[...missionsVues]})`);
+assert.ok(combats >= 10 && ['defense', 'menace'].every(t => missionsVues.has(t)), `des combats (${combats}) et des missions (${[...missionsVues]})`);
+// un raid au moins en six parties de 20 ans (deux parties sur trois en ont un : une seule dépend trop du hasard)
+assert.ok([1, 2, 3, 4, 5, 6].some(s => { const n = S.creerMonde(carte, null, s, { militaire: true }); for (let k = 0; k < 240; k++) { S.avancer(n); if (n.missions.some(x => x.type === 'raid')) return true; } return false; }), 'des raids');
 assert.ok(m.journal.every(x => 'ile' in x), 'chaque nouvelle dit son île');
 // la sauvegarde se relit, et la suite est la même
 const copie = S.charger(S.sauver(m), carte);

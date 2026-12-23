@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { creerVille } from '../engine/Ville.js';
 import { makeRng } from '../engine/noise.js';
 import { Geo } from '../engine/models.js';
+import { catenaire, FILS } from '../engine/Buildings.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';
@@ -237,6 +238,15 @@ const PRIS = [...ROUTES.flatMap(r => r.pts.map(p => [p[0], p[1], r.bord])), ...t
 const grille = new Map(), cle = (x, z) => Math.floor(x) + ',' + Math.floor(z); for (const p of PRIS) (grille.get(cle(p[0], p[1])) || grille.set(cle(p[0], p[1]), []).get(cle(p[0], p[1]))).push(p);
 const prendre = (x, z, r) => { const p = [x, z, r]; (grille.get(cle(x, z)) || grille.set(cle(x, z), []).get(cle(x, z))).push(p); };
 const libre = (x, z, m) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grille.get(Math.floor(x + i) + ',' + Math.floor(z + j)) || []) if (Math.hypot(p[0] - x, p[1] - z) < p[2] + m) return false; return true; };
+// les caténaires : au bord de la voie du train, au milieu de celles des trams ; ni sur une route, ni sur un passage à niveau, ni sous la gare, ni dans les arches du pont
+{ const v = [], poses = [], loinRoutes = (x, z, m, tram) => ROUTES.every(q => (tram && q.tram) || q.pts.every(p => Math.hypot(p[0] - x, p[1] - z) > q.demi + m)) && NIVEAUX.every(N => Math.hypot(N.x - x, N.z - z) > N.d + 0.02) && RONDS.every(({ c, r, l }) => Math.abs(Math.hypot(c.x - x, c.z - z) - r) > l / 2 + m);
+  const poser = (pts, dy, k, f, place) => { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + long(pts[i - 1], pts[i])); const L = s.at(-1);
+    const lieu = (d) => { let i = 1; while (i < s.length - 1 && s[i] < d) i++; const a = pts[i - 1], b = pts[i], l = s[i] - s[i - 1] || 1, u = Math.max(0, Math.min(1, (d - s[i - 1]) / l)); return { d, p: { x: mix(a[0], b[0], u), y: mix(a[2], b[2], u) + dy, z: mix(a[1], b[1], u) }, nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l, f, haut: a[2] - a[3] }; };
+    const c = catenaire(geo, { L, lieu, poteau: place, k, deux: f > 0, centre: f > 0 }); for (const o of c.P) { prendre(o.x, o.z, 0.02); poses.push(o); } for (const q of c.v) v.push(q); };
+  poser([...trainPts, trainPts[0]], 0.024, 1, 0, (o) => { if (o.haut > 0.05 || Math.hypot(o.p.x - GARE.x, o.p.z - GARE.z) < 0.95) return null; for (const s of [1, -1]) { const x = o.p.x + o.nx * s * 0.085, z = o.p.z + o.nz * s * 0.085; if (loinRoutes(x, z, 0.03)) return { ...o, x, z, sol: o.p.y - 0.024 - o.haut }; } return null; });
+  for (const T of Object.values(TRAMS)) poser(T.ferme ? [...T.axe, T.axe[0]] : T.axe, 0.0205, 0.62, TRAM, (o) => (loinRoutes(o.p.x, o.p.z, 0.012, true) && poses.every(q => Math.hypot(q.x - o.p.x, q.z - o.p.z) > 0.3) ? { ...o, x: o.p.x, z: o.p.z, sol: o.p.y - 0.0205 } : null));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const o = new THREE.LineSegments(g, FILS); o.frustumCulled = false; pieces.add(o);
+}
 const sol = (x, z) => { const c = g.at(x, z); return c && VOIES.has(c) && !fleuve.has(c.i) ? c.h : null; };
 
 // la promenade, entre l'avenue et le train d'une même case

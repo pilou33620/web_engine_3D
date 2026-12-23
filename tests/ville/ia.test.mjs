@@ -45,6 +45,7 @@ for (const g of [1, 2, 3]) {
   assert.ok(ia.every(i => i.plan && i.voie && i.pensees?.length), 'plan, voie et pensées');
   mondes[g] = m;
 }
+if (MOIS >= 120) assert.ok(Object.values(mondes).every(m => m.iles.some(i => i.ia && i.trains.length)), 'des villes de l’ordinateur ouvrent une ligne de train');
 // les dirigeants se distinguent : le Pionnier occupe le plus de cases
 const cases = Object.fromEntries(Object.entries(parCle).map(([k, l]) => [k, l.reduce((a, b) => a + b, 0) / l.length]));
 console.log('cases occupées par dirigeant :', Object.entries(cases).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '));

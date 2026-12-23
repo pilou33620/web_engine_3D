@@ -10,7 +10,15 @@ import * as THREE from 'three';
 const { e, PLAN, etapes, dessin, lueurs, pieces, halos, VT, trains, trams, autos, NIVEAUX, at } = window.voies, O = at(0, 0), IPS = 30;
 const doux = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * t * (t * (6 * t - 15) + 10); }, mix = (a, b, t) => a + (b - a) * t;
 window.DUREE = 34;
+e.post.fx.uniforms.uPoints.value = 160; // (le flou du lointain bien lisse : le temps de calcul ne compte pas ici)
 for (const o of document.querySelectorAll('nav, .bulle-cam')) o.remove();
+
+// ── Le dessin des voies, rangé du centre vers l'extérieur : les routes poussent depuis la ville (dans l'ordre du dessin, elles surgissaient par morceaux épars)
+for (const [d, f] of [[0, etapes.route / 3], [etapes.route / 3, etapes.fin / 3]]) {
+  const A = dessin.geometry.attributes, P = A.position.array, loin = (k) => Math.hypot((P[k * 9] + P[k * 9 + 3] + P[k * 9 + 6]) / 3 - O.x, (P[k * 9 + 2] + P[k * 9 + 5] + P[k * 9 + 8]) / 3 - O.z);
+  const l = Array.from({ length: f - d }, (_, i) => [loin(d + i), d + i]).sort((a, b) => a[0] - b[0]);
+  for (const n of ['position', 'normal', 'color']) { const a = A[n].array, s = a.slice(); l.forEach(([, k], i) => { for (let j = 0; j < 9; j++) a[(d + i) * 9 + j] = s[k * 9 + j]; }); A[n].needsUpdate = true; }
+}
 
 // ── La caméra : [instant, x, z, hauteur visée, distance, inclinaison, angle], lissée d'une clé à la suivante ; un plan : ses clés
 const X = O.x, Z = O.z, TRAIN = trains[0], N = NIVEAUX.reduce((m, n) => (Math.hypot(n.x - at(0, -4).x, n.z - at(0, -4).z) < Math.hypot(m.x - at(0, -4).x, m.z - at(0, -4).z) ? n : m));
@@ -18,7 +26,7 @@ const PLANS = [
   { de: 0, cles: [[0, X + 2, Z + 3, 0.1, 27, 0.16, -0.7], [4.4, X + 1, Z, 0.1, 13, 0.42, -0.15]] },                 // l'île vierge, à l'aube
   { de: 4.4, cles: [[4.4, X + 1.8, Z, 0.1, 11.5, 0.86, 0.12], [8.8, X + 1.8, Z - 0.1, 0.1, 9.5, 0.72, 0.42]] },      // les routes se tracent
   { de: 8.8, cles: [[8.8, X + 2.6, Z + 0.2, 0.1, 6.6, 0.56, 0.5], [14.4, X + 2.4, Z - 0.6, 0.1, 6.0, 0.5, -0.25]] }, // les quartiers sortent de terre
-  { de: 14.4, cles: [[14.4, at(0, 4).x, Z + 0.1, 0.25, 3.0, 0.42, 0.55], [18, at(0, 4).x, Z, 0.35, 3.3, 0.36, 0.05]] }, // un quartier monte de niveau
+  { de: 14.4, cles: [[14.4, at(0, 4).x, Z + 0.2, 0.14, 1.5, 0.42, 0.5], [18, at(0, 4).x, Z, 0.35, 3.1, 0.36, 0.05]] }, // un quartier monte de niveau : ses habitants d'abord, de près
   { de: 18, tram: true },
   { de: 20.4, cles: [[20.4, N.x + 0.12, N.z + 0.02, 0.1, 1.75, 0.44, 0.8], [26.6, N.x + 0.08, N.z, 0.1, 1.45, 0.4, 1.0]] },             // le passage à niveau : la voiture s'arrête, le train passe, elle repart
   { de: 26.6, cles: [[26.6, X + 1.6, Z, 0.2, 6.4, 0.4, -0.35], [30, X + 1.2, Z, 0.2, 5.6, 0.36, -0.1]] },            // l'orage
@@ -39,6 +47,7 @@ function camera(t) {
 
 // ── L'état de départ : l'île, son centre-ville, et rien d'autre
 const montrer = (oui) => { for (const o of [...trains, ...trams]) for (const g of o.r.parts) g.visible = oui; for (const a of autos) a.g.visible = oui; pieces.visible = oui; };
+for (const c of e.grid.cells) if (c.river && Math.hypot(c.x - O.x - 1, c.z - O.z - 2) < 3.5) c.rail = true; // (pas de grande plante des berges devant la caméra)
 const Q = PLAN.quartiers.filter(q => q[2] !== 'centre'); for (const [r, k] of Q) e.ville.retirer(at(r, k));
 dessin.geometry.setDrawRange(0, 0); lueurs.visible = false; montrer(false); e.lights.setExtra([]);
 // l'anneau doré sous le quartier qu'on pose
@@ -77,6 +86,7 @@ let i = 0;
 window.image = (t) => {
   while (gestes[i] && gestes[i][0] <= t) gestes[i++][1]();
   const n = etapes.route; dessin.geometry.setDrawRange(0, t < 4.8 ? 0 : t < 8.4 ? Math.floor(n * doux((t - 4.8) / 3.6) / 3) * 3 : t < 14.4 ? Math.floor(mix(n, etapes.fin, doux((t - 8.4) / 4)) / 3) * 3 : Infinity);
-  heure(t); camera(t); pas(1 / IPS); return e.renderer.domElement;
+  // (à 18 s : le tram rejoint le pont avant que la caméra le cherche)
+  heure(t); if (t >= 18 && !lisseX) pas(1 / IPS); camera(t); pas(1 / IPS); return e.renderer.domElement;
 };
 window.PLANS = PLANS; window.IPS = IPS; setTimeout(() => { window.pretFilm = true; }, 1500);

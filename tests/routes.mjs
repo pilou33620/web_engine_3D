@@ -28,7 +28,7 @@ const R = await p.evaluate(() => {
     const a = Rd.versBord(c, v), r = e.vehicles.rueVers(v, c); if (!a || !r) continue;
     quartiers++; sautQ = Math.max(sautQ, Math.hypot(a.at(-1)[0] - r.at(-1)[0], a.at(-1)[1] - r.at(-1)[1]));
   }
-  e.liaisons.dirty = true; e.liaisons.update(); e.vehicles.update(0.5, 1);
+  e.liaisons.dirty = true; e.liaisons.attente = 0; e.liaisons.update(); e.vehicles.update(0.5, 1);
   // une voiture sur une case de route roule sur la chaussée, dans sa voie : son centre à moins d'une demi-largeur de l'axe (décalage à droite : W / 2)
   const dSeg = (x, z, [x0, z0], [x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
   let autos = 0, horsRoute = 0, tropLarge = 0; const W = 0.025;

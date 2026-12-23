@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url), { chromium } = require('playwrig
 const [sortie, a2, a3, a4] = process.argv.slice(2), vues = a2 === '--vues' ? a3.split(',').map(Number) : null, L = vues ? 1600 : Number(a2) || 1600, H = Math.round(L * 9 / 32) * 2, DEBIT = (Number(a3) || 4) * 1e6, DE = Number(a4) || 0;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.png': 'image/png', '.glb': 'model/gltf-binary' }, MUXER = join(dirname(require.resolve('mp4-muxer')), 'mp4-muxer.mjs');
 const PAGE = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}#app{position:fixed;inset:0}</style><div id="app"></div>
+<script>{ let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }</script>
 <script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }</script><script type="module" src="/src/demo/film.js"></script>`;
 const srv = createServer(async (q, r) => {
   const c = decodeURIComponent(q.url.split('?')[0]); if (c === '/film') { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end(PAGE); }

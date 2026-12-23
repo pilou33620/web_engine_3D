@@ -9,7 +9,7 @@ import { fileURLToPath } from 'url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const famille = process.argv[2] && process.argv[2] !== 'tout' ? process.argv[2] : '', out = process.argv[3] || '/tmp', proches = process.argv[4] !== 'non', dense = process.argv[5] === 'dense', niveau = process.argv[6] || 3;
 const RACINE = fileURLToPath(new URL('..', import.meta.url)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
-const srv = createServer(async (q, r) => { try { const f = join(RACINE, normalize(decodeURIComponent(q.url.split('?')[0]))); r.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(await readFile(f)); } catch { r.writeHead(404); r.end(); } });
+const srv = createServer(async (q, r) => { try { const f = join(RACINE, normalize(decodeURIComponent(q.url.split('?')[0]))); const d = await readFile(f); r.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); } });
 await new Promise(ok => srv.listen(0, ok));
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1100, height: 700 } });
