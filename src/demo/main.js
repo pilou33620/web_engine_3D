@@ -24,7 +24,7 @@ import { populateDemo } from '../engine/Populate.js';
 import { makeRng } from '../engine/noise.js';
 import { BIOMES } from '../engine/biomes.js';
 import { U } from '../engine/shared.js';
-import { EPOQUES, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
+import { EPOQUES, EPOQUES_CHOIX, typesDe, populateEpoque, setSaison } from '../engine/Epoques.js';
 const typesPalette = (ep) => typesDe(ep, e.contenu); // la palette suit le réglage du moteur : quartiers seuls, bâtiments seuls, ou les deux
 import { Anciens } from '../engine/Anciens.js';
 import { Liaisons, RUELLES } from '../engine/Liaisons.js';
@@ -281,11 +281,11 @@ $('#seed').value = opts.seed;
 $('#dice').addEventListener('click', () => { const w = ['ile', 'baie', 'cap', 'lagon', 'roc', 'dune', 'fjord', 'atoll', 'delta', 'mesa']; $('#seed').value = w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(Math.random() * 999); });
 seg($('#size'), [['22', 'Petite'], ['30', 'Moyenne'], ['38', 'Grande']], String(opts.radius), (v) => { opts.radius = +v; });
 seg($('#shape'), Object.entries(SHAPES), opts.shape, (v) => { opts.shape = v; });
-seg($('#epoque'), EPOQUES.map(x => [x.id, x.an]), epoque, (v) => {
+seg($('#epoque'), EPOQUES_CHOIX.map(x => [x.id, x.an]), epoque, (v) => {
   epoque = v; store.set('epoque', v); closePanels(); setMode('explore'); newMap();
   setTimeout(() => buildTray(thumbnails()), 80);
 });
-$$('#epoque button').forEach((b, i) => { b.title = EPOQUES[i].nom; });
+$$('#epoque button').forEach((b, i) => { b.title = EPOQUES_CHOIX[i].nom; });
 if ($('#contenu')) seg($('#contenu'), Object.entries(CONTENUS), e.contenu, (v) => { e.contenu = v; store.set('contenu', v); closePanels(); setMode('explore'); newMap(); setTimeout(() => buildTray(thumbnails()), 80); });
 if ($('#carte-type')) seg($('#carte-type'), [['ile', 'Île générée'], ['archipel', 'France en archipel']], ARCHIPEL ? 'archipel' : 'ile', (v) => { store.set('carte', v); if (location.search.includes('carte=')) location.replace(location.pathname); else location.reload(); }); // (on recharge : l'archipel a ses propres systèmes ; l'adresse l'emporterait sur le choix)
 seg($('#saison'), [['0', 'Hiver'], ['1', 'Printemps'], ['2', 'Été'], ['3', 'Automne']], '2', (v) => { setSaison(e, +v); setTimeout(() => buildTray(thumbnails()), 30); });

@@ -40,7 +40,7 @@ export const PALIERS = [
 ];
 export const palierDe = pop => PALIERS.filter(p => pop >= p.min).pop();
 /** Les quartiers qu'on peut bâtir de 1700 à 1816 (ceux du City Builder qui existent à ces époques ; le centre est déjà là). */
-const BATISSABLES = ['gare', 'residentiel', 'commerce', 'industrie', 'port', 'camp', 'fort', 'culte', 'campus', 'theatre', 'divertissement', 'gouvernement', 'diplomatique', 'aqueduc', 'canal', 'parc', 'reserve'];
+const BATISSABLES = ['gare', 'residentiel', 'commerce', 'industrie', 'port', 'camp', 'fort', 'culte', 'campus', 'theatre', 'divertissement', 'gouvernement', 'diplomatique', 'aqueduc', 'canal', 'parc', 'reserve', 'agricole', 'energie', 'hopital', 'securite'];
 ICONES.fort = '🏰'; ICONES.gare = '🚂';
 const NOM = id => QUARTIERS.find(q => q.id === id).nom;
 const CAMPS = { roi: { nom: 'Royaume de France', couleur: '#2f5fa8' }, esp: { nom: 'Couronne d’Espagne', couleur: '#c0392b' } };
@@ -129,8 +129,8 @@ const DECORS = [];
 // ── Le rendu : quartiers selon l'époque et l'affichage mixte ────────────
 let ep = EPOQUES.find(x => x.an === P.get('an'))?.id || 'ancien', loin = false;
 const typeDe = id => `${ep}_q_${id}`;
-/** Le type posé pour ce quartier : les manufactures au fil de l'eau si une rivière la borde (et que l'époque en a), sinon le type de base. */
-const typeQ = q => q.id === 'industrie' && riviereA(q.cell) && CATALOG[typeDe('industrie') + '_eau'] ? typeDe('industrie') + '_eau' : typeDe(q.id);
+/** Le type posé pour ce quartier : sa variante au fil de l'eau (manufactures, moulins) si une rivière la borde (et que l'époque en a), sinon le type de base. */
+const typeQ = q => CATALOG[typeDe(q.id) + '_eau'] && riviereA(q.cell) ? typeDe(q.id) + '_eau' : typeDe(q.id);
 const etatDe = q => q.etat === 'niveau' ? 'niveau' + q.niveau : q.etat;
 const visible = (v, q) => !loin || q.id === 'centre';
 function poserQuartier(v, q, animer = false) {

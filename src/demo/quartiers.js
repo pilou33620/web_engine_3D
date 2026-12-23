@@ -12,7 +12,7 @@ import { Ambiance } from '../engine/Ambiance.js';
 import { Weather } from '../engine/Weather.js';
 import { Particles } from '../engine/Particles.js';
 import { LightPools } from '../engine/Lights.js';
-import { EPOQUES, setSaison } from '../engine/Epoques.js';
+import { EPOQUES_CHOIX as EPOQUES, setSaison } from '../engine/Epoques.js';
 import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
 import { STYLE } from '../engine/models.js';
@@ -67,7 +67,7 @@ const calque = $('#noms'), noms = [], poses = [];
 EPOQUES.forEach((ep, j) => QUARTIERS.forEach((q, i) => {
   const c = caseDe(i, j), id = `${ep.id}_q_${q.id}`;
   if (!specDe(q, ep.id)) return;
-  if (e.buildings.add(c, id, { animate: false, variant: 0, rot: 0 })) poses.push(id);
+  if (e.buildings.add(c, id, { animate: false, variant: 0, rot: q.cote && ep.id !== 'moderne' ? Math.PI / 6 : 0 })) poses.push(id); // (un port passé est dessiné pour avoir la mer sur un côté de la case)
   const el = document.createElement('div'); el.className = 'nom'; el.textContent = CATALOG[id].name; el.style.borderColor = '#' + q.couleur.toString(16).padStart(6, '0');
   el.onclick = () => e.rig.focus(c.x, c.z, 6); calque.appendChild(el); noms.push({ el, c });
 }));
@@ -82,7 +82,7 @@ EPOQUES.forEach((ep, j) => {
     if (i % 3 === 0 && j < EPOQUES.length - 1 && ici[i] && specDe(q, EPOQUES[j + 1].id)) route(grid.cells[(r + 1) * L + MARGE + i * PAS + 1], ep.id, 'chevron');
   });
 });
-e.buildings.add(grid.cells[(MARGE + 5 * PAS + 1) * L], 'maquette_rail', { animate: false, variant: 0, rot: 0 });
+e.buildings.add(grid.cells[(MARGE + (EPOQUES.length - 2) * PAS + 1) * L], 'maquette_rail', { animate: false, variant: 0, rot: 0 });
 
 EPOQUES.forEach((ep, j) => { const c = caseDe(0, j), el = document.createElement('div'); el.className = 'nom ere'; el.textContent = `${ep.an} · ${ep.nom}`; calque.appendChild(el); noms.push({ el, c, dx: -2.2 }); });
 QUARTIERS.forEach((q, i) => { const c = caseDe(i, 0), el = document.createElement('div'); el.className = 'nom titre'; el.textContent = q.nom; calque.appendChild(el); noms.push({ el, c, dz: -1.6 }); });

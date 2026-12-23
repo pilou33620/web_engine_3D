@@ -230,7 +230,7 @@ new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'b
 - La démo : `?contenu=quartiers|batiments|tous` ou le champ « Contenu » du panneau Carte (quartiers par défaut). `node tests/contenu.mjs` vérifie les trois réglages.
 
 ## Époques
-La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),
+La démo propose six époques, 1700 et 1750 réunies (panneau « Carte », ou `index.html?epoque=empire`) : `gaulois`, `romain`, `ancien` (1700), `lumieres` (1750),
 `empire` (1789), `industrie` (1816) et `moderne` (les bâtiments du moteur). Les époques modernes de web_engine (1900 → 2035) ne sont pas reprises.
 
 - **Bâtiments (`Epoques.js`) :** les 71 bâtiments de 1700 à 1816 dans le style de chaque époque, leur version incendiée, leur armée, les quatre agents,
@@ -253,7 +253,7 @@ La démo propose sept époques (panneau « Carte », ou `index.html?epoque=empir
   et, si `e.anciens = e.add(new Anciens(e))` existe, son monde vivant ; `e.anciens.evenement('incendie', cell)` ; `setSaison(e, 0)`.
 
 ## Quartiers à la Civilization VI (`Quartiers.js`)
-Dix-neuf quartiers, chacun dans le style de son époque (de la Gaule à l'époque moderne) : 120 en tout, une case chacun. Un quartier rassemble,
+Les quartiers, chacun dans le style de son époque (de la Gaule à l'époque moderne), une case chacun. Un quartier rassemble,
 en miniature, des bâtiments déjà dessinés par le moteur (`incruster(m, modèle, x, z, échelle, rot)` : corps, fenêtres, pièces animées, fumées),
 sur un sol bordé de la couleur du quartier, avec ce qu'il a en propre (canal à écluse, barrage, piste et avions, stade, bassins et toboggans,
 gradins, arcades d'aqueduc, ballons des aérostiers, fusée sur son pas de tir…).
@@ -263,6 +263,11 @@ habillés selon l'époque, charrettes, carrosses, voitures et camions sur les ru
 bateau qui passe l'écluse, avion qui roule sur la piste, joueurs au stade, nageurs dans les bassins, manège qui tourne, rondes de soldats,
 relève de la garde, cerfs dans les réserves.
 
+- **Époques passées (`QuartiersPasse.js`) :** le même dessin que les quartiers modernes : un grand sujet au milieu, sa rue en anneau, des îlots serrés
+  propres à chaque quartier (`ILOTS` : maisons, échoppes, ateliers, hôtels particuliers, tentes, parcelles de culture…), aucun contour, un sol fondu dans
+  la carte ; le centre et le fort ont leur muraille, avec une porte à chaque route. Une époque de `QUARTIERS` qui a un genre d'îlots (`g`) y passe ;
+  sans `g`, elle garde son dessin d'avant. 1700 et 1750 partagent un seul « XVIIIe siècle » (`EPOQUES_CHOIX` : les époques à proposer) ; les types
+  `ancien_q_…` restent, pour les jeux qui ont les deux dates. `node tests/passe.mjs [époque…]` les vérifie sans navigateur.
 - **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
   port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,
   canal, barrage, réserve naturelle, parc aquatique.
@@ -272,7 +277,7 @@ relève de la garde, cerfs dans les réserves.
 - **Dans un jeu :** `e.buildings.add(cell, 'empire_q_campus')` (`${époque}_q_${quartier}`, catégorie « Quartiers » du catalogue) ;
   `quartiersDe('romain')` liste les types d'une époque ; `QUARTIERS` donne les compositions. La capitale de démo ne les pose pas.
 - **Maquette :** `quartiers.html` (une ligne par époque, une colonne par quartier ; étiquettes cliquables, jour / nuit) ; les quartiers y sont reliés par des routes de leur époque (`liaison()`), et une voie ferrée (double voie, deux trains) passe entre la révolution industrielle et l’époque moderne. Gens, véhicules, trains, arbres et lumières y sont à l’échelle des bâtiments en miniature (`MOB`). Des petits bâtiments de remplissage (`maisonnette()`, entrepôts dans les zones industrielles et les camps) bordent les rues en rangées alignées (deux rangées quand il y a la place), aux teintes voisines ; au moderne, ce sont de petits immeubles à toit plat. Les quartiers à moulins à eau (ateliers, manufactures) ont une rivière où se posent les biefs. Pas de bâtiment au milieu : les rues se croisent en un carrefour décalé et le bâtiment principal prend un des six secteurs. Seuls le centre-ville et le résidentiel sont denses (deux rangs) ; ailleurs un rang troué et planté laisse voir le monument, qui garde une place autour de lui. Les décors réservent leur zone (`ZONES`) et on remplit autour ; `v` ajoute des rues (quais du canal), `vert` plante des arbres au lieu de maisons. 1700 : tuiles brunes et colombages ; 1750 : ardoise et rues plantées. Les fumées des miniatures utilisent les particules `*_q`, à leur échelle.
-  `node tests/quartiers.mjs [dossier des captures] [vues]` l'ouvre dans Chromium et vérifie que les 120 quartiers sont posés.
+  `node tests/quartiers.mjs [dossier des captures] [vues]` l'ouvre dans Chromium et vérifie que tous les quartiers sont posés.
 
 ## Liaisons entre cases voisines (`Liaisons.js`)
 Des cases voisines de même famille, de même époque et à la même hauteur sont raccordées en un seul ensemble, à toutes les époques.

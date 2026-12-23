@@ -45,7 +45,7 @@ for (const ep of eres) {
     if (!vu) continue;
     await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/${ep}-${quoi}.png` });
   }
-  const attendu = { gaulois: 14, romain: 17, ancien: 17, lumieres: 17, empire: 18, industrie: 18, moderne: 10 }[ep]; // les quartiers de l'époque (la ville n'est faite que d'eux)
+  const attendu = { gaulois: 16, romain: 19, ancien: 22, lumieres: 22, empire: 22, industrie: 21, moderne: 10 }[ep]; // les quartiers de l'époque (la ville n'est faite que d'eux)
   const vivant = ep === 'moderne' ? n.tours + n.forts + n.flottes + n.agents === 0 : n.tours === 4 && n.ennemis === 4 && (/gaul|rom/.test(ep) ? n.remparts === 1 && n.forts === 1 && n.agents === 4 && n.pieces > 60 /* bâtiments redessinés ici, avec leurs animations */ && n.missions === 12 : (n.forts === 1 && n.flottes >= 1 && n.agents === 4 && n.evts === 6 && n.maillages > 20 && (n.pieces > 150) /* 1700 à 1816 : bâtiments redessinés ici (Empire.js), avec leurs propres animations au lieu de la vie des quartiers de web_engine */ && n.marine === 4 && n.missions === 12));
   const ok = !errs.length && n.types >= attendu - 2 && vivant && n.pylones === 0; // (plus de bâtiments seuls : ni raccords entre eux, ni lignes électriques)
   if (!ok) echec = 1;

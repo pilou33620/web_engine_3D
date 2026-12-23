@@ -12,12 +12,14 @@ import { REFAITS, ruine, troupesDe } from './Empire.js';
 export const EPOQUES = [
   { id: 'gaulois', an: '−52', nom: 'Gaule' },
   { id: 'romain', an: '50', nom: 'Rome' },
-  { id: 'ancien', an: '1700', nom: 'Ancien Régime', palier: 1 },
-  { id: 'lumieres', an: '1750', nom: 'Siècle des Lumières', palier: 2 },
+  { id: 'ancien', an: '1700', nom: 'Ancien Régime', palier: 1, fusion: 'lumieres' }, // (fusion : mêmes quartiers que 1750, plus proposée au choix ; ses types restent pour les jeux et les sauvegardes qui ont les deux dates)
+  { id: 'lumieres', an: '1750', nom: 'XVIIIe siècle', palier: 2 },
   { id: 'empire', an: '1789', nom: 'Révolution et Empire', palier: 3 },
   { id: 'industrie', an: '1816', nom: 'Révolution industrielle', palier: 5 },
   { id: 'moderne', an: '2000', nom: 'Moderne' },
 ];
+/** Les époques à proposer au choix : 1700 et 1750 n'en font plus qu'une. */
+export const EPOQUES_CHOIX = EPOQUES.filter(x => !x.fusion);
 /** Les types du catalogue d'une époque. */
 export const typesDe = (epoque, contenu = 'tous') => Object.keys(CATALOG).filter(id => (CATALOG[id].epoque || 'moderne') === epoque && !CATALOG[id].hidden && accepte(contenu, id)); // contenu : 'quartiers', 'batiments' ou 'tous'
 
