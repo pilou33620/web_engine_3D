@@ -8,6 +8,9 @@ import { creerVille } from '../engine/Ville.js';
 import { makeRng } from '../engine/noise.js';
 import { Geo } from '../engine/models.js';
 import { rueDe, vehicule, gens, taille } from '../engine/Quartiers.js';
+import { catenaire, FILS } from '../engine/Buildings.js';
+import { modeleUnite } from '../engine/ModelesMilitaires.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KIT } from '../engine/Empire.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
@@ -27,7 +30,8 @@ const at = (r, k) => g.at(O.x + k * R3, O.z + r * 1.5);
 
 // ── Le plan : [rangée, demi-case, quartier, niveau], le centre-ville d'abord
 const VILLES = {
-  moderne: [[0, 0, 'centre', 3], [0, -2, 'commerce', 3], [-1, -1, 'residentiel', 2], [1, -1, 'residentiel', 3], [1, -3, 'theatre', 2], [2, -2, 'residentiel', 1], [2, 0, 'parc', 2]],
+  moderne: [[0, 0, 'centre', 3], [0, -2, 'commerce', 3], [-1, -1, 'residentiel', 2], [1, -1, 'residentiel', 3], [1, -3, 'theatre', 2], [2, -2, 'residentiel', 1], [2, 0, 'parc', 2],
+    [-3, 1, 'militaire', 1], [-1, 1, 'militaire', 2], [-2, 0, 'militaire', 3]], // (l'armée moderne : ses trois niveaux côte à côte)
   gaulois: [[-2, -6, 'centre', 3], [-2, -4, 'residentiel', 2], [-3, -5, 'culte', 3], [-1, -5, 'agricole', 3], [-1, -7, 'commerce', 2]],
   romain: [[-8, 2, 'centre', 3], [-7, 1, 'residentiel', 3], [-7, 3, 'commerce', 3], [-8, 4, 'divertissement', 3], [-9, 1, 'agricole', 3], [-9, 3, 'culte', 3], [-8, 0, 'aqueduc', 3]],
   lumieres: [[-3, 5, 'centre', 3], [-4, 4, 'culte', 3], [-4, 6, 'residentiel', 3], [-3, 7, 'gouvernement', 3], [-2, 6, 'commerce', 3], [-2, 4, 'residentiel', 2], [-3, 3, 'agricole', 3]],
@@ -43,7 +47,7 @@ const RAIL = [[1, 13], [1, 11], [2, 10], [3, 9], [4, 8], [5, 7], [5, 5], [5, 3],
 for (const c of RAIL) { c.reserve = true; c.rail = true; }
 for (const c of ROUTE) { c.reserve = true; c.road = true; } // (dessinées ici ; road : les quartiers ouvrent leur accès de ce côté)
 
-const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7)].some(o => Math.hypot(c.x - o.x, c.z - o.z) < 2)); // (la route des navires : ni corail ni bouée)
+const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7), at(8, -8)].some(o => Math.hypot(c.x - o.x, c.z - o.z) < 2)); // (la route des navires : ni corail ni bouée)
 for (const c of PASSE) c.reserve = true;
 
 const e = window.hexa = creerVille(document.getElementById('app'), g, { quality: P.get('qualite') || (matchMedia('(pointer: coarse)').matches ? 'moyenne' : 'haute'), graine: 'epoques' });
@@ -98,11 +102,16 @@ const ENTRE = 0.058, ligne = (() => {
   }
   return V;
 })();
+const voieDe = (s) => { const { L, T, Y } = ligne; return { curve: new THREE.CatmullRomCurve3(L.map((p, i) => new THREE.Vector3(p.x - T[i].z * s * ENTRE, Y[i] + 0.012, p.z + T[i].x * s * ENTRE))) }; };
+const VOIES = [voieDe(1), voieDe(-1)]; // (la vapeur, l'électrique)
+{ // la caténaire du train électrique : ses poteaux au bord du ballast, ou sur le parapet du viaduc
+  const { curve } = VOIES[1], L = curve.getLength(), lieu = (d) => { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), l = Math.hypot(t.x, t.z); return { d, p, nx: -t.z / l, nz: t.x / l, f: 0 }; };
+  const f = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(catenaire(geo, { L, lieu, poteau: (o) => ({ ...o, x: o.p.x - o.nx * 0.078, z: o.p.z - o.nz * 0.078, sol: o.p.y - 0.012 }) }).v, 3)), fils = new THREE.LineSegments(f, FILS); fils.frustumCulled = false; e.scene.add(fils);
+}
 const chemins = new THREE.Mesh(geo.build(), e.buildings.bodyMat); chemins.castShadow = chemins.receiveShadow = true; chemins.frustumCulled = false; e.scene.add(chemins);
 
 // ── Ce qui roule : les trains (Vehicles), une voie chacun, et les convois de chaque époque, à droite de leur chemin
-const voieDe = (s) => { const { L, T, Y } = ligne; return { curve: new THREE.CatmullRomCurve3(L.map((p, i) => new THREE.Vector3(p.x - T[i].z * s * ENTRE, Y[i] + 0.012, p.z + T[i].x * s * ENTRE))) }; };
-const vapeur = e.vehicles.addTrain(voieDe(1), 4, 'vapeur'), rapide = e.vehicles.addTrain(voieDe(-1), 4, 'voyageurs'); vapeur.u = 0.12; rapide.u = 0.75; rapide.dir = -1; for (const w of vapeur.parts) w.scale.setScalar(0.62);
+const vapeur = e.vehicles.addTrain(VOIES[0], 4, 'vapeur'), rapide = e.vehicles.addTrain(VOIES[1], 4, 'voyageurs'); vapeur.u = 0.12; rapide.u = 0.75; rapide.dir = -1; for (const w of vapeur.parts) w.scale.setScalar(0.62);
 const mobiles = [], _p = new THREE.Vector3(), _q = new THREE.Vector3();
 /** Une figurine qui va et vient sur un chemin : d, sa place de départ (en part du trajet aller-retour) ; v : sa vitesse ; o : son écart au milieu de sa file. */
 function mobile(k, geom, d, v, o = 0) { const V = CHEMINS[k].voie, m = new THREE.Mesh(geom, e.buildings.bodyMat); m.castShadow = true; e.scene.add(m); mobiles.push({ V, m, d, v, o, l: V.L.reduce((s, p, i) => (i ? s + p.distanceTo(V.L[i - 1]) : 0), 0) }); return m; }
@@ -111,18 +120,25 @@ KIT.style('gaulois'); troupe(0, grand(i => vehicule('gaulois', i)), 3, 0.05, 0.0
 KIT.style('romain'); troupe(5, petit(() => KIT.centurie(9)), 7, 0.1, 0.035); troupe(5, grand(i => vehicule('romain', i)), 3, 0.42, 0.05); troupe(5, grand(i => gens('romain', i)), 5, 0.75, 0.03, 0.006);
 KIT.style('lumieres'); troupe(4, grand(i => vehicule('lumieres', 1)), 4, 0.1, 0.08); troupe(4, petit(() => KIT.cavalier(0x7a3a3a)), 4, 0.5, 0.1); troupe(4, grand(i => gens('lumieres', i)), 5, 0.72, 0.03, 0.006);
 KIT.style('empire'); troupe(3, petit(() => KIT.peloton(6)), 8, 0.08, 0.035); troupe(3, petit(() => KIT.cavalier()), 6, 0.42, 0.1); troupe(3, petit(() => KIT.canon()), 3, 0.62, 0.04); troupe(3, grand(i => vehicule('empire', i)), 4, 0.78, 0.06);
-for (const k of [1, 2]) for (let i = 0; i < 9; i++) mobile(k, grand(() => vehicule('moderne', i))(i), i / 9 + rng() * 0.05, 0.2);
+for (let i = 0; i < 9; i++) mobile(2, grand(() => vehicule('moderne', i))(i), i / 9 + rng() * 0.05, 0.2);
+// l'armée moderne en marche, vers la ville du XVIIIe siècle : blindés, sections, camions ; ses chasseurs passent au-dessus de l'île
+const unite = (id, s, ...ou) => { const G = mergeGeometries(modeleUnite(id, 0x5f7046).parts.map(q => q.geo.clone().translate(...q.pivot))).scale(s, s, s); return ou.length ? mergeGeometries(ou.map(([x, z]) => G.clone().translate(x, 0, z))) : G; };
+const blinde = unite('blinde_moderne', 0.4), section = unite('fantassin_moderne', 0.42, ...[-1, 0, 1].flatMap(z => [[-0.02, z * 0.05], [0.02, z * 0.05]]));
+troupe(1, () => blinde, 5, 0.06, 0.06); troupe(1, () => section, 6, 0.32, 0.04); troupe(1, grand(() => vehicule('moderne', 1)), 3, 0.6, 0.08); troupe(1, () => blinde, 4, 0.8, 0.06);
+const chasseurs = [[0, 0], [-0.32, -0.3], [0.32, -0.3]].map(([x, z]) => { const m = new THREE.Mesh(unite('chasseur_moderne', 0.75), e.buildings.bodyMat); m.castShadow = true; e.scene.add(m); return { m, x, z }; });
 // ── La flotte : la galère et la frégate, le vaisseau, le vapeur et le cargo font le tour de l'eau
 const navire = (genre, s) => { KIT.style(genre === 'galere' ? 'romain' : 'empire'); return new THREE.Mesh(taille(KIT.navire(genre), s), e.buildings.bodyMat); }, MERS = [
   { c: at(-6, -4), r: 1.35, n: ['galere', 'galere', 'galere'] },                       // la baie, devant Rome
+  { c: at(8, -8), r: 1.4, n: ['destroyer', 'fregate'], u: true },                      // la marine moderne, au sud
   { c: at(7, 7), r: 1.62, n: ['fregate', 'vaisseau', 'vapeur', 'corvette', 'flute'] }, // autour de l'îlot, au large de la voie ferrée
-], flotte = MERS.flatMap(M => M.n.map((genre, i) => { const m = navire(genre, 1.7); m.castShadow = true; e.scene.add(m); return { M, m, ph: i / M.n.length * 6.283 }; }));
+], flotte = MERS.flatMap(M => M.n.map((genre, i) => { const m = M.u ? new THREE.Mesh(unite(genre, 0.62), e.buildings.bodyMat) : navire(genre, 1.7); m.castShadow = true; e.scene.add(m); return { M, m, ph: i / M.n.length * 6.283 }; }));
 e.vehicles.addBalloon(at(-3, 5).x, at(-3, 5).z, 2.6);
 e.systems.push({ update(dt, t) {
   for (const b of mobiles) {
     const { V, m } = b, u = ((b.d + b.v * t / (2 * b.l)) % 1) * 2, s = u < 1 ? 1 : -1, x = (u < 1 ? u : 2 - u) * V.n, i = Math.min(V.n - 1, Math.floor(x)), f = x - i, o = s * (LARGE / 2 + b.o), T = V.T[i];
     m.position.lerpVectors(V.L[i], V.L[i + 1], f); m.position.x -= T.z * o; m.position.z += T.x * o; m.position.y = V.Y[i] + (V.Y[i + 1] - V.Y[i]) * f + 0.003; m.rotation.y = Math.atan2(T.x * s, T.z * s);
   }
+  for (const { m, x, z } of chasseurs) { const a = 0.16 * t + z / 6, r = 6 + x; m.position.set(O.x + 2 + Math.cos(a) * r, O.h + 2.1, O.z - 3 + Math.sin(a) * r); m.rotation.set(0, -a, 0.35, 'YXZ'); } // (en formation, inclinés dans le virage)
   for (const { M, m, ph } of flotte) {
     const a = ph + t * 0.05, dx = -Math.sin(a), dz = Math.cos(a);
     m.position.set(M.c.x + Math.cos(a) * M.r, (e.waterLevel || 0) + 0.012 + Math.sin(t * 1.1 + ph) * 0.008, M.c.z + Math.sin(a) * M.r); m.rotation.set(Math.sin(t * 0.9 + ph) * 0.03, Math.atan2(dx, dz), Math.sin(t * 0.7 + ph) * 0.04);
@@ -133,12 +149,12 @@ e.systems.push({ update(dt, t) {
 // ── Les vues : [heure, x, z (demi-cases et rangées), hauteur visée, distance, inclinaison, angle]
 const VUES = {
   ile: [9.5, 2.5, -2, 0.1, 22.5, 0.06, -0.5], aube: [7.3, 3, -1, 0.1, 20, -0.12, 0.3], centre: [10, 3, -1, 0.1, 9.5, 0.4, 0.35],
-  gaulois: [10, -5, -2, 0.1, 4.6, 0.5, 0.4], romain: [10.5, 2, -7.9, 0.1, 5.2, 0.5, 0.25], lumieres: [10, 5, -3, 0.1, 5.2, 0.5, -0.2], empire: [10.5, 5, 3, 0.1, 5.2, 0.5, 0.3], industrie: [11, 11, -1, 0.1, 5.2, 0.5, -0.35], moderne: [10, -1, 0.6, 0.15, 5.2, 0.48, 0.3],
+  gaulois: [10, -5, -2, 0.1, 4.6, 0.5, 0.4], romain: [10.5, 2, -7.9, 0.1, 5.2, 0.5, 0.25], lumieres: [10, 5, -3, 0.1, 5.2, 0.5, -0.2], empire: [10.5, 5, 3, 0.1, 5.2, 0.5, 0.3], industrie: [11, 11, -1, 0.1, 5.2, 0.5, -0.35], moderne: [10, -1, 0.6, 0.15, 5.2, 0.48, 0.3], base: [10, 0.8, -1.75, 0.1, 6, 0.62, 0],
   soir: [18.2, 4, -1, 0.15, 12, 0.12, -0.35], nuit: [20.6, 3, -1.5, 0.15, 15, 0.2, 0.25],
 };
 // ── La caméra : elle glisse vers un lieu, ou suit ce qui bouge ; un déplacement à la main la libère
-const SUIVIS = { vapeur: [() => vapeur.parts[1], 3], rapide: [() => rapide.parts[1], 3], galere: [() => flotte[1].m, 4], fregate: [() => flotte[3].m, 4.5], legion: [() => mobiles.find(b => b.V === CHEMINS[5].voie).m, 1.15], armee: [() => mobiles.find(b => b.V === CHEMINS[3].voie).m, 1.3] };
-const pres = (o) => _p.copy(o.position).setY(O.h + 0.16); // (au-dessus du sol : sinon la caméra se relève, croyant sa cible cachée)
+const SUIVIS = { vapeur: [() => vapeur.parts[1], 3], rapide: [() => rapide.parts[1], 3], galere: [() => flotte[1].m, 4], fregate: [() => flotte.find(f => f.M === MERS[2]).m, 4.5], marine: [() => flotte[3].m, 4], blindes: [() => mobiles.find(b => b.V === CHEMINS[1].voie).m, 1.3], chasseurs: [() => chasseurs[0].m, 2.6], legion: [() => mobiles.find(b => b.V === CHEMINS[5].voie).m, 1.15], armee: [() => mobiles.find(b => b.V === CHEMINS[3].voie).m, 1.3] };
+const pres = (o) => _p.copy(o.position).setY(Math.max(o.position.y, O.h + 0.16)); // (au-dessus du sol : sinon la caméra se relève, croyant sa cible cachée)
 const R = e.rig; R.maxDist = 60; R.minDist = 1.4;
 let but = null, reste = 0; const choisi = (nom) => { for (const x of document.querySelectorAll('[data-vue], [data-suivre]')) x.setAttribute('aria-pressed', (x.dataset.vue || x.dataset.suivre) === nom); };
 e.systems.push({ update(_s, _t, dt) {

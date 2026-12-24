@@ -30,8 +30,13 @@ const r = await p.evaluate(async () => {
 await p.screenshot({ path: `${out}/conquete-carte.png`, timeout: 180000 });
 r.pres = await p.evaluate(async () => { conquete.ouvrir(conquete.villes[0]); await new Promise(f => setTimeout(f, 2500)); return !conquete.loin && conquete.villes[0].quartiers.every(q => q.cell.building); });
 r.train = await p.evaluate(async () => { document.querySelector('#epoques button:last-child').click(); await new Promise(f => setTimeout(f, 1500)); return hexa.rails.lines.length === 1 && hexa.vehicles.trains.length === 1; }); // 1816 : le chemin de fer
+r.loco = await p.evaluate(() => { // la locomotive à vapeur avance toujours vers son avant, ses voitures derrière elle, avant et après chaque terminus
+  const V = hexa.vehicles, tr = V.trains[0], L = tr.parts[0], pas = (s) => { for (let i = 0; i < s * 20; i++) V.update(0.05, 0); }, sens = new Set();
+  const droit = () => { sens.add(tr.dir); tr.wait = 0; const o = L.position.clone(); pas(0.1); const a = L.rotation.y, av = (v) => v.x * Math.sin(a) + v.z * Math.cos(a), pres = tr.parts[tr.dir > 0 ? 1 : tr.parts.length - 1]; return av(L.position.clone().sub(o)) > 0.03 && av(pres.position.clone().sub(L.position)) < -0.1; };
+  tr.dir = 1; tr.u = 0.7; const ok = [droit()]; tr.u = 0.9999; pas(7); ok.push(droit()); tr.u = (tr.parts.length - 1) * 0.235 / tr.L + 1e-4; pas(7); ok.push(droit()); return ok.every(Boolean) && sens.size === 2;
+});
 await p.screenshot({ path: `${out}/conquete-1816.png`, timeout: 180000 });
-const ok = r.moulins === 'ancien_q_industrie,ancien_q_industrie_eau' && r.train && !errs.length && r.quartiers[0] >= 5 && r.forts && r.paliers === '2,4,6,8' && r.chantier && r.bati && r.loin && r.pres;
+const ok = r.moulins === 'ancien_q_industrie,ancien_q_industrie_eau' && r.train && r.loco && !errs.length && r.quartiers[0] >= 5 && r.forts && r.paliers === '2,4,6,8' && r.chantier && r.bati && r.loin && r.pres;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'conquête', JSON.stringify(r), errs.slice(0, 3).join(' | '));
 await b.close();
 process.exit(ok ? 0 : 1);

@@ -26,8 +26,8 @@
 <body><div id="app"></div>
 <div id="attente" role="status"><div><b>La carte des époques</b><p id="etat">L’île se construit…</p></div></div>
 <nav aria-label="La carte">
-  <div><span>Voir</span><button data-vue="ile">Toute l’île</button><button data-vue="gaulois">Gaule</button><button data-vue="romain">Rome</button><button data-vue="lumieres">XVIIIe siècle</button><button data-vue="empire">1789</button><button data-vue="industrie">1816</button><button data-vue="moderne">Moderne</button></div>
-  <div><span>Suivre</span><button data-suivre="vapeur">Train à vapeur</button><button data-suivre="rapide">Train électrique</button><button data-suivre="galere">Galère</button><button data-suivre="fregate">Frégate</button><button data-suivre="legion">Légion</button><button data-suivre="armee">Grenadiers</button></div>
+  <div><span>Voir</span><button data-vue="ile">Toute l’île</button><button data-vue="gaulois">Gaule</button><button data-vue="romain">Rome</button><button data-vue="lumieres">XVIIIe siècle</button><button data-vue="empire">1789</button><button data-vue="industrie">1816</button><button data-vue="moderne">Moderne</button><button data-vue="base">Armée moderne</button></div>
+  <div><span>Suivre</span><button data-suivre="vapeur">Train à vapeur</button><button data-suivre="rapide">Train électrique</button><button data-suivre="galere">Galère</button><button data-suivre="fregate">Frégate</button><button data-suivre="legion">Légion</button><button data-suivre="armee">Grenadiers</button><button data-suivre="blindes">Blindés</button><button data-suivre="chasseurs">Chasseurs</button><button data-suivre="marine">Destroyer</button></div>
   <div><span id="lh">Heure</span><input id="heure" type="range" min="0" max="24" step="0.1" value="9.5" aria-labelledby="lh"><button id="passe" aria-pressed="false">Le temps passe</button></div>
 </nav>
 <script>addEventListener('error', () => { const t = document.getElementById('etat'); if (t) t.textContent = 'La carte ne s’affiche pas : ton navigateur doit accepter la 3D (WebGL 2).'; });</script>

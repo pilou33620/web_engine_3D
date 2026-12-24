@@ -8,7 +8,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 - Ouvrir `index.html` via un petit serveur local (ex. `python3 -m http.server`) — le fichier `js/hexa.js` est déjà construit.
 - Reconstruire après modification : `npm install` puis `npm run build` (`js/hexa.js` et `js/quartiers.js`).
 - Maquette des quartiers à la Civilization VI de chaque époque : `quartiers.html`.
-- Carte des époques : `carte_epoques.html` (`?vue=`, `?qualite=`), après `npm install` — l’île du film de démarrage, une petite ville par époque (Gaule, Rome, XVIIIe, 1789, 1816, moderne), vivante : deux trains, les convois de chaque époque, une flotte, à suivre à la caméra.
+- Carte des époques : `carte_epoques.html` (`?vue=`, `?qualite=`), après `npm install` — l’île du film de démarrage, une petite ville par époque (Gaule, Rome, XVIIIe, 1789, 1816, moderne), vivante : deux trains, les convois de chaque époque, l’armée moderne et sa base aux trois niveaux, une flotte, à suivre à la caméra.
 - Maquette de la ville (une proposition pour les voies, pas encore celles des jeux) : `voies.html` (`?vue=`, `?qualite=`), après `npm install` — l'île de Bordeaux avec avenues et tram au milieu, boucle de train, gare, ponts, ronds-points, passages à niveau, rue pavée entre deux quartiers.
 - Le film de démarrage de Cités de l'archipel, tourné dans cette maquette : `src/demo/film.js` et `node outils/film.mjs <sortie.mp4>` (Chrome, `npm i --no-save playwright mp4-muxer`).
 - Les modèles des quartiers modernes et de la nature sur l'archipel : `modeles.html` (`?ville=Lille`, `?qualite=`), après `npm install`.
