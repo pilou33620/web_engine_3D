@@ -75,6 +75,12 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
   assert.equal(S.construire(j, moi, 'militaire', libre()), ''); assert.match(S.construire(j, moi, 'militaire', libre()), /Un seul/);
   for (let k = 0; k < 4; k++) S.avancer(j);
   const base = S.baseDe(moi); assert.equal(base.etat, 'actif');
+  { // le camp : seulement avec une base ; deux unités de plus par niveau, une fois en service
+    const seul = { ...moi, quartiers: moi.quartiers.filter(q => q !== base) }, c = carte.cases.find(x => !S.peutConstruire(j, moi, 'camp', x.i)).i, avant = S.maxUnites(moi);
+    assert.match(S.peutConstruire(j, seul, 'camp', c), /base militaire/); assert.equal(avant, 3 + 2 * base.niveau);
+    const camp = { type: 'camp', c, niveau: 2, etat: 'chantier', mois: 1, specs: [], bon: 0, malus: 0 }; moi.quartiers.push(camp); assert.equal(S.maxUnites(moi), avant);
+    camp.etat = 'actif'; assert.equal(S.maxUnites(moi), avant + 4); moi.quartiers.pop();
+  }
   const grandir = () => { moi.pop = Math.max(moi.pop, 9000); S.calculer(j, moi); }; // (des habitants pour les équipages)
   grandir(); const pop = moi._t.actifsPop;
   assert.equal(S.recruter(j, moi, 'fantassin'), ''); assert.equal(moi.armee.unites.length, 1);

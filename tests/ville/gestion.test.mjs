@@ -48,6 +48,16 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   assert.ok(!m.faillite && /Au bord de la faillite/.test(m.journal[0].texte), 'faillite : d’abord l’alerte (un mois pour réagir)');
   j.tresor = -12000; S.avancer(m); assert.ok(m.faillite, 'faillite : découvert sous −10 000 €');
 }
+// 2 bis. barrage et canal : au bord d'un fleuve ; le barrage produit de l'électricité, n'est pas noyé et réduit de moitié les quartiers touchés par les crues
+{
+  const m = monde(), j = m.iles[0], bord = C.filter(c => c.ile === 0 && c.bordFleuve && c.sol && !S.quartierEn(m, c.i)), sec = C.find(c => c.ile === 0 && !c.bordFleuve && c.sol && !S.quartierEn(m, c.i)); j.tresor = 1e6;
+  for (const t of ['barrage', 'canal']) { assert.match(S.peutConstruire(m, j, t, sec.i), /fleuve/); assert.ok(bord.some(c => !S.peutConstruire(m, j, t, c.i)), t + ' au bord du fleuve'); }
+  const q = (type, c, niveau = 1) => ({ type, c: c.i, niveau, etat: 'actif', specs: [], bon: 0, malus: 0 });
+  const noyes = (avec) => { let n = 0; for (let g = 0; g < 60; g++) { const w = S.creerMonde(m.carte, 0, g + 1, { catastrophes: 'aucune' }), i = w.iles[0]; w.alertes = [{ type: 'crue', mois: w.mois + 1, iles: [0] }]; i.quartiers.push(q('industrie', bord[0]), ...(avec ? [q('barrage', bord[1])] : [])); w._occ = null; S.avancer(w); for (const e of w.evenements) if (e.type === 'crue' && e.ile === 0) { n++; assert.notEqual(e.c, avec ? bord[1].i : -1, 'le barrage n’est pas noyé'); } } return n; };
+  const sans = noyes(false), avec = noyes(true); assert.ok(sans > 15 && avec < sans * 0.8, `crues : ${sans} sans barrage, ${avec} avec`);
+  const b = q('barrage', bord[1], 2); j.quartiers.push(b); m._occ = null; assert.equal(S.calculer(m, j).V.get(b).prod.elec, 120, 'le barrage de niveau 2 produit 120');
+}
+
 // 3. événements : tempête, crue (annoncées, puis subies), canicule, grève ; réparation
 {
   const m = monde(), j = m.iles[0];
