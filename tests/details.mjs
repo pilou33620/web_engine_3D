@@ -12,7 +12,7 @@ import '../src/engine/Quartiers.js';
 import '../src/engine/Specialites.js';
 import { makeRng } from '../src/engine/noise.js';
 
-const EMPREINTE = { triangles: 9583313, somme: 28819.925 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les quartiers des époques passées refaits
+const EMPREINTE = { triangles: 9590316, somme: 28397.249 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les armes dans les camps d’époque refaits
 const nTri = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const neuf = (t, v) => MODELS[t](makeRng(t + v), v); // (un modèle affiché a vidé ses tableaux : Buildings._ensure)
 const tri = m => ['body', 'win', 'neon'].reduce((n, k) => n + m[k].pos.length / 9, 0) + m.parts.reduce((n, p) => n + nTri(p.geo), 0);
