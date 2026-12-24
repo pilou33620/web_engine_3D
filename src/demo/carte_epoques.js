@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  La carte des époques (carte_epoques.html) : l'île du film de démarrage, avec une petite ville par époque et les chemins qui les relient.
 //  Tout y bouge : deux trains sur leur ligne, les convois de chaque époque sur les chemins, une flotte de la galère au cargo,
-//  et les armes choisies pour chaque époque (armes.js), chacune sur son terrain à ses trois niveaux, les robots autour de la base moderne.
+//  et les armes choisies pour chaque époque (Armes.js), chacune sur son terrain à ses trois niveaux, les robots autour de la base moderne.
 //  window.pret quand la scène est posée ; vues(nom) : y aller, au cadrage et à l'heure d'une des VUES (vues(nom, true) : d'un coup) ; suivre(nom) : un des SUIVIS.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { catenaire, FILS } from '../engine/Buildings.js';
 import { modeleUnite } from '../engine/ModelesMilitaires.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KIT } from '../engine/Empire.js';
-import { ARMES, arme, joindre } from './armes.js';
+import { ARMES, arme, joindre } from '../engine/Armes.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';

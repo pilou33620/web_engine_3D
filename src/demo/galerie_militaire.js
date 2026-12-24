@@ -56,6 +56,7 @@ function afficher() {
   pieces = [];
   for (const p of mod.parts) {
     const mesh = new THREE.Mesh(p.geo, p.vitre ? vitres : corps); mesh.castShadow = mesh.receiveShadow = !p.vitre;
+    if (p.move) { mesh.matrixAutoUpdate = false; p.move(0, mesh.matrix); pivot.add(mesh); pieces.push({ mesh, move: p.move }); continue; } // (les armes d'Armes.js)
     if (!p.nom) { pivot.add(mesh); continue; }
     const g = new THREE.Group(); g.position.fromArray(p.pivot); g.add(mesh); pivot.add(g); pieces.push({ nom: p.nom, g }); // (la pièce est dessinée autour de son pivot)
   }
@@ -69,7 +70,8 @@ function afficher() {
 }
 function animer(dt) {
   if (!fige) t += dt;
-  for (const { nom, g } of pieces) {
+  for (const { nom, g, mesh, move } of pieces) {
+    if (move) { move(t, mesh.matrix, { pas: t * 6, amp: 0.6, feu: (t / 3) % 1 }); mesh.matrixWorldNeedsUpdate = true; continue; }
     const r = g.rotation; r.set(0, 0, 0);
     if (nom === 'jambeG') r.x = Math.sin(t * 6) * 0.5; else if (nom === 'jambeD') r.x = -Math.sin(t * 6) * 0.5;
     else if (nom === 'rotor') r.y = t * 22; else if (nom === 'rotorQ') r.x = t * 30; else if (nom === 'helice') r.z = t * 35;

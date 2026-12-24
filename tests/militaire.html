@@ -61,11 +61,11 @@ function vueComplete() {
     const ph = phases[i % 3], camp = type === 'menace' ? -1 : type === 'defense' ? 1 : 0, ile = camp === -1 ? 2 : camp;
     const ids = type === 'menace' ? [add('mp' + i, -1, 'pirate', 2), add('mi' + i, -1, 'envahisseur', 1), add('ma' + i, -1, 'envahisseur_avion', 2)]
       : type === 'transport' ? [add('mt' + i, 0, 'transport', 1), add('mf' + i, 0, 'fantassin_moderne', 4, ['blindage']), add('mr' + i, 0, 'grand_robot', 2, ['missiles']), add('mb' + i, 0, 'blinde', 2)]
-      : type === 'conquete' ? [add('mg' + i, 0, 'robot_fantassin', 5), add('mr' + i, 0, 'grand_robot', 2, AM), add('mv' + i, 0, 'blinde_moderne', 2)] // (sans navire : un transport aux couleurs du camp est ajouté)
-      : type === 'blocus' || type === 'escorte' ? [add('mn' + i, 0, 'destroyer', 1, ['radar']), add('md' + i, 0, 'drone_naval', 2), add('mf' + i, 0, 'fregate', 1)]
+      : type === 'conquete' ? [add('mg' + i, 0, 'robot_fantassin', 5), add('mr' + i, 0, 'grand_robot', 2, AM), add('mv' + i, 0, 'blinde_moderne', 2), add('me' + i, 0, 'charem', 2), add('ml' + i, 0, 'lancemissiles', 2), add('mw' + i, 0, 'chien', 4), add('ma' + i, 0, 'araignee', 2)] // (sans navire : un transport aux couleurs du camp est ajouté)
+      : type === 'blocus' || type === 'escorte' ? [add('mn' + i, 0, 'destroyer', 1, ['radar']), add('md' + i, 0, 'drone_naval', 2), add('mf' + i, 0, 'fregate', 1), add('ms' + i, 0, 'sousmarin', 2), add('mq' + i, 0, 'porteavions', 1)]
       : type === 'bombardement' ? [add('mn' + i, 0, 'fregate', 1, ['missiles']), add('mc' + i, 0, 'chasseur_moderne', 3, ['missiles'])]
       : type === 'defense' ? [add('mh' + i, 1, 'helico', 2), add('mb' + i, 1, 'blinde', 3), add('mf' + i, 1, 'fantassin', 6)]
-      : [add('mc' + i, 0, 'chasseur', 3), add('md' + i, 0, 'drone_aerien', 2), add('mh' + i, 0, 'helico', 1)];
+      : [add('mc' + i, 0, 'chasseur', 3), add('md' + i, 0, 'drone_aerien', 2), add('mh' + i, 0, 'helico', 1), add('me' + i, 0, 'essaim', 2)];
     const de = type === 'menace' ? (S[2]?.port || mer0) : type === 'defense' ? B.base : A.base, vers = type === 'menace' ? A.port : type === 'defense' ? B.libres[3] : type === 'blocus' ? B.port : B.libres[i] || B.base;
     v.missions.push({ id: 'm' + i, camp, couleur: camp === -1 ? PIRATE : camp ? ROUGE : BLEU, unites: ids, type, de: de.i, vers: vers.i, phase: ph, t: ph === 'combat' ? 0.3 : 0.4 });
   });
@@ -111,10 +111,10 @@ window.MIL = {
   voir(c, d = 14, yaw, tilt = 0.4) { e.rig.tilt = e.rig.goalTilt = tilt; e.rig.focus(c.x, c.z, d); if (yaw != null) { e.rig.yaw = e.rig.goalYaw = yaw; e.rig.apply(true); } },
   /** La planche des unités : chaque modèle, sans puis avec toutes les améliorations, en rangs sur un plateau au milieu de l'eau. */
   planche(defenses = false) {
-    const g = new THREE.Group(), mat = e.buildings.bodyMat.userData.plain, win = e.buildings.winMat, sol = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.04, 4.4), new THREE.MeshLambertMaterial({ color: 0x8a8f80 }));
+    const g = new THREE.Group(), mat = e.buildings.bodyMat.userData.plain, win = e.buildings.winMat, sol = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.04, 7.4), new THREE.MeshLambertMaterial({ color: 0x8a8f80 }));
     const terre = e.grid.cells.filter(x => x.h >= 0), c = e.grid.cells.filter(x => x.h < 0 && Math.hypot(x.x, x.z) < e.grid.extent * 0.75).map(x => [x, Math.min(...terre.map(t => Math.hypot(t.x - x.x, t.z - x.z)))]).sort((a, b) => b[1] - a[1])[0][0];
-    g.position.set(c.x, 0.4, c.z); sol.position.y = -0.02; sol.receiveShadow = true; g.add(sol);
-    const rangs = [['fantassin', 'fantassin_moderne', 'robot_fantassin', 'blinde', 'blinde_moderne', 'grand_robot'], ['chasseur', 'chasseur_moderne', 'helico', 'drone_aerien', 'envahisseur_avion'], ['fregate', 'transport', 'destroyer', 'drone_naval', 'pirate', 'envahisseur']];
+    g.position.set(c.x, 0.4, c.z); sol.position.set(0, -0.02, 1.5); sol.receiveShadow = true; g.add(sol);
+    const rangs = [['fantassin', 'fantassin_moderne', 'robot_fantassin', 'blinde', 'blinde_moderne', 'grand_robot'], ['chasseur', 'chasseur_moderne', 'helico', 'drone_aerien', 'envahisseur_avion'], ['fregate', 'transport', 'destroyer', 'drone_naval', 'pirate', 'envahisseur'], ['chien', 'lancemissiles', 'charem', 'araignee', 'essaim', 'porteavions'], ['sousmarin']];
     const poser = (u, s, x, z, ry) => { const o = new THREE.Group(); for (const p of u.parts) { const m = new THREE.Mesh(p.geo, p.vitre ? win : mat); m.castShadow = true; m.position.fromArray(p.pivot); o.add(m); } o.scale.setScalar(s); o.position.set(x, 0, z); o.rotation.y = ry; g.add(o); };
     if (defenses) { // les défenses : un rang par type, niveaux 1 à 3 puis robotisée, sans puis avec les améliorations
       ['antiinfanterie', 'antichar', 'antiaerien', 'antinavire'].forEach((type, j) => [1, 2, 3, 4].forEach((n, i) => [[], AM].forEach((am, a) => poser(modeleDefense(type, Math.min(3, n), n === 4, a ? ROUGE : BLEU, am), 4.2, -4 + i * 2.3 + a * 1.05, -1.6 + j * 1.1, 0.5))));
@@ -122,8 +122,8 @@ window.MIL = {
     }
     rangs.forEach((r, j) => r.forEach((id, i) => [[], AM].forEach((am, a) => {
       const u = modeleUnite(id, id.startsWith('envah') || id === 'pirate' ? PIRATE : a ? ROUGE : BLEU, am), o = new THREE.Group();
-      for (const p of u.parts) { const m = new THREE.Mesh(p.geo, p.vitre ? win : mat); m.castShadow = true; m.position.fromArray(p.pivot); if (p.nom === 'rotor') m.rotation.y = 0.6; o.add(m); }
-      const s = j === 2 ? 1.5 : j === 1 ? 3 : UNITES[id].type === 'infanterie' ? 6 : 3;
+      for (const p of u.parts) { const m = new THREE.Mesh(p.geo, p.vitre ? win : mat); m.castShadow = true; if (p.move) { m.matrixAutoUpdate = false; p.move(1, m.matrix); } else m.position.fromArray(p.pivot); if (p.nom === 'rotor') m.rotation.y = 0.6; o.add(m); }
+      const s = UNITES[id].type === 'navire' ? 1.5 : j === 1 ? 3 : UNITES[id].type === 'infanterie' ? 6 : 3;
       o.scale.setScalar(s); o.position.set(-4.2 + i * (j === 2 ? 1.6 : 1.55) + (j === 2 ? 0 : a * 0.7), j === 1 ? 0.2 : 0, -1.5 + j * 1.5 + (j === 2 ? (a ? 0.4 : -0.4) : 0)); o.rotation.y = j === 2 ? Math.PI / 2 : 0.6; g.add(o);
     })));
     e.scene.add(g); return { g, c };
