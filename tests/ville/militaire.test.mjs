@@ -88,13 +88,15 @@ console.log(`militaire ${MOIS} mois : ${JSON.stringify(A)} ; ${combats} combats,
   const port = libre(c => c.cote) ?? C.find(c => c.ile === 8 && !S.peutConstruire(j, moi, 'port', c.i)).i; assert.equal(S.construire(j, moi, 'port', port), ''); for (let k = 0; k < 3; k++) S.avancer(j);
   grandir(); assert.equal(S.recruter(j, moi, 'transport'), ''); assert.equal(S.recruter(j, moi, 'fregate'), '');
   // les armes choisies par le joueur : leur technologie, puis leur niveau de base, puis le recrutement
-  for (const [u, niveau, tech] of [['chien', 3, 'electronique_mil'], ['lancemissiles', 3, 'missiles'], ['sousmarin', 3, 'sous_marins'], ['essaim', 4, 'essaims'], ['charem', 4, 'canon_electromagnetique'], ['porteavions', 4, 'aeronavale'], ['araignee', 5, 'robotique_mil']]) {
+  for (const [u, niveau, tech] of [['chien', 3, 'electronique_mil'], ['lancemissiles', 3, 'missiles'], ['sousmarin', 3, 'sous_marins'], ['essaim', 4, 'essaims'], ['charem', 4, 'canon_electromagnetique'], ['porteavions', 4, 'aeronavale']]) {
     const avant = { techs: moi.techs, unites: moi.armee.unites, n: base.niveau, tresor: moi.tresor };
     moi.armee.unites = []; base.niveau = 5; assert.match(S.recruter(j, moi, u), /Recherche/, u); moi.techs = [...moi.techs, tech];
     base.niveau = niveau - 1; assert.match(S.recruter(j, moi, u), new RegExp(`niveau ${niveau}`), u);
     base.niveau = niveau; assert.equal(S.recruter(j, moi, u), '', u); assert.equal(moi.armee.unites[0].modele, u); verifierVue(S.vueMilitaire(j, []));
     Object.assign(moi, { techs: avant.techs, tresor: avant.tresor }); moi.armee.unites = avant.unites; base.niveau = avant.n;
   }
+  { const x = JSON.parse(S.sauver(j)); x.iles[moi.id].armee.unites[0].modele = 'araignee'; // une partie enregistrée avec l'unité retirée du jeu
+    const y = S.charger(JSON.stringify(x), j.carte); assert.equal(y.iles[moi.id].armee.unites[0].modele, 'blinde_moderne'); S.avancer(y); }
   // les défenses : sur une case libre, portée selon la recherche, amélioration, l'antinavire sur la côte
   const cd = libre(c => !c.cote); assert.equal(S.poserDefense(j, moi, 'antiaerien', cd), ''); assert.equal(S.quartierEn(j, cd).defense.type, 'antiaerien');
   assert.match(S.peutPoserDefense(j, moi, 'antinavire', cd), /occupée/); assert.match(S.peutPoserDefense(j, moi, 'antinavire', libre(c => !c.cote)), /côte/);
