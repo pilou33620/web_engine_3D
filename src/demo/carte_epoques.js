@@ -52,7 +52,7 @@ for (const c of ROUTE) { c.reserve = true; c.road = true; } // (dessinées ici ;
 // les terrains d'armes, hors les murs : une arme par case (échelle, décalage pour la centrer, angle qui la montre de profil), ses niveaux 1 et 2 devant, le 3 derrière
 const TERRAINS = [['belier', -4, -6, 0.46, 0.2, 0.8], ['tour', -7, 5, 0.5, 0.17, 1], ['pretoriens', -7, 7, 0.62], ['carrobaliste', -7, 9, 0.6, 0, 0.7], ['grenadiers', -5, 7, 0.62], ['mortier', -4, 8, 0.6],
   ['chasseurs', -1, 5, 0.62], ['volante', 0, 4, 0.58, 0, 0.7], ['ballon', 0, 6, 0.8], ['carre', -1, 7, 0.75], ['cuirassiers', 0, 8, 0.68], ['lancemissiles', -2, 2, 0.75, 0, 0.7],
-  ['chien', -2, -2, 0.6, 0, 0, 3], ['essaim', -3, -1, 0.75, 0, 0, 4], ['charem', -3, -3, 0.85, 0, 0.6, 4], ['araignee', -4, -4, 0.66, 0, 0, 5]].map(([id, r, k, s, z = 0, a = 0, base]) => ({ id, c: at(r, k), s, z, a, base })), ROBOTS = at(-4, 2);
+  ['chien', -2, -2, 0.6, 0, 0, 3], ['essaim', -3, -1, 0.75, 0, 0, 4], ['charem', -3, -3, 0.88, 0.1, 0.7, 4], ['araignee', -4, -4, 0.66, 0, 0, 5]].map(([id, r, k, s, z = 0, a = 0, base]) => ({ id, c: at(r, k), s, z, a, base })), ROBOTS = at(-4, 2);
 const CHAMPS = new Set([...TERRAINS.map(T => T.c), ROBOTS]); for (const c of CHAMPS) c.reserve = true;
 
 const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7), at(8, -8), at(0, -13), at(5, -11), at(8, -2)].some(o => Math.hypot(c.x - o.x, c.z - o.z) < 2)); // (la route des navires : ni corail ni bouée)
