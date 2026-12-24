@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La carte des époques</title>
-<meta name="claude:search" content="Une carte 3D vivante d'une île où six époques vivent côte à côte : Gaule, Rome, XVIIIe siècle, 1789, 1816 et moderne. On s'y promène librement, on suit un train à vapeur, une rame, une galère, une légion, et on change l'heure du jour. Maquette hexagonale, comme un city builder en diorama.">
+<meta name="claude:search" content="Une carte 3D vivante d'une île où six époques vivent côte à côte : Gaule, Rome, XVIIIe siècle, 1789, 1816 et moderne, chacune avec ses armes à trois niveaux, jusqu'aux robots. On s'y promène librement, on suit un train à vapeur, une rame, une galère, une légion, et on change l'heure du jour. Maquette hexagonale, comme un city builder en diorama.">
 <style>
   :root { color-scheme: dark; --encre: #fff8ea; --nuit: #251d4a; --or: #f7b71d; }
   * { box-sizing: border-box; }
@@ -14,20 +14,26 @@
   #attente b { display: block; font-size: clamp(32px, 6vw, 52px); line-height: 1.05; } #attente p { margin: 10px 0 0; font-size: 17px; } #attente > div { padding: 18px 22px; border-radius: 16px; background: var(--nuit); }
   nav { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; pointer-events: none; }
   nav > div { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 4px; border-radius: 16px; background: var(--nuit); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  nav { z-index: 2; } nav > div[hidden] { display: none; } nav > i { flex-basis: 100%; margin-top: -8px; }
   nav span { flex: none; padding: 0 6px 0 12px; font-weight: 400; opacity: .85; }
   button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; cursor: pointer; }
   button:hover { background: #ffffff1f; } button[aria-pressed="true"] { background: var(--or); color: var(--nuit); }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
   input { width: 150px; height: 44px; margin: 0 8px; accent-color: var(--or); }
-  .bulle-cam { bottom: calc(180px + env(safe-area-inset-bottom)) !important; }
+  .arme { position: fixed; left: 0; top: 0; padding: 5px 10px; border-radius: 10px; background: var(--nuit); font-size: 13px; font-weight: 400; text-align: center; white-space: nowrap; pointer-events: none; } .arme b { display: block; font-size: 14px; } .arme[hidden] { display: none; }
+  .bulle-cam { bottom: calc(130px + env(safe-area-inset-bottom)) !important; }
+  @media (max-width: 700px) { .bulle-cam { bottom: calc(200px + env(safe-area-inset-bottom)) !important; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/examples/jsm/": "./node_modules/three/examples/jsm/" } }</script>
 </head>
 <body><div id="app"></div>
 <div id="attente" role="status"><div><b>La carte des époques</b><p id="etat">L’île se construit…</p></div></div>
 <nav aria-label="La carte">
-  <div><span>Voir</span><button data-vue="ile">Toute l’île</button><button data-vue="gaulois">Gaule</button><button data-vue="romain">Rome</button><button data-vue="lumieres">XVIIIe siècle</button><button data-vue="empire">1789</button><button data-vue="industrie">1816</button><button data-vue="moderne">Moderne</button><button data-vue="base">Armée moderne</button></div>
-  <div><span>Suivre</span><button data-suivre="vapeur">Train à vapeur</button><button data-suivre="rapide">Train électrique</button><button data-suivre="galere">Galère</button><button data-suivre="fregate">Frégate</button><button data-suivre="legion">Légion</button><button data-suivre="armee">Grenadiers</button><button data-suivre="blindes">Blindés</button><button data-suivre="chasseurs">Chasseurs</button><button data-suivre="marine">Destroyer</button></div>
+  <div id="voir"><button data-vue="ile">Toute l’île</button><button data-vue="gaulois">Gaule</button><button data-vue="romain">Rome</button><button data-vue="lumieres">XVIIIe siècle</button><button data-vue="empire">1789</button><button data-vue="industrie">1816</button><button data-vue="moderne">Moderne</button><button data-vue="base">Armée moderne</button></div>
+  <div id="armes" hidden><button data-vue="a_gaulois">Bélier gaulois</button><button data-suivre="venete">Navires vénètes</button><button data-vue="a_romain">Rome</button><button data-vue="a_lumieres">XVIIIe siècle</button><button data-vue="a_empire">1789</button><button data-vue="a_industrie">1816</button><button data-vue="a_moderne">Lance-missiles</button><button data-suivre="sousmarin">Sous-marins</button><button data-suivre="porteavions">Porte-avions</button><button data-vue="a_robot">Robots</button><button data-vue="a_robot2">Grand robot</button></div>
+  <div id="suivre" hidden><button data-suivre="vapeur">Train à vapeur</button><button data-suivre="rapide">Train électrique</button><button data-suivre="galere">Galère</button><button data-suivre="fregate">Frégate</button><button data-suivre="legion">Légion</button><button data-suivre="armee">Grenadiers</button><button data-suivre="blindes">Blindés</button><button data-suivre="chasseurs">Chasseurs</button><button data-suivre="marine">Destroyer</button></div>
+  <i></i>
+  <div><button data-onglet="voir" aria-pressed="true">Voir</button><button data-onglet="armes" aria-pressed="false">Armes</button><button data-onglet="suivre" aria-pressed="false">Suivre</button></div>
   <div><span id="lh">Heure</span><input id="heure" type="range" min="0" max="24" step="0.1" value="9.5" aria-labelledby="lh"><button id="passe" aria-pressed="false">Le temps passe</button></div>
 </nav>
 <script>addEventListener('error', () => { const t = document.getElementById('etat'); if (t) t.textContent = 'La carte ne s’affiche pas : ton navigateur doit accepter la 3D (WebGL 2).'; });</script>

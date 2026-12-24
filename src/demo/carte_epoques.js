@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  La carte des époques (carte_epoques.html) : l'île du film de démarrage, avec une petite ville par époque et les chemins qui les relient.
-//  Tout y bouge : deux trains sur leur ligne, les convois de chaque époque sur les chemins, une flotte de la galère au cargo.
+//  Tout y bouge : deux trains sur leur ligne, les convois de chaque époque sur les chemins, une flotte de la galère au cargo,
+//  et les armes choisies pour chaque époque (armes.js), chacune sur son terrain à ses trois niveaux, les robots autour de la base moderne.
 //  window.pret quand la scène est posée ; vues(nom) : y aller, au cadrage et à l'heure d'une des VUES (vues(nom, true) : d'un coup) ; suivre(nom) : un des SUIVIS.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -12,6 +13,7 @@ import { catenaire, FILS } from '../engine/Buildings.js';
 import { modeleUnite } from '../engine/ModelesMilitaires.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KIT } from '../engine/Empire.js';
+import { ARMES, arme, joindre } from './armes.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';
@@ -47,14 +49,20 @@ const RAIL = [[1, 13], [1, 11], [2, 10], [3, 9], [4, 8], [5, 7], [5, 5], [5, 3],
 for (const c of RAIL) { c.reserve = true; c.rail = true; }
 for (const c of ROUTE) { c.reserve = true; c.road = true; } // (dessinées ici ; road : les quartiers ouvrent leur accès de ce côté)
 
-const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7), at(8, -8)].some(o => Math.hypot(c.x - o.x, c.z - o.z) < 2)); // (la route des navires : ni corail ni bouée)
+// les terrains d'armes, hors les murs : une arme par case (échelle, décalage pour la centrer, angle qui la montre de profil), ses niveaux 1 et 2 devant, le 3 derrière
+const TERRAINS = [['belier', -4, -6, 0.46, 0.2, 0.8], ['tour', -7, 5, 0.5, 0.17, 1], ['pretoriens', -7, 7, 0.62], ['carrobaliste', -7, 9, 0.6, 0, 0.7], ['grenadiers', -5, 7, 0.62], ['mortier', -4, 8, 0.6],
+  ['chasseurs', -1, 5, 0.62], ['volante', 0, 4, 0.58, 0, 0.7], ['ballon', 0, 6, 0.8], ['carre', -1, 7, 0.75], ['cuirassiers', 0, 8, 0.68], ['lancemissiles', -2, 2, 0.75, 0, 0.7],
+  ['chien', -2, -2, 0.6, 0, 0, 3], ['essaim', -3, -1, 0.75, 0, 0, 4], ['charem', -3, -3, 0.85, 0, 0.6, 4], ['araignee', -4, -4, 0.66, 0, 0, 5]].map(([id, r, k, s, z = 0, a = 0, base]) => ({ id, c: at(r, k), s, z, a, base })), ROBOTS = at(-4, 2);
+const CHAMPS = new Set([...TERRAINS.map(T => T.c), ROBOTS]); for (const c of CHAMPS) c.reserve = true;
+
+const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7), at(8, -8), at(0, -13), at(5, -11), at(8, -2)].some(o => Math.hypot(c.x - o.x, c.z - o.z) < 2)); // (la route des navires : ni corail ni bouée)
 for (const c of PASSE) c.reserve = true;
 
 const e = window.hexa = creerVille(document.getElementById('app'), g, { quality: P.get('qualite') || (matchMedia('(pointer: coarse)').matches ? 'moyenne' : 'haute'), graine: 'epoques' });
 raccorderEaux(e); e.ambiance.speed = 0;
 e.systems.splice(e.systems.indexOf(e.ambient), 1); // (pas d'oiseaux devant la caméra)
 e.roads.group.visible = e.roads.decor.visible = false;
-for (const c of [...ROUTE, ...RAIL, ...PASSE]) e.vegetation.clearCell(c);
+for (const c of [...ROUTE, ...RAIL, ...PASSE, ...CHAMPS, at(1, 3), at(1, 5), at(1, 7)]) e.vegetation.clearCell(c);
 installerModeles(e, [ville], { graine: 'epoques' });
 for (const [ep, Q] of Object.entries(VILLES)) for (const [r, k, q, n] of Q) {
   const c = at(r, k); e.ville.defricher(c);
@@ -108,6 +116,28 @@ const VOIES = [voieDe(1), voieDe(-1)]; // (la vapeur, l'électrique)
   const { curve } = VOIES[1], L = curve.getLength(), lieu = (d) => { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), l = Math.hypot(t.x, t.z); return { d, p, nx: -t.z / l, nz: t.x / l, f: 0 }; };
   const f = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(catenaire(geo, { L, lieu, poteau: (o) => ({ ...o, x: o.p.x - o.nx * 0.078, z: o.p.z - o.nz * 0.078, sol: o.p.y - 0.012 }) }).v, 3)), fils = new THREE.LineSegments(f, FILS); fils.frustumCulled = false; e.scene.add(fils);
 }
+// ── Les armes : le corps immobile de celles des terrains va dans la géométrie commune, leurs pièces qui bougent restent à part
+const lueurs = new Geo(), pieces = [], etiquettes = [], maille = (G, neon, dans) => { const m = new THREE.Mesh(G.build(), neon ? e.buildings.neonMat : e.buildings.bodyMat.userData.plain); m.castShadow = !neon; dans.add(m); return m; };
+/** L'arme id au niveau n dans un groupe : ses pièces, et son corps s'il doit suivre (un navire). */
+function armer(id, n, s, corps) {
+  const A = arme(id, n), gr = new THREE.Group(); gr.scale.setScalar(s); e.scene.add(gr);
+  if (corps) { maille(A.g, false, gr); if (!A.n.empty) maille(A.n, true, gr); }
+  for (const q of A.parts) for (const [G, neon] of [[q.g, false], [q.n, true]]) if (!G.empty) { const m = maille(G, neon, gr); m.matrixAutoUpdate = false; pieces.push({ m, neon, move: q.move, t0: n * 1.7 }); }
+  return Object.assign(gr, { A });
+}
+const nommer = (nom, note, ou, haut) => { const el = document.createElement('div'), b = document.createElement('b'); el.className = 'arme'; b.textContent = nom; el.append(b, note); el.hidden = true; document.body.append(el); etiquettes.push({ el, ou, haut }); };
+const PLACES = [[-0.42, 0.34], [0.42, 0.34], [0, -0.4]], TERRE = 0xc2ad7c;
+/** Un terrain : trois aires de terre battue, et à chacune autant de fanions que son niveau. */
+function terrain(c, teinte) {
+  PLACES.forEach(([x, z], i) => { geo.cyl(0.39, 0.4, 0.004, 14, TERRE, { x: c.x + x, y: c.h, z: c.z + z }); for (let k = 0; k <= i; k++) { const a = [c.x + x + (k - i / 2) * 0.07 + [-0.2, 0.2, 0.3][i], c.z + z + [0.36, 0.36, -0.3][i]]; geo.cyl(0.004, 0.005, 0.15, 5, 0x5b3a1e, { x: a[0], y: c.h, z: a[1] }); geo.box(0.045, 0.035, 0.004, teinte, { x: a[0] + 0.024, y: c.h + 0.113, z: a[1] }); } });
+}
+const TEINTES = { gaulois: 0x3f8a3a, romain: 0xb0302a, lumieres: 0x2f5fa8, empire: 0x2f5fa8, industrie: 0xc8402f, moderne: 0xf7b71d, robot: 0x35b8e0 };
+for (const T of TERRAINS) {
+  const { c, id, s } = T; terrain(c, TEINTES[ARMES[id].ep]); nommer(ARMES[id].nom, T.base ? `base de niveau ${T.base}` : '', c, id === 'ballon' ? 1.2 : 0.7);
+  PLACES.forEach(([x, z], i) => { const ry = [0.35, -0.35, 0][i] * (T.a ? 0.3 : 1) - T.a, o = { x: c.x + x - Math.sin(ry) * T.z * s, y: c.h + 0.004, z: c.z + z - Math.cos(ry) * T.z * s, ry }, gr = armer(id, i + 1, s); joindre(geo, gr.A.g, { ...o, s }); joindre(lueurs, gr.A.n, { ...o, s }); gr.position.set(o.x, o.y, o.z); gr.rotation.y = ry; });
+}
+terrain(ROBOTS, TEINTES.robot); nommer('Fantassins, grand robot et drones', 'base de niveau 5', ROBOTS, 0.75);
+const feux = maille(lueurs, true, e.scene); feux.frustumCulled = false;
 const chemins = new THREE.Mesh(geo.build(), e.buildings.bodyMat); chemins.castShadow = chemins.receiveShadow = true; chemins.frustumCulled = false; e.scene.add(chemins);
 
 // ── Ce qui roule : les trains (Vehicles), une voie chacun, et les convois de chaque époque, à droite de leur chemin
@@ -126,14 +156,18 @@ const unite = (id, s, ...ou) => { const G = mergeGeometries(modeleUnite(id, 0x5f
 const blinde = unite('blinde_moderne', 0.4), section = unite('fantassin_moderne', 0.42, ...[-1, 0, 1].flatMap(z => [[-0.02, z * 0.05], [0.02, z * 0.05]]));
 troupe(1, () => blinde, 5, 0.06, 0.06); troupe(1, () => section, 6, 0.32, 0.04); troupe(1, grand(() => vehicule('moderne', 1)), 3, 0.6, 0.08); troupe(1, () => blinde, 4, 0.8, 0.06);
 const chasseurs = [[0, 0], [-0.32, -0.3], [0.32, -0.3]].map(([x, z]) => { const m = new THREE.Mesh(unite('chasseur_moderne', 0.75), e.buildings.bodyMat); m.castShadow = true; e.scene.add(m); return { m, x, z }; });
+PLACES.forEach(([x, z], i) => { const m = new THREE.Mesh([() => unite('robot_fantassin', 0.8, [-0.13, 0.08], [0, 0.12], [0.13, 0.08], [-0.07, -0.07], [0.07, -0.07]), () => unite('drone_aerien', 0.6, [-0.14, 0], [0.14, 0.05]), () => unite('grand_robot', 0.7)][i](), e.buildings.bodyMat); m.castShadow = true; m.position.set(ROBOTS.x + x, ROBOTS.h + (i === 1 ? 0.3 : 0.004), ROBOTS.z + z); e.scene.add(m); });
 // ── La flotte : la galère et la frégate, le vaisseau, le vapeur et le cargo font le tour de l'eau
 const navire = (genre, s) => { KIT.style(genre === 'galere' ? 'romain' : 'empire'); return new THREE.Mesh(taille(KIT.navire(genre), s), e.buildings.bodyMat); }, MERS = [
   { c: at(-6, -4), r: 1.35, n: ['galere', 'galere', 'galere'] },                       // la baie, devant Rome
-  { c: at(8, -8), r: 1.4, n: ['destroyer', 'fregate'], u: true },                      // la marine moderne, au sud
+  { c: at(8, -8), r: 1.4, n: ['destroyer', 'fregate', 'drone_naval'], u: true },       // la marine moderne, au sud
+  { c: at(0, -13), r: 1.35, a: 'venete', s: 0.62, q: 0.34 }, { c: at(5, -11), r: 1.75, a: 'porteavions', s: 0.95, q: 0.78 }, { c: at(8, -2), r: 1.5, a: 'sousmarin', s: 0.8, q: 0.62 }, // (les navires des armes choisies, à leurs trois niveaux)
   { c: at(7, 7), r: 1.62, n: ['fregate', 'vaisseau', 'vapeur', 'corvette', 'flute'] }, // autour de l'îlot, au large de la voie ferrée
-], flotte = MERS.flatMap(M => M.n.map((genre, i) => { const m = M.u ? new THREE.Mesh(unite(genre, 0.62), e.buildings.bodyMat) : navire(genre, 1.7); m.castShadow = true; e.scene.add(m); return { M, m, ph: i / M.n.length * 6.283 }; }));
+], flotte = MERS.flatMap(M => (M.n || [1, 2, 3]).map((genre, i, { length }) => { const m = M.a ? armer(M.a, genre, M.s, true) : M.u ? new THREE.Mesh(unite(genre, 0.62), e.buildings.bodyMat) : navire(genre, 1.7); if (M.a) nommer(ARMES[M.a].nom, `niveau ${genre}`, m.position, 0.75); m.castShadow = true; e.scene.add(m); return { M, m, ph: i / length * 6.283 }; }));
 e.vehicles.addBalloon(at(-3, 5).x, at(-3, 5).z, 2.6);
 e.systems.push({ update(dt, t) {
+  const loin = R.dist > 12; // (de loin, leurs ombres ne se voient pas : autant de dessins en moins)
+  for (const { m, neon, move, t0 } of pieces) { m.castShadow = !neon && !loin; move(t + t0, m.matrix); m.visible = m.matrix.elements[5] !== 0; m.matrixWorldNeedsUpdate = true; }
   for (const b of mobiles) {
     const { V, m } = b, u = ((b.d + b.v * t / (2 * b.l)) % 1) * 2, s = u < 1 ? 1 : -1, x = (u < 1 ? u : 2 - u) * V.n, i = Math.min(V.n - 1, Math.floor(x)), f = x - i, o = s * (LARGE / 2 + b.o), T = V.T[i];
     m.position.lerpVectors(V.L[i], V.L[i + 1], f); m.position.x -= T.z * o; m.position.z += T.x * o; m.position.y = V.Y[i] + (V.Y[i + 1] - V.Y[i]) * f + 0.003; m.rotation.y = Math.atan2(T.x * s, T.z * s);
@@ -142,7 +176,7 @@ e.systems.push({ update(dt, t) {
   for (const { M, m, ph } of flotte) {
     const a = ph + t * 0.05, dx = -Math.sin(a), dz = Math.cos(a);
     m.position.set(M.c.x + Math.cos(a) * M.r, (e.waterLevel || 0) + 0.012 + Math.sin(t * 1.1 + ph) * 0.008, M.c.z + Math.sin(a) * M.r); m.rotation.set(Math.sin(t * 0.9 + ph) * 0.03, Math.atan2(dx, dz), Math.sin(t * 0.7 + ph) * 0.04);
-    if (Math.random() < dt * 5) for (const s of [-1, 1]) e.particles?.emit('foam', m.position.x - dx * 0.24, (e.waterLevel || 0) + 0.02, m.position.z - dz * 0.24, -dz * 0.05 * s, 0, dx * 0.05 * s);
+    if (Math.random() < dt * 5) for (const s of [-1, 1]) e.particles?.emit('foam', m.position.x - dx * (M.q || 0.24), (e.waterLevel || 0) + 0.02, m.position.z - dz * (M.q || 0.24), -dz * 0.05 * s, 0, dx * 0.05 * s);
   }
 } });
 
@@ -150,10 +184,11 @@ e.systems.push({ update(dt, t) {
 const VUES = {
   ile: [9.5, 2.5, -2, 0.1, 22.5, 0.06, -0.5], aube: [7.3, 3, -1, 0.1, 20, -0.12, 0.3], centre: [10, 3, -1, 0.1, 9.5, 0.4, 0.35],
   gaulois: [10, -5, -2, 0.1, 4.6, 0.5, 0.4], romain: [10.5, 2, -7.9, 0.1, 5.2, 0.5, 0.25], lumieres: [10, 5, -3, 0.1, 5.2, 0.5, -0.2], empire: [10.5, 5, 3, 0.1, 5.2, 0.5, 0.3], industrie: [11, 11, -1, 0.1, 5.2, 0.5, -0.35], moderne: [10, -1, 0.6, 0.15, 5.2, 0.48, 0.3], base: [10, 0.8, -1.75, 0.1, 6, 0.62, 0],
+  a_gaulois: [10, -6, -3.75, 0.15, 2.7, 0.48, 0.15], a_romain: [10, 7, -6.7, 0.15, 5, 0.45, 0.1], a_lumieres: [10, 7.5, -4, 0.15, 4.5, 0.5, 0.1], a_empire: [10, 5.1, -0.1, 0.25, 4.6, 0.5, 0.1], a_industrie: [10, 7.6, -0.2, 0.15, 4, 0.48, 0.1], a_moderne: [10, 2, -1.75, 0.15, 2.7, 0.48, 0.1], a_robot: [10, -2.6, -2.75, 0.2, 5.8, 0.55, 0.1], a_robot2: [10, 2, -3.75, 0.15, 2.7, 0.48, 0.1],
   soir: [18.2, 4, -1, 0.15, 12, 0.12, -0.35], nuit: [20.6, 3, -1.5, 0.15, 15, 0.2, 0.25],
 };
 // ── La caméra : elle glisse vers un lieu, ou suit ce qui bouge ; un déplacement à la main la libère
-const SUIVIS = { vapeur: [() => vapeur.parts[1], 3], rapide: [() => rapide.parts[1], 3], galere: [() => flotte[1].m, 4], fregate: [() => flotte.find(f => f.M === MERS[2]).m, 4.5], marine: [() => flotte[3].m, 4], blindes: [() => mobiles.find(b => b.V === CHEMINS[1].voie).m, 1.3], chasseurs: [() => chasseurs[0].m, 2.6], legion: [() => mobiles.find(b => b.V === CHEMINS[5].voie).m, 1.15], armee: [() => mobiles.find(b => b.V === CHEMINS[3].voie).m, 1.3] };
+const SUIVIS = { ...Object.fromEntries(['venete', 'sousmarin', 'porteavions'].map(a => [a, [() => flotte.filter(f => f.M.a === a)[2].m, 3.6]])), vapeur: [() => vapeur.parts[1], 3], rapide: [() => rapide.parts[1], 3], galere: [() => flotte[1].m, 4], fregate: [() => flotte.find(f => f.M === MERS[2]).m, 4.5], marine: [() => flotte[3].m, 4], blindes: [() => mobiles.find(b => b.V === CHEMINS[1].voie).m, 1.3], chasseurs: [() => chasseurs[0].m, 2.6], legion: [() => mobiles.find(b => b.V === CHEMINS[5].voie).m, 1.15], armee: [() => mobiles.find(b => b.V === CHEMINS[3].voie).m, 1.3] };
 const pres = (o) => _p.copy(o.position).setY(Math.max(o.position.y, O.h + 0.16)); // (au-dessus du sol : sinon la caméra se relève, croyant sa cible cachée)
 const R = e.rig; R.maxDist = 60; R.minDist = 1.4;
 let but = null, reste = 0; const choisi = (nom) => { for (const x of document.querySelectorAll('[data-vue], [data-suivre]')) x.setAttribute('aria-pressed', (x.dataset.vue || x.dataset.suivre) === nom); };
@@ -164,14 +199,25 @@ e.systems.push({ update(_s, _t, dt) {
   if (but.lieu && R.target.distanceTo(p) < 0.005) but = null;
 } });
 const viser = (f, d, tilt, yaw, net) => { but = f; reste = 1.6; _q.copy(R.target); R.goalDist = d; R.goalTilt = tilt; if (yaw != null) R.goalYaw = yaw; if (net) { const p = f(); R.yaw = R.goalYaw; R.tilt = tilt; R.focus(p.x, p.z, d, p.y); but = null; } };
-window.vues = (nom, net) => { const [h, k, r, y, d, t, a] = VUES[nom], p = new THREE.Vector3(O.x + k * R3, O.h + y, O.z + r * 1.5); heure(h); viser(Object.assign(() => p, { lieu: true }), d, t, a, net); choisi(nom); };
+window.vues = (nom, net) => { const [h, k, r, y, d, t, a] = VUES[nom], p = new THREE.Vector3(O.x + k * R3, O.h + y, O.z + r * 1.5); heure(h); viser(Object.assign(() => p, { lieu: true }), nom.startsWith('a_') ? d * Math.max(1, 1.25 / e.camera.aspect) : d, t, a, net); choisi(nom); };
 window.suivre = (nom, net) => { const [f, d] = SUIVIS[nom]; viser(() => pres(f()), d, 0.16, null, net); choisi(nom); };
+
+// ── Le nom des armes, au-dessus de celles qu'on regarde
+e.on('frame', () => {
+  const W = innerWidth, H = innerHeight, pret = R.dist < 7;
+  for (const { el, ou, haut } of etiquettes) {
+    const vu = pret && Math.hypot(ou.x - R.target.x, ou.z - R.target.z) < 3.4 && (_p.set(ou.x, (ou.h ?? ou.y) + haut, ou.z).project(e.camera).z < 1);
+    el.hidden = !vu; if (vu) el.style.transform = `translate(${((_p.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _p.y) / 2 * H).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+});
 
 // ── L'heure : la réglette, et le temps qui passe (une journée en deux minutes)
 const jour = document.getElementById('heure'), passe = document.getElementById('passe');
 const heure = (h) => { e.ambiance.setHour(h); if (jour) jour.value = h; };
 if (jour) { jour.oninput = () => heure(+jour.value); passe.onclick = () => { const oui = passe.getAttribute('aria-pressed') !== 'true'; passe.setAttribute('aria-pressed', oui); e.ambiance.speed = oui ? 0.2 : 0; }; e.on('frame', () => { if (e.ambiance.speed) jour.value = e.ambiance.hour; }); }
 R.bulle(); R.minDist = 1; vues(P.get('vue') || 'ile', true);
+const onglets = [...document.querySelectorAll('[data-onglet]')]; // (une liste de boutons à la fois : la carte reste dégagée)
+for (const b of onglets) b.onclick = () => { for (const o of onglets) { const oui = o === b; o.setAttribute('aria-pressed', oui); document.getElementById(o.dataset.onglet).hidden = !oui; } };
 for (const b of document.querySelectorAll('[data-vue]')) b.onclick = () => vues(b.dataset.vue);
 for (const b of document.querySelectorAll('[data-suivre]')) b.onclick = () => suivre(b.dataset.suivre);
 document.getElementById('attente')?.remove(); window.pret = true;
