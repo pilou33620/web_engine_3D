@@ -7,6 +7,7 @@ import { normaliser as normaliserPolitique } from './politique.js'; // politique
 import { normaliser as normaliserMilitaire } from './militaire.js'; // militaire
 import * as T from './ia/tresorier.js'; // ia
 import { normaliser as normaliserTransports } from './transports.js'; // transports
+import { aLaMerveille, phareProtege } from './merveilles.js'; // merveilles
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -182,7 +183,7 @@ NOMS.feu = 'Feu de forêt';
 /** Un quartier frappé : en ruine (probabilité pRuine), sinon endommagé (production réduite `duree` mois, réparable) ; noté au journal. */
 export function endommager(m, A, N, ile, q, type, pRuine = type === 'tempete' ? 0.08 : 0.03, duree) {
   const D = difficulte(m);
-  if (A() < pRuine * D.force) { q.etat = 'ruine'; delete q.degats; }
+  if (A() < pRuine * D.force && !TYPES[q.type].merveille) { q.etat = 'ruine'; delete q.degats; }
   else q.degats = Math.max(q.degats || 0, Math.round((duree ?? 2 + A() * 2) * D.force));
   m.evenements.push({ type, ile: ile.id, c: q.c });
   N(`${NOMS[type]} : ${q.etat === 'ruine' ? `${TYPES[q.type].nom} en ruine` : `dégâts sur ${TYPES[q.type].nom} (production réduite ${q.degats} mois, réparable)`}`, 'mal', ile.id);
@@ -213,6 +214,7 @@ export function evenements(m, A, N) {
       const ile = m.iles[id];
       if (a.type === 'tempete') {
         if (protegeTempete(ile) && A() < 0.6) { N('Tempête : les garde-côtes ont mis la côte à l’abri', 'bon', id); continue; }
+        if (phareProtege(m, ile)) { N('Tempête : le grand phare a guidé les bateaux, la côte est épargnée', 'bon', id); continue; } // merveilles
         const cands = ile.quartiers.filter(q => q.etat === 'actif' && q.type !== 'centre' && C[q.c].cote).flatMap(q => (q.type === 'port' || q.type === 'tourisme' ? [q, q, q] : [q]));
         for (let k = 0; k < (D.force > 1.2 ? 2 : 1) && cands.length; k++) endommager(m, A, N, ile, tirer(A, cands), 'tempete');
         if (!cands.length) N('La tempête passe sans dégâts', 'info', id);
@@ -259,7 +261,7 @@ export function evenements(m, A, N) {
   // les alertes : tempêtes (automne, hiver) et crues (printemps, automne), 1 à 2 mois à l'avance
   const annoncer = (type, iles) => {
     if (!iles.length) return;
-    const a = { type, mois: m.mois + 1 + (A() < 0.5 ? 1 : 0), iles }; m.alertes.push(a);
+    const a = { type, mois: m.mois + 1 + (A() < 0.5 ? 1 : 0) + (type === 'tempete' && iles.some(i => aLaMerveille(m.iles[i], 'observatoire')) ? 1 : 0), iles }; m.alertes.push(a);
     if (iles.includes(m.joueur)) N(`Alerte : ${type === 'tempete' ? 'tempête attendue sur vos côtes' : 'crue du fleuve attendue'} dans ${a.mois - m.mois} mois${type === 'tempete' ? ' (des garde-côtes protègent la côte)' : ' (la nature ou une digue au bord du fleuve protège les quartiers)'}`, 'mal');
     else N(`Météo : ${type === 'tempete' ? 'tempête' : 'crue'} annoncée sur ${iles.map(i => nomIle(m, i)).join(', ')}`, 'info');
   };
