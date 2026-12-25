@@ -15,6 +15,11 @@ let p = await ouvrir('carte=archipel&epoque=moderne&contenu=quartiers');
 const r = await p.evaluate(async () => {
   const Q = hexa.quartiersVie, B = hexa.buildings, c = Q.quartiers('residentiel')[0].cell, attendre = (ms) => new Promise(r => setTimeout(r, ms));
   const ev = ['match', 'marche', 'cortege'].map(t => Q.evenement(t));
+  // les fêtes : une seule à la fois dans un centre-ville ; l'hôpital de campagne se prolonge ; un seul appel de dessin par couleur de foule
+  const place = Q.quartiers('centre').find(x => x.variant <= 2).cell, la = () => Q.actifs.filter(a => a.it === place.building && a.duree), fetes = ['noel', 'carnaval', 'musique', 'fete'].map(t => Q.evenement(t, place) && la().length === 1 && la()[0].type === t && la()[0].g.children.length <= 10);
+  fetes.push(!Q.evenement('marche', place)); const terrain = hexa.grid.cells.find(x => x.h > 0 && x.h < 1 && !x.building && !x.road && !x.river && !x.rail); Q.batir(terrain, 'moderne_q_hopital', { duree: 0.01 }); Q.etat(terrain, 'niveau1');
+  fetes.push(Q.evenement('epidemie', terrain)); const n0 = Q.actifs.length; fetes.push(Q.evenement('epidemie', terrain) && Q.actifs.length === n0);
+  Q.update(0.1, hexa.time + 3); fetes.push(Q.actifs.every(a => a.g.visible));
   Q.etat(c, 'niveau1'); const n1 = c.building.variant; Q.niveau(c, 1); const n2 = c.building.variant;
   Q.etat(c, 'ruine'); const ruine = c.building.variant; Q.etat(c, 'friche'); const friche = c.building.variant;
   const { type } = c.building; B.remove(c); Q.batir(c, type, { duree: 0.01, niveau: 2 }); const chantier = c.building.variant;
@@ -35,7 +40,7 @@ const r = await p.evaluate(async () => {
   K.update(0.5, hexa.time); const p0 = tor.mesh.position.clone(); K.update(0.6, hexa.time);
   const catas = { volcan: !!hexa.grid.volcans[0]?.volcan && hexa.grid.volcans[0].biome === 'volcanic', bouge: tor.mesh.position.distanceTo(p0) > 0.1, visible: tor.mesh.material.opacity > 0 };
   for (let k = 0; k < 10; k++) K.update(0.3, hexa.time); catas.reste = K.actifs.length; catas.nettoye = hexa.scene.children.length === avant;
-  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
+  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
 p = await ouvrir('epoque=moderne&contenu=quartiers');
@@ -54,7 +59,7 @@ const { autos, ecart } = await p.evaluate(async () => {
   return { autos: s.size, ecart };
 });
 await b.close();
-const ok = !errs.length && r.ev.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
+const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
   && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
   && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye;

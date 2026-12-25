@@ -47,7 +47,7 @@ assert.equal(P.opinion([], bien, []).cible, 65, 'sans quartier : les causes de l
 // le mois : lissage, fête en juillet, élection tous les 48 mois
 const hasard = (x) => () => x, journal = [], N = (t, g) => journal.push([t, g]);
 const j = {}; P.normaliser(j); j._opinion = { cible: 80 };
-P.mois(j, 5, hasard(0.5), N); assert.equal(j.opinion, 61.3, 'un quart du chemin');
+P.mois(j, 4, hasard(0.5), N); assert.equal(j.opinion, 61.3, 'un quart du chemin');
 P.mois(j, 6, hasard(0.5), N); assert.ok(j.evts.fete && /Fête/.test(journal.at(-1)[0]), 'fête nationale');
 assert.equal(P.avantElection(47), 1); assert.equal(P.avantElection(48), 48);
 j.opinion = 70; P.mois(j, 48, hasard(0.5), N);

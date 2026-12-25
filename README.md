@@ -107,7 +107,7 @@ plus `graine` (le décor). Puis `e.ville` pose les quartiers sans connaître le 
 | `quartier(cell)` | `{ base, specialites, etat }` ou `null` |
 | `niveau(cell, n)`, `etat(cell, etat)` | niveau 1 à 3 ; état `'niveau1'`…`'niveau3'`, `'chantier'`, `'ruine'`, `'friche'` |
 | `ajouterSpecialite(cell, id)`, `retirerSpecialite(cell, id)` | change le modèle (deux spécialités au plus sont dessinées) |
-| `evenement(type, cell)` | `'match'`, `'marche'`, `'cortege'`, `'lancement'` (sans case : le premier quartier qui convient) |
+| `evenement(type, cell, { delai, duree })` | `'match'`, `'marche'`, `'cortege'`, `'lancement'`, les fêtes `'fete'`, `'noel'`, `'carnaval'`, `'musique'` et l'hôpital de campagne `'epidemie'` (sans case : le premier quartier qui convient) |
 | `route(cell, oui = true)` | pose ou retire une route (case défrichée, ou rendue à la nature) |
 | `refaire()` | refait tout de suite le feuillage et les routes changés (sinon fait à l'image suivante) |
 | `rng` | le hasard des arbres qui repoussent (`makeRng`), à remplacer par celui du jeu |
@@ -219,7 +219,7 @@ new Engine(el, { contenu: 'quartiers' }); // 'quartiers' : quartiers seuls · 'b
   - *voitures* : elles entrent dans les quartiers dont les rues sortent par chaque bord et les traversent par leurs rues (du bord au carrefour, puis du carrefour au bord de sortie, dans la voie de droite), à l'échelle des miniatures (`voie(a, b)`, `vehicles.rueVers(case, voisine)`, `m.rues` du modèle) ;
   - *heures de pointe* : passants et véhicules des quartiers nombreux de 7 h à 9 h 30 et de 16 h 30 à 19 h 30, rares la nuit (`buildings.affluence`) ;
   - *jour de marché* : les jours passent avec l'heure de l'ambiance (`quartiersVie.jour`, 0 lundi … 5 samedi : `SAMEDI`) ; chaque samedi à 8 h, le marché s'installe tout seul dans chaque centre-ville pour la matinée (`marcheAuto`, vrai par défaut) ;
-  - *événements* : `evenement('match' | 'marche' | 'cortege' | 'lancement', case?)` (`EVENEMENTS`) : la foule entre au stade puis feu d'artifice, étals et chalands sur la place du centre-ville, cortège à drapeaux à travers la place du gouvernement, décollage de la fusée du spatioport ;
+  - *événements* : `evenement('match' | 'marche' | 'cortege' | 'lancement' | 'fete' | 'noel' | 'carnaval' | 'musique' | 'epidemie', case?, { delai, duree }?)` (`EVENEMENTS`) : la foule entre au stade puis feu d'artifice, étals et chalands sur la place du centre-ville, cortège à drapeaux à travers la place du gouvernement, décollage de la fusée du spatioport ;
   - *niveaux et états* (`ETATS`, la variante du quartier) : `etat(case, 'niveau1' | 'niveau2' | 'niveau3' | 'chantier' | 'ruine' | 'friche')`, `niveau(case, ±1)`, `batir(case, type, { duree, niveau })` (chantier à grues, puis le quartier). Niveau 1 : un bâtiment sur deux est un jardin, des rues clairsemées ; niveau 2 : plus bas, sans second rang ; niveau 3 (par défaut) : complet. Ruine : calcinée, fumante, sans vie ni lumière ; friche : délavée, envahie de broussailles ;
   - *vue « carte »* : de loin (distance 45 à 75), chaque quartier devient un hexagone de sa couleur avec son icône (`ICONES`, `vueCarte`) ;
   - *croissance* (option) : `quartiersVie.croissance = 20` fait monter chaque quartier d'un niveau toutes les 20 s ; une fonction `(it) => niveau voulu` le lie à une valeur du jeu. Entre deux niveaux, un court chantier (4 s) ;
