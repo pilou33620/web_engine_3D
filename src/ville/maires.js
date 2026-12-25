@@ -22,7 +22,7 @@ export const MAIRES = {
 };
 const quartier = (ile, c) => ile.quartiers.find(q => q.c === c);
 /** Un maire aurait-il quelque chose à faire ici ? (pas au centre-ville, ni dans une base) */
-export const confiable = (q) => q.type !== 'centre' && !TYPES[q.type].militaire && (!TYPES[q.type].croit || specialitesDe(q.type).length > 0);
+export const confiable = (q) => q.type !== 'centre' && !TYPES[q.type].merveille && !TYPES[q.type].militaire && (!TYPES[q.type].croit || specialitesDe(q.type).length > 0);
 
 export function nommer(ile, c, cle) {
   const q = quartier(ile, c); if (!q || !MAIRES[cle] || !confiable(q)) return 'Ce quartier ne se confie pas';

@@ -162,11 +162,11 @@ export function calculer(m, ile) {
   ile._meteo = G.effetsMeteo(m); // (lu par valeurs → G.ajuster : éoliennes, solaire, chauffage)
   // l'éducation et la santé à portée des logements (avant les valeurs : l'industrie de pointe dépend de la part de qualifiés)
   const sources = enService(ile, serv); for (const q of ile.quartiers) q._eq = TYPES[q.type].genre === 'habitat' ? equip(C, sources, q.c) : null;
-  const hab = actifs.filter(q => q._eq), logEq = hab.reduce((s, q) => s + valeurs(q).logement, 0), partLog = (f) => (logEq ? hab.filter(f).reduce((s, q) => s + valeurs(q).logement, 0) / logEq : 0);
+  const hab = actifs.filter(q => q._eq), logements = new Map(hab.map(q => [q, valeurs(q).logement])), logEq = hab.reduce((s, q) => s + logements.get(q), 0), partLog = (f) => (logEq ? hab.filter(f).reduce((s, q) => s + logements.get(q), 0) / logEq : 0);
   ile._qualifies = partLog(q => niveauEducation(q) === 2);
   const V = new Map(ile.quartiers.map(q => [q, valeurs(q, ile)]));
   for (const q of actifs) if (gareDesservie(ile, q, serv)) { const v = V.get(q); v.transport += 2500 * q.niveau * Tr.rendementGare(ile, q); v.voisinage.train = [2, 2]; v.voisinage.trafic = [(v.voisinage.trafic?.[0] || 0) - 1, 2]; } // (le train : moins de camions et de voitures autour)
-  const bus = reseau(m, ile, serv, ['bus', 'tram']), tram = reseau(m, ile, serv, ['tram']), le = (L) => new Set(L.flatMap(l => l.cases)), sb = le(bus), st = le(tram);
+  const vus = new Map(), bus = reseau(m, ile, serv, ['bus', 'tram'], vus), tram = reseau(m, ile, serv, ['tram'], vus), le = (L) => new Set(L.flatMap(l => l.cases)), sb = le(bus), st = le(tram);
   for (const q of actifs) { // (le long d'une ligne, à 1 case : plus de capacité et moins de trafic, davantage avec le tram)
     const pres = (S) => S.has(q.c) || C[q.c].v.some(n => S.has(n)), A = ARRETS[pres(st) ? 'tram' : pres(sb) ? 'bus' : ''];
     if (A) { const v = V.get(q), o = v.voisinage.trafic || [0, 0], k = Tr.rendementEn(C, ile, A === ARRETS.tram ? 'tram' : 'bus', A === ARRETS.tram ? tram : bus, q.c); v.transport += A.transport * q.niveau * G.efficacite(G.budgetDe(ile, 'transports')) * k; v.voisinage.trafic = [o[0] - A.trafic * k, o[1]]; } // transports (k : fréquence et billet)
@@ -181,9 +181,9 @@ export function calculer(m, ile) {
   // la pollution de l'air : poussée par le vent (champ du mois, ile._air), et reçue par le cadre de vie via son stock qui s'accumule (environnement.js)
   ile._air = Env.champAir(m, ile, actifs.filter(s => V.get(s).voisinage.pollution).map(s => [s.c, V.get(s).voisinage.pollution[0] * Math.max(0, 1 + (bonus.pollution || 0)), V.get(s).voisinage.pollution[1]]));
   for (const q of ile.quartiers) { const p = Env.pollutionRecue(m, q.c); if (p) q.recu.pollution = p; }
-  for (const s of actifs) for (const [g, [I, R]] of Object.entries(V.get(s).voisinage)) {
-    if (g === 'pollution') continue;
-    for (const q of ile.quartiers) { const d = dist(C[s.c], C[q.c]); if (d > R) continue; const f = (d <= 1 ? 1 : 1 - (d - 1) / R) * (g === 'trafic' && I > 0 ? Tr.camionsEn(C, ile, q.c) : 1); q.recu[g] = (q.recu[g] || 0) + I * f; } // transports (l'heure des camions)
+  for (const s of actifs) {
+    const V1 = Object.entries(V.get(s).voisinage).filter(([g]) => g !== 'pollution'); if (!V1.length) continue;
+    for (const q of ile.quartiers) { const d = dist(C[s.c], C[q.c]); for (const [g, [I, R]] of V1) { if (d > R) continue; const f = (d <= 1 ? 1 : 1 - (d - 1) / R) * (g === 'trafic' && I > 0 ? Tr.camionsEn(C, ile, q.c) : 1); q.recu[g] = (q.recu[g] || 0) + I * f; } } // transports (l'heure des camions)
   }
   for (const q of ile.quartiers) { const b = Tr.bruitAvenues(C, ile, q.c); if (b) q.recu.bruit = (q.recu.bruit || 0) + b; } // transports
   for (const q of ile.quartiers) {
@@ -489,7 +489,7 @@ const fmtE = (n) => Math.round(n).toLocaleString('fr-FR');
 // déjà reliés, par le plus court chemin sur les routes et les quartiers reliés au centre (les routes d'abord). Les bus passent par tous
 // les arrêts, les trams d'une station de tram à l'autre ; les quartiers à 1 case d'une ligne en profitent (calculer, ARRETS).
 /** Le réseau des arrêts dont le genre est dans genres : [{ a, b, cases }…] (cases : le trajet de a à b, les deux bouts compris). */
-function reseau(m, ile, serv, genres) {
+function reseau(m, ile, serv, genres, vus) { // (vus : les chemins déjà cherchés depuis un arrêt, communs aux deux réseaux)
   const C = m.carte.cases, occ = occupation(m), arrets = ile.quartiers.filter(q => genres.includes(q.arret) && q.etat !== 'ruine' && q.etat !== 'friche' && serv.has(q.c)).map(q => q.c);
   if (arrets.length < 2) return [];
   const chemins = (a) => { // (Dijkstra depuis a, file par seaux de distance : une route coûte 1, la traversée d'un quartier 2)
@@ -499,7 +499,8 @@ function reseau(m, ile, serv, genres) {
     }
     return { d, de };
   };
-  const P = new Map(arrets.map(c => [c, chemins(c)])), dans = [arrets[0]], hors = new Set(arrets.slice(1)), lignes = [];
+  for (const c of arrets) if (!vus.has(c)) vus.set(c, chemins(c));
+  const P = vus, dans = [arrets[0]], hors = new Set(arrets.slice(1)), lignes = [];
   while (hors.size) {
     let best = null; for (const a of dans) for (const b of hors) { const x = P.get(a).d.get(b); if (x != null && (!best || x < best[2])) best = [a, b, x]; }
     if (!best) break;

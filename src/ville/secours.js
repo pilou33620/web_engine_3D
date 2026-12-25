@@ -95,7 +95,7 @@ export function debut(m, N) {
   m.interventions = [];
   for (const ile of m.iles) {
     for (const q of ile.quartiers) delete q.evacue;
-    if (ile.exercice === m.mois) { delete ile.exercice; N('L’entraînement des secours a un an : un nouvel exercice les garderait au mieux (onglet 🚨 Secours)', 'info', ile.id); }
+    if (ile.exercice === m.mois) { ile.exercice = undefined; N('L’entraînement des secours a un an : un nouvel exercice les garderait au mieux (onglet 🚨 Secours)', 'info', ile.id); }
   }
   for (const a of m.alertes || []) if (a.mois <= m.mois) for (const id of a.evac || []) {
     const l = menaces(m, m.iles[id], a); for (const q of l) q.evacue = 1;
@@ -130,7 +130,7 @@ export function secourir(m, ile, N) {
   }
   ile.pop = Math.max(0, ile.pop - (victimes = Math.round(victimes)));
   // le bonheur perdu (gestion.js blesses) revient en partie : évacués, puis secourus
-  const perte = ile._perte || 0, rendu = Math.round(perte * (1 - (1 - 0.75 * evac) * (1 - 0.5 * aides / touches.length)) * 10) / 10; delete ile._perte; ile.bonheur = Math.min(100, ile.bonheur + rendu);
+  const perte = ile._perte || 0, rendu = Math.round(perte * (1 - (1 - 0.75 * evac) * (1 - 0.5 * aides / touches.length)) * 10) / 10; ile._perte = 0; ile.bonheur = Math.min(100, ile.bonheur + rendu);
   const nb = (k, t) => `${k} ${t}${k > 1 ? 's' : ''}`;
   if (sauves) N(`Pompiers : ${nb(sauves, 'quartier')} ${sauves > 1 ? 'sauvés' : 'sauvé'} de ${SINISTRES[type]} (abîmé, réparable)`, 'bon', ile.id);
   else if (n) N(`Secours après ${SINISTRES[type]} : ${nb(n, 'quartier')} sur ${touches.length}${gagnes ? `, réparation${n > 1 ? 's' : ''} ${gagnes} mois plus vite` : ''}${rendu ? `, bonheur +${rendu.toLocaleString('fr-FR')}` : ''}`, 'bon', ile.id);
