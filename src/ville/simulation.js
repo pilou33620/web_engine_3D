@@ -11,12 +11,14 @@ import { catastrophes } from './catastrophes.js';
 import * as Epi from './epidemies.js';
 import * as P from './politique.js'; // politique
 import * as Mil from './militaire.js'; // militaire
+import * as Mer from './merveilles.js'; // merveilles
 import * as IA from './ia/index.js';
 import { attribuer } from './ia/dirigeants.js'; // ia
 import * as Dir from './ia/dirigeants.js'; // ia
 import * as Dip from './ia/diplomate.js'; // ia
 export { coutDepollution, pollutionCases, environnementEn, etat as environnement, engrais } from './environnement.js';
 export { fixerBudget, emprunter, rembourser, offreEmprunt, plafondEmprunt, coutRemboursement, coutReparation, detteDe, serviceDe, efficacite, SERVICES, DIFFICULTES, CATASTROPHES } from './gestion.js';
+export { MERVEILLES, ETAPES, MOIS_ETAPE, coutEtape, merveilleDe, possibles, avancement, course, refus as refusMerveille, peutPoursuivre, poursuivre, manqueTxt } from './merveilles.js'; // merveilles
 export { MESURES, lits, contamines, coutVaccin, portsFermes, suspendu } from './epidemies.js';
 export { effetsMeteo, saison, SAISONS, recolte, soleil, lumiere } from './gestion.js';
 export { UNITES, DEFENSES, MISSIONS, TYPES_UNITE, AGRESSIVITE, vueMilitaire, peutRecruter, coutUnite, maxUnites, unitesPour, peutLancer, lancerMission, rappeler, peutDeclarer, enGuerre, guerresDe, bloque, puissance, forceU, ameliorations, porteeDefense, forceDefense, defenseEn, coutAmeliorationDefense, ameliorerDefense, baseDe, soldats, entretien as entretienArmee } from './militaire.js'; // militaire
@@ -64,6 +66,7 @@ export function carteDepuisGrille(grid, ILES, fleuve = (c) => !!c.river) {
   const cases = grid.cells.map(c => ({ i: c.i, q: c.q, r: c.r, x: c.x, z: c.z, ile: idx.has(c.owner) ? idx.get(c.owner) : -1,
     sol: c.h >= 0 && c.h <= 0.5 && !c.mont && !fleuve(c), cote: !!c.coast, fleuve: fleuve(c), mer: c.h < 0, fertile: FERTILES.includes(c.biome), volcan: !!c.volcan || c === grid.volcano, v: c.n.filter(Boolean).map(n => n.i) }));
   for (const c of cases) c.bordFleuve = c.v.some(i => cases[i].fleuve);
+  for (const c of cases) if (c.fleuve) { const g = grid.cells[c.i], k = g.n.flatMap((n, i) => (n && fleuve(n) ? [i] : [])); c.enjambe = g.h >= 0 && g.h <= 0.5 && !g.mont && k.length === 2 && ![1, 5].includes(k[1] - k[0]) && g.n.every(n => n && n.h >= 0); } // merveilles (un pont géant y tient : le fleuve entre d'un côté et sort en face, deux rives de terre)
   return { cases, iles: villes.map((v, k) => ({ nom: v.nom, centre: v.cell.i, x: v.x, z: v.z, popReelle: v.pop, cases: cases.filter(c => c.ile === k).map(c => c.i), volcans: cases.filter(c => c.ile === k && c.volcan).map(c => c.i) })) };
 }
 
@@ -162,6 +165,7 @@ export function calculer(m, ile) {
   }
   const bonus = {}; for (const q of actifs) for (const [b, x] of Object.entries(V.get(q).bonus)) bonus[b] = (bonus[b] || 0) + x;
   for (const [b, x] of Object.entries(P.effets(ile.lois).bonus)) bonus[b] = (bonus[b] || 0) + x; // politique
+  Mer.ajouterBonus(actifs, bonus); // merveilles
   // le voisinage : ce que chaque quartier reçoit des autres (et de lui-même)
   for (const q of ile.quartiers) q.recu = {};
   { const r = P.effets(ile.lois).recu; for (const q of ile.quartiers) Object.assign(q.recu, r); } // politique
@@ -216,6 +220,7 @@ export function calculer(m, ile) {
   const cap = SILO * ile.quartiers.filter(q => q.etat !== 'ruine' && q.specs.slice(0, slots(q)).includes('silos')).length, stock = Math.min(ile.stock || 0, cap), libreA = t.prod.alimentation + imp.alimentation - exp.alimentation - t.conso.alimentation;
   t.silos = { cap, stock, sortie: Math.min(stock, Math.max(0, -libreA)), entree: Math.min(Math.max(0, libreA) * 0.5, cap - stock) };
   imp.alimentation += t.silos.sortie; exp.alimentation += t.silos.entree;
+  t.serv = serv; Mer.ressources(ile, actifs, t, imp, exp); // merveilles (le chantier se sert, l'aqueduc et le réacteur couvrent l'île)
   const bilan = {}, ratio = {};
   for (const r in RES) {
     const conso = t.conso[r] + clamp(t.prod[r] + imp[r] - exp[r], 0, t.besoin[r]); // (exporter plus qu'on n'a ne fait pas consommer moins)
@@ -228,7 +233,7 @@ export function calculer(m, ile) {
   const cadreHabitat = logH ? habitat.reduce((s, q) => s + q.cadre * V.get(q).logement, 0) / logH : 0;
   ile.bilan = bilan; ile.ratio = ratio; ile.bonus = bonus;
   ile._t = { ...t, actifs, serv, V, bus, tram, occupationEmplois, satisf: satisf.reduce((a, b) => a + b, 0) / satisf.length, cadreHabitat, actifsPop,
-    congestion: Math.max(0, ile.pop + t.trafic * 250) / Math.max(1, t.transport), chomage: actifsPop > 0 ? Math.max(0, 1 - t.emplois / actifsPop) : 0 };
+    congestion: Math.max(0, ile.pop + t.trafic * 250) / Math.max(1, t.transport) * (1 + (bonus.bouchons || 0)), chomage: actifsPop > 0 ? Math.max(0, 1 - t.emplois / actifsPop) : 0 };
   ile._opinion = P.opinion(ile.lois, { chomage: ile._t.chomage, manques: { elec: 1 - Math.min(1, ratio.elec), eau: 1 - Math.min(1, ratio.eau), soins: ile.pop > 3000 ? 1 - t.educ.soin : 0, ecoles: (t.educ.sansEcole + t.educ.sansGrand) / Math.max(1, hab.length) }, // politique
     bouchons: clamp(ile._t.congestion - 1, 0, 1), impots: ile.taux - 9, loisirs: Math.min(1, t.loisir * 4000 / Math.max(ile.pop, 2000) / 15), sinistres: ile.quartiers.filter(q => q.degats > 0).length / ile.quartiers.length, evts: ile.evts }, // politique
     actifs.map(q => ({ genre: TYPES[q.type].genre, cadre: q.cadre, mer: C[q.c].cote, poids: V.get(q).logement + V.get(q).emplois / 2 }))); actifs.forEach((q, k) => { q._opinion = ile._opinion.quartiers[k]; }); // politique
@@ -267,6 +272,8 @@ export function peutConstruire(m, ile, type, c) {
   if (!T || !T.cat) return 'Inconnu';
   if (T.militaire && !m.militaire) return 'Mode militaire désactivé'; // militaire
   if (!C || C.ile !== ile.id) return 'Hors de votre île';
+  if (T.merveille) { const r = Mer.refus(m, ile, type); if (r) return r; } // merveilles
+  if (T.enjambe) { if (!C.enjambe) return C.fleuve ? 'Le fleuve tourne trop, ou une rive manque' : 'Doit enjamber un fleuve : posez-la sur la rivière'; } else // merveilles
   if (!C.sol) return C.fleuve ? 'Sur le fleuve' : 'Terrain trop accidenté';
   if (!libre(m, c)) return 'Case occupée';
   if (railEn(m, c)) return 'Sur une voie ferrée';
@@ -282,6 +289,7 @@ export function peutConstruire(m, ile, type, c) {
 }
 export function construire(m, ile, type, c) {
   const raison = peutConstruire(m, ile, type, c); if (raison) return raison;
+  if (TYPES[type].merveille) return Mer.fonder(m, ile, type, c); // merveilles
   const T = TYPES[type]; ile.tresor -= T.cout;
   ile.quartiers.push({ type, c, niveau: 1, etat: 'chantier', mois: T.cout >= 8000 ? 3 : T.cout >= 4000 ? 2 : 1, specs: [], bon: 0, malus: 0 });
   changer(m); calculer(m, ile); return '';
@@ -513,8 +521,8 @@ export function chargeRoutes(m, ile) {
 // Une ligne de ferry (m.ferries : clés 'a|b') relie deux îles qui ont chacune un port en service. Elle se paie une fois (coutFerry, par
 // celle qui l'ouvre), puis chaque bout paie son entretien ; tant que les deux ports marchent, les touristes de chaque île choisissent
 // l'autre deux fois plus volontiers, et la ligne entretient les relations comme un contrat. Les IA en ouvrent entre elles.
-export const coutFerry = (m, a, b) => coutLien(m, a, b) * 2;
-export const entretienFerry = (m, a, b) => Math.round(coutLien(m, a, b) / 50);
+export const coutFerry = (m, a, b) => Math.round(coutLien(m, a, b) * 2 * Mer.prixFerry(m, a, b));
+export const entretienFerry = (m, a, b) => Math.round(coutLien(m, a, b) / 50 * Mer.prixFerry(m, a, b));
 /** Les lignes de l'île id (ou toutes) : [[a, b]…]. */
 export const lignes = (m, id) => m.ferries.map(k => k.split('|').map(Number)).filter(l => id == null || l.includes(id));
 /** La ligne a–b existe et ses deux ports sont en service. */
@@ -574,6 +582,7 @@ export function avancer(m) {
   }
   for (const ile of m.iles) moisIle(m, ile);
   IA.mois(m); // (ia/index.js : les IA des îles, puis le commerce et la diplomatie)
+  Mer.mois(m); // merveilles (les chantiers, la course, celles des IA)
   if (m.militaire) { Mil.mois(m, ctxMil(m)); changer(m); } // militaire (missions, combats, menaces, armées des IA, guerres)
   m.propositions = m.propositions.filter(p => p.expire > m.mois);
   for (const ile of m.iles) calculer(m, ile);
@@ -635,6 +644,7 @@ function moisIle(m, ile) {
   const ok = r.elec >= 1 && r.eau >= 1 && t.congestion < 1.15, mauvais = ile.bonheur < 30 || r.elec < 0.6 || r.eau < 0.6;
   for (const q of ile.quartiers) {
     const Tq = TYPES[q.type], desservi = t.serv.has(q.c), recu = q.recu || {};
+    if (Tq.merveille) continue; // merveilles (son chantier : Mer.mois ; ni incendie, ni abandon)
     if (q.etat === 'chantier') { if (--q.mois <= 0) { q.etat = 'actif'; if (!q.apres) noter(m, `${Tq.nom} : travaux terminés`, 'info', ile.id); q.apres = null; } continue; }
     if (q.etat === 'ruine') continue;
     if (q.etat === 'friche') { if ((!Tq.croit || !mauvais) && desservi && ++q.bon >= 2) { q.etat = 'actif'; q.bon = 0; q.malus = 0; } continue; }
