@@ -24,6 +24,7 @@ import { QuartiersVie } from './QuartiersVie.js';
 import { Rivers } from './Rivers.js';
 import { Pollution } from './Pollution.js';
 import { Ferries } from './Ferries.js';
+import { Relais } from './Relais.js';
 import { Militaire } from './Militaire.js';
 import { STYLE } from './models.js';
 import { makeRng } from './noise.js';
@@ -58,6 +59,7 @@ export function creerVille(el, grille, { graine = 'ville', routes = 'bords', ...
   e.rivers = e.add(new Rivers(e));
   e.pollution = e.add(new Pollution(e)); // (après Vegetation et Rivers : il salit leur feuillage et leurs rubans)
   e.ferries = e.add(new Ferries(e));
+  e.relais = new Relais(e); // (rien à animer)
   e.militaire = e.add(new Militaire(e)); // (mode militaire : rien tant que le jeu n'appelle pas e.militaire.set)
   e.ville = e.add(new Ville(e));
   e.buildings.setPlotStyle('herbe'); e.buildings.setHouseStyle?.('moderne');
@@ -115,6 +117,8 @@ export class Ville {
     cell.road = oui; this.routes = true;
     if (oui) this.defricher(cell); else if (!cell.building) { this.e.vegetation.populateCell(cell, this.rng); this.arbres = true; }
   }
+  /** Élargit (oui) la route de la case en avenue, ou la rend simple rue (style de routes 'avenues'). */
+  avenue(cell, oui = true) { if (!!cell.avenue !== oui) { cell.avenue = oui; this.routes = true; } }
   defricher(cell) { const V = this.e.vegetation; if (V.items.some(it => it.cell === cell)) { V.clearCell(cell); this.arbres = true; } }
 
   /** Refait le feuillage et les routes changés par les poses (sinon fait à l'image suivante). */

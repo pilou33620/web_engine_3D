@@ -65,6 +65,7 @@ export class Vehicles {
     this.group = new THREE.Group(); this.group.name = 'vehicles';
     engine.scene.add(this.group);
     this.charge = null; // la circulation, posée par le jeu : Map (indice de case → 0 vide … 2 bouchée) ; les voitures y vont plus et y roulent moins vite
+    this.camions = null; // l'heure des camions, posée par le jeu : Map (indice de case → 1 la nuit seulement, 2 jamais) ; ailleurs, ils roulent à toute heure
     this.geos = {};
     for (const k of ['loco', 'wagon', 'vapeur', 'voiture', 'van', 'cargo', 'voilier', 'ballon']) this.geos[k] = vehicleGeo(k);
     this.clear();
@@ -116,14 +117,15 @@ export class Vehicles {
       let r = rng() * tot; const a = this.charge ? roads.find(c => (r -= w(c)) < 0) || roads[0] : rng.pick(roads);
       const nbs = a.n.filter(x => voie(a, x));
       if (!nbs.length) continue;
-      this.cars.push({ a, b: rng.pick(nbs), t: rng(), speed: (0.7 + rng() * 0.5) * (modele ? 0.6 : 1), g: modele ? this.meshGeo(modele(i)) : this.voiture(this.variante('van', i)) }); // (attelages : plus lents)
+      this.cars.push({ a, b: rng.pick(nbs), t: rng(), camion: !modele && this.variante('van', i).camion, speed: (0.7 + rng() * 0.5) * (modele ? 0.6 : 1), g: modele ? this.meshGeo(modele(i)) : this.voiture(this.variante('van', i)) }); // (attelages : plus lents)
     }
   }
 
-  /** Les bus : un par trajet (les cases de sa ligne, de quartier en quartier par les routes), en aller-retour ; remplace les précédents. */
-  setBus(lignes) {
+  /** Les bus : un par trajet (les cases de sa ligne, de quartier en quartier par les routes), en aller-retour ; remplace les précédents.
+   *  regles[i], si donné : { cle (pour le retrouver), n bus, v (vitesse, 1 : normale) } de la ligne i. */
+  setBus(lignes, regles = []) {
     this.cars = this.cars.filter(c => !c.ligne || void c.g.userData.lots.forEach(L => L.k--));
-    for (const cells of lignes) if (cells.length > 1) this.cars.push({ a: cells[0], b: cells[1], k: 1, dir: 1, ligne: cells, t: Math.random(), speed: 0.55, g: this.voiture(this.variante('bus', this.cars.length)) });
+    lignes.forEach((l, i) => { const { cle, n = 1, v = 1 } = regles[i] || {}; for (let j = 0; j < n && l.length > 1; j++) { const cells = j % 2 ? [...l].reverse() : l; this.cars.push({ a: cells[0], b: cells[1], k: 1, dir: 1, ligne: cells, cle, t: Math.random(), speed: 0.55 * v, g: this.voiture(this.variante('bus', this.cars.length)) }); } }); // (deux bus : un de chaque bout)
     this.e.emit?.('bus'); // (les quartiers où ils passent : une rue de plus, src/modeles/raccords.js)
   }
 
@@ -294,7 +296,12 @@ export class Vehicles {
     while (c.d >= c.ch.L) { c.d -= c.ch.L; const p = c.c; c.c = c.n; c.p = p; c.n = this.suivante(c, charge); c.ch = this.chemin(c.c, c.p, c.n); }
     const { P, s } = c.ch; let i = 1; while (i < s.length - 1 && s[i] < c.d) i++; const a = P[i - 1], b = P[i], l = s[i] - s[i - 1] || 1, u = (c.d - s[i - 1]) / l, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
     c.g.position.set(a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u + YAUTO, a[1] + (b[1] - a[1]) * u); c.g.rotation.set(-Math.atan2(b[2] - a[2], l), Math.atan2(dx, dz), 0, 'YXZ');
-    c.g.scale.setScalar(demiLargeurRoute() / 0.105 * (c.g.userData.base || 1)); c.g.updateMatrix(); const ls = c.g.userData.lots; for (let j = 0; j < ls.length; j++) ls[j].m.setMatrixAt(ls[j].n++, c.g.matrix);
+    this.inscrire(c, demiLargeurRoute() / 0.105, c.c, dt);
+  }
+  /** Écrit la voiture c dans ses lots, à l'échelle k ; un camion là où la règle l'interdit s'efface (et revient) en une seconde. */
+  inscrire(c, k, cell, dt) {
+    if (c.camion) { const r = this.camions?.get(cell.i), voulu = r === 2 || (r === 1 && this.jour) ? 0 : 1; c.vu = c.vu == null ? voulu : Math.max(0, Math.min(1, c.vu + (voulu ? dt : -dt))); if (!c.vu) return; k *= c.vu; }
+    c.g.scale.setScalar(k * (c.g.userData.base || 1)); c.g.updateMatrix(); const ls = c.g.userData.lots; for (let j = 0; j < ls.length; j++) ls[j].m.setMatrixAt(ls[j].n++, c.g.matrix); // (pas de for…of : son itérateur est alloué à chaque voiture)
   }
   /** La case où va la voiture c après c.c (le bus : sa ligne ; les autres : plutôt vers les routes chargées, sans faire demi-tour si elle peut). */
   suivante(c, charge) {
@@ -358,9 +365,10 @@ export class Vehicles {
     const avenues = this.e.roads?.style === 'avenues'; if (avenues) this.e.roads.passages?.update(dt, t, this.trains);
     // Camionnettes : de cellule en cellule sur le réseau routier
     const charge = (x) => this.charge?.get(x.i) || 0;
+    const h = this.e.ambiance?.hour ?? 12; this.jour = h > 6 && h < 21;
     for (const L of this.lots.values()) L.n = 0;
     for (const c of this.cars) {
-      if (avenues) { if (c.choc) this.accidenter(c, dt); else { this.rouler(c, dt, charge); if (c.c.road && c.ch.arrets?.length && !c.file && !c.urgence) this.heurter(c); } continue; }
+      if (avenues) { if (c.choc) this.accidenter(c, dt); else { this.rouler(c, dt, charge); if (c.c.road && c.ch.arrets?.length && !c.file && !c.urgence && c.vu !== 0) this.heurter(c); } continue; }
       c.t += dt * c.speed / 1.73 / (1 + charge(c.t < 0.5 ? c.a : c.b)); // (bouchons : jusqu'à trois fois plus lent)
       if (c.t >= 1) {
         c.t -= 1;
@@ -382,9 +390,7 @@ export class Vehicles {
       const L = Math.sqrt(mx * mx + mz * mz) || 1; // (Math.hypot alloue à chaque appel)
       const o = W / 2; c.g.position.set(x - mz / L * o, ici.h + (q ? 0.026 : 0.016), z + mx / L * o); // conduite à droite, au milieu de sa voie
       c.g.rotation.y = Math.atan2(mx, mz);
-      c.g.scale.setScalar(k * (c.g.userData.base || 1));
-      c.g.updateMatrix();
-      const ls = c.g.userData.lots; for (let j = 0; j < ls.length; j++) ls[j].m.setMatrixAt(ls[j].n++, c.g.matrix); // (pas de for…of : son itérateur est alloué à chaque voiture)
+      this.inscrire(c, k, ici, dt);
     }
     if (this.cars.some(c => c.parti)) this.cars = this.cars.filter(c => !c.parti || void c.g.userData.lots.forEach(L => L.k--)); this.gyrophares(t);
     for (const L of this.lots.values()) { L.m.count = L.n; L.m.visible = L.n > 0; L.m.instanceMatrix.needsUpdate = true; if (L.n) L.m.computeBoundingSphere(); } // (sphère refaite : hors champ, un lot n'est pas dessiné)
