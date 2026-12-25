@@ -204,7 +204,11 @@ e.roads.setStyle('bords'); // redessine tout de suite ; 'centre' pour revenir au
 La chaussée passe par le milieu des cases (`src/engine/Avenues.js`, d'après la maquette `voies.html`) : une avenue avec le tram au milieu là où une ligne
 passe (`e.trams`), une rue plus étroite ailleurs, ronds-points, ponts, rampes, une rue vers chaque quartier voisin. Un train sur les mêmes cases roule de
 l'autre côté ; là où il croise une route, un passage à niveau (`e.roads.passages`) arrête voitures et trams. Rien à appeler quand une ligne change : les
-routes se redessinent à l'image suivante. `node tests/avenues.mjs`.
+routes se redessinent à l'image suivante. Une case élargie par le jeu (`ville.avenue(cell, oui)`, soit `cell.avenue`) devient une avenue sans tram, des arbres
+au milieu ; elle se resserre vers une rue simple. `node tests/avenues.mjs`.
+
+Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
+`e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R dans un coin de la case).
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :

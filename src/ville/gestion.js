@@ -6,6 +6,7 @@ import { TYPES, VOISINAGE, RES, TRESOR_DEPART, FAILLITE } from './donnees.js';
 import { normaliser as normaliserPolitique } from './politique.js'; // politique
 import { normaliser as normaliserMilitaire } from './militaire.js'; // militaire
 import * as T from './ia/tresorier.js'; // ia
+import { normaliser as normaliserTransports } from './transports.js'; // transports
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -31,6 +32,7 @@ export function normaliser(m) {
   if (m.militaire) normaliserMilitaire(m); // militaire (guerres, missions, menaces, armées)
   for (const ile of m.iles) {
     ile.budget = { ...BUDGET_DEFAUT, ...ile.budget }; ile.prets ??= []; ile.evts ??= {}; ile.trains ??= []; ile.mesures ??= {};
+    normaliserTransports(ile); // transports (billet, fréquences, camions, avenues)
     normaliserPolitique(ile); // politique (lois, opinion, mandat)
     for (const q of ile.quartiers) if (q.type === 'industrie' && q.specs?.includes('chai')) { // (une vieille sauvegarde : le chai a quitté l'industrie, le vignoble agricole le remplace)
       q.specs = q.specs.filter(x => x !== 'chai'); ile.tresor += CHAI_REMBOURSE;
