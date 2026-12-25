@@ -12,6 +12,7 @@ import * as Epi from './epidemies.js';
 import * as Gd from './grands_evenements.js'; // idees
 import { relever } from './historique.js'; // idees
 import { mois as moisMaires } from './maires.js'; // idees
+import * as Sec from './secours.js';
 import * as P from './politique.js'; // politique
 import * as Mil from './militaire.js'; // militaire
 import * as IA from './ia/index.js';
@@ -20,6 +21,7 @@ import * as Dir from './ia/dirigeants.js'; // ia
 import * as Dip from './ia/diplomate.js'; // ia
 export { coutDepollution, pollutionCases, environnementEn, etat as environnement, engrais } from './environnement.js';
 export { fixerBudget, emprunter, rembourser, offreEmprunt, plafondEmprunt, coutRemboursement, coutReparation, detteDe, serviceDe, efficacite, SERVICES, DIFFICULTES, CATASTROPHES } from './gestion.js';
+export { EXERCICE, aEvacuer, amisSinistres, couverture, coutExercice, danger, entraine, equipes, evacue, evacuer, menaces, raisonAide } from './secours.js';
 export { MESURES, lits, contamines, coutVaccin, portsFermes, suspendu } from './epidemies.js';
 export { effetsMeteo, saison, SAISONS, recolte, soleil, lumiere } from './gestion.js';
 export { UNITES, DEFENSES, MISSIONS, TYPES_UNITE, AGRESSIVITE, vueMilitaire, peutRecruter, coutUnite, maxUnites, unitesPour, peutLancer, lancerMission, rappeler, peutDeclarer, enGuerre, guerresDe, bloque, puissance, forceU, ameliorations, porteeDefense, forceDefense, defenseEn, coutAmeliorationDefense, ameliorerDefense, baseDe, soldats, entretien as entretienArmee } from './militaire.js'; // militaire
@@ -67,6 +69,7 @@ export function carteDepuisGrille(grid, ILES, fleuve = (c) => !!c.river) {
   const cases = grid.cells.map(c => ({ i: c.i, q: c.q, r: c.r, x: c.x, z: c.z, ile: idx.has(c.owner) ? idx.get(c.owner) : -1,
     sol: c.h >= 0 && c.h <= 0.5 && !c.mont && !fleuve(c), cote: !!c.coast, fleuve: fleuve(c), mer: c.h < 0, fertile: FERTILES.includes(c.biome), volcan: !!c.volcan || c === grid.volcano, v: c.n.filter(Boolean).map(n => n.i) }));
   for (const c of cases) c.bordFleuve = c.v.some(i => cases[i].fleuve);
+  for (const c of cases) c.foret = grid.cells[c.i].biome === 'forest' || grid.cells[c.i].biome === 'jungle'; // (les feux de forêt : feux.js)
   return { cases, iles: villes.map((v, k) => ({ nom: v.nom, centre: v.cell.i, x: v.x, z: v.z, popReelle: v.pop, cases: cases.filter(c => c.ile === k).map(c => c.i), volcans: cases.filter(c => c.ile === k && c.volcan).map(c => c.i) })) };
 }
 
@@ -337,6 +340,9 @@ export function reconstruire(m, ile, c) {
 }
 /** Répare un quartier endommagé (q.degats : mois de production réduite restants) ; coût : coutReparation(q). */
 export function reparer(m, ile, c) { const r = G.reparer(m, ile, c); if (!r) calculer(m, ile); return r; }
+/** Les secours : l'exercice annuel, et une équipe envoyée à une île amie sinistrée. */
+export const exercice = (m, ile) => Sec.exercice(m, ile);
+export function aider(m, de, vers) { const r = Sec.aider(m, de, vers, (texte, genre, i) => noter(m, texte, genre, i)); if (!r) calculer(m, vers); return r; }
 export const fixerImpots = (ile, taux) => { if (Number.isFinite(+taux)) ile.taux = clamp(Math.round(+taux), 0, 25); };
 export function choisirRecherche(ile, id) { const T = TECHS.find(x => x.id === id); if (!T || (T.militaire && !ile.armee) || ile.techs.includes(id) || !(T.requiert || []).every(r => ile.techs.includes(r))) return 'Indisponible'; ile.recherche = id; return ''; }
 export const techsDispo = (ile) => TECHS.filter(T => (!T.militaire || ile.armee) && !ile.techs.includes(T.id) && (T.requiert || []).every(r => ile.techs.includes(r)));
@@ -558,8 +564,10 @@ export function annulerContrat(m, id, par = m.joueur) {
 // ── Le mois ──────────────────────────────────────────────────
 export function avancer(m) {
   m.mois++;
+  Sec.debut(m, (texte, genre, ile) => noter(m, texte, genre, ile)); // (évacuations du mois)
   G.evenements(m, () => alea(m), (texte, genre, ile) => noter(m, texte, genre, ile)); // (météo, alertes, tempêtes, crues, canicule, grèves…)
   catastrophes(m, () => alea(m), (texte, genre, ile) => noter(m, texte, genre, ile)); // (éruption, raz-de-marée, grande crue, séisme, tornade)
+  Sec.mois(m, (texte, genre, ile) => noter(m, texte, genre, ile)); // (feux de forêt, puis les secours : secours.js)
   for (const ile of m.iles) { ile.finances = {}; calculer(m, ile); }
   const env = Env.moisEnvironnement(m, () => alea(m)); // (environnement.js : stocks d'air et d'eau, sols, malades, CO₂, vent)
   Dip.plaintes(m, env.plaintes); // ia (le Diplomate les retient : × rancune, mémoire 24 mois)
@@ -650,10 +658,11 @@ function moisIle(m, ile) {
     } else q.malus = 0;
     const grandit = q.type === 'centre' ? ile.pop > [0, 2500, 8000][q.niveau] : Tq.croit && ok && desservi && q.cadre > -6 && !raisonTech(q, ile) && (Tq.genre === 'habitat' ? ile.pop > t.logement * 0.8 && ile.bonheur >= 40 + 12 * q.niveau && (q.niveau < 2 || q.cadre >= 2) && !raisonNiveau3(q) : t.actifsPop >= t.emplois * 0.95 && ile.bonheur >= 35 + 10 * q.niveau);
     if (grandit && q.niveau < 3) { if (++q.bon >= 2 && alea(m) < 0.5) { q.niveau++; q.bon = 0; q.etat = 'chantier'; q.mois = 1; q.apres = 'actif'; } } else q.bon = 0;
-    if (q.type !== 'centre' && alea(m) < 0.003 * (ile.pop < 3000 ? 0.3 : 1) / (1 + (recu.securite || 0))) { q.etat = 'ruine'; noter(m, `Incendie : ${Tq.nom} en ruine${recu.securite ? '' : ' (aucune caserne à proximité)'}`, 'mal', ile.id); }
+    if (q.type !== 'centre' && alea(m) < 0.003 * (ile.pop < 3000 ? 0.3 : 1) / (1 + (recu.securite || 0))) { q.etat = 'ruine'; m.evenements.push({ type: 'incendie', ile: ile.id, c: q.c }); noter(m, `Incendie : ${Tq.nom} en ruine${recu.securite ? '' : ' (aucune caserne à proximité)'}`, 'mal', ile.id); }
     const risque = t.V.get(q).voisinage.risque?.[0] || 0;
-    if (risque && q.etat === 'actif' && alea(m) < 0.002 * risque / (1 + (recu.securite || 0))) { q.etat = 'ruine'; ile.bonheur -= 8; noter(m, `Accident industriel : ${Tq.nom} détruit`, 'mal', ile.id); }
+    if (risque && q.etat === 'actif' && alea(m) < 0.002 * risque / (1 + (recu.securite || 0))) { q.etat = 'ruine'; m.evenements.push({ type: 'accident', ile: ile.id, c: q.c }); ile.bonheur -= 8; noter(m, `Accident industriel : ${Tq.nom} détruit`, 'mal', ile.id); }
   }
+  Sec.secourir(m, ile, (texte, genre, i) => noter(m, texte, genre, i)); // (incendies et accidents)
   changer(m); calculer(m, ile); // (l'IA décide sur l'état de fin de mois)
   P.mois(ile, m.mois, () => alea(m), (texte, genre) => noter(m, texte, genre, ile.id), { ia: ile.ia, stade: ile.quartiers.some(q => q.type === 'divertissement' && q.etat === 'actif'), tresor: ile.tresor, pop: ile.pop, confinee: !!ile.mesures?.confinement, loi: ile.dirigeant?.cle === 'savante' && 'education_gratuite' }); // politique
 }

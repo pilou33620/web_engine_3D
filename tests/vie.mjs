@@ -40,6 +40,10 @@ const r = await p.evaluate(async () => {
   K.update(0.5, hexa.time); const p0 = tor.mesh.position.clone(); K.update(0.6, hexa.time);
   const catas = { volcan: !!hexa.grid.volcans[0]?.volcan && hexa.grid.volcans[0].biome === 'volcanic', bouge: tor.mesh.position.distanceTo(p0) > 0.1, visible: tor.mesh.material.opacity > 0 };
   for (let k = 0; k < 10; k++) K.update(0.3, hexa.time); catas.reste = K.actifs.length; catas.nettoye = hexa.scene.children.length === avant;
+  // les secours (Secours.js) : l'hélicoptère va au-dessus du but et rentre ; la sirène s'éteint ; la forêt brûle, noircit puis repousse ; (camions et évacués : avenues.mjs)
+  const Se = hexa.secours, vol = Se.helico(cs[0], cs[9]), M4 = Se.mCorps.matrixWorld.clone(), dist = (a) => { Se.mCorps.getMatrixAt(0, M4); return Math.hypot(M4.elements[12] - a.x, M4.elements[14] - a.z); };
+  Se.sirene(cs.slice(0, 3), { duree: 3 }); Se.foret([cs[4]], [cs[5]]); const se = { noires: Se.mSol.count }; for (let t = 0; t < 2.2 * 2 + vol.aller + 1; t += 0.1) Se.update(0.1, t); se.sur = dist(cs[9]) < 0.01; for (let t = 0; t < 40; t += 0.1) Se.update(0.1, t);
+  Se.foret([], []); se.fini = !Se.vols.length && !Se.mCorps.visible && !Se.mOndes.visible && !Se.mSol.visible; catas.secours = se;
   return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
@@ -62,6 +66,7 @@ await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
   && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
-  && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye;
+  && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye
+  && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

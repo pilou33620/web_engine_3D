@@ -66,6 +66,7 @@ export function ajuster(v, q, ile) {
     else for (const [g, [I, R]] of Object.entries(v.voisinage)) if (!VOISINAGE[g]?.mal) v.voisinage[g] = [I * e, R + Math.max(0, b - 1) * 2]; // (santé, sécurité, éducation… ; au-dessus de 100 %, une case de portée de plus à 150 %)
   }
   if (q.degats > 0) { for (const k of ['transport', 'hotel', 'attrait', 'loisir', 'recherche']) v[k] *= 0.5; v.logement *= 0.8; for (const r in v.prod) v.prod[r] *= 0.5; }
+  if (q.evacue) { for (const k of ['hotel', 'attrait', 'loisir', 'recherche', 'impots']) v[k] = 0; for (const r in v.prod) if (RES[r]?.produit) v.prod[r] = 0; } // (évacué, à l'arrêt ce mois-ci ; le courant et l'eau gardent une équipe : secours.js)
   if (ile.evts?.greve) for (const r in v.prod) if (RES[r]?.produit) v.prod[r] *= 0.7;
   if (ile.mesures?.confinement) { for (const r in v.prod) if (RES[r]?.produit) v.prod[r] *= 0.75; v.loisir *= 0.5; v.attrait *= 0.5; } // (épidémie : epidemies.js)
   if (ile.evts?.canicule) for (const r of ['elec', 'eau']) if (v.conso[r]) v.conso[r] *= 1.2;
@@ -175,6 +176,7 @@ const protegeCrue = (q) => (q.recu?.nature || 0) >= 1; // (une réserve naturell
 /** Une digue (spécialité) en service sur la case c ou sur une case voisine : elle arrête la crue et le raz-de-marée. */
 export const protegeDigue = (m, ile, c) => ile.quartiers.some(q => q.etat === 'actif' && q.specs?.includes('digue') && (q.c === c || m.carte.cases[q.c].v.includes(c)));
 const NOMS = { tempete: 'Tempête', crue: 'Crue', inondation: 'Grande crue', seisme: 'Séisme', tornade: 'Tornade', razdemaree: 'Raz-de-marée', eruption: 'Éruption' };
+NOMS.feu = 'Feu de forêt';
 /** Un quartier frappé : en ruine (probabilité pRuine), sinon endommagé (production réduite `duree` mois, réparable) ; noté au journal. */
 export function endommager(m, A, N, ile, q, type, pRuine = type === 'tempete' ? 0.08 : 0.03, duree) {
   const D = difficulte(m);
@@ -187,6 +189,7 @@ export function endommager(m, A, N, ile, q, type, pRuine = type === 'tempete' ? 
 export function blesses(m, N, ile, n, type) {
   if (!n) return;
   const hop = ile.quartiers.some(q => q.etat === 'actif' && q.type === 'hopital'), perte = Math.min(10, 2 + n) / (hop ? 2 : 1);
+  ile._perte = (ile._perte || 0) + Math.min(perte, ile.bonheur); // (secours.js en rend une partie)
   ile.bonheur = Math.max(0, ile.bonheur - perte);
   N(`${NOMS[type]} : ${n} quartier${n > 1 ? 's' : ''} touché${n > 1 ? 's' : ''}, bonheur −${perte}${hop ? ' (l’hôpital soigne les blessés)' : ' (sans hôpital, les blessés attendent les secours)'}`, 'mal', ile.id);
 }

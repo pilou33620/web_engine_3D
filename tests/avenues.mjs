@@ -23,6 +23,9 @@ const R = await p.evaluate(() => {
   const sec = { envoyes: 0, venus: 0, restants: 0, epave: false };
   const bat = G.cells.filter(c => c.building && c.n.some(v => v?.road && Ve.passe(c, v))); if (bat.length > 1) { bat[0].building.type = 'moderne_q_hopital'; bat[1].building.type = 'moderne_q_securite'; }
   const ep = Ve.cars.find(c => c.c?.road && !c.ligne && Ve.secours(c.c, c).length); if (ep) { const l = Ve.cars.filter(c => c.urgence); sec.envoyes = l.length; ep.choc = { t: 0, vx: 0, vz: 0, sol: ep.g.position.y, tour: 0, secours: l }; for (let k = 0; k < 2400; k++) { Ve.update(0.05, 600 + k * 0.05); for (const v of l) if (v.fait && !v.vu) { v.vu = true; sec.venus++; } } sec.restants = Ve.cars.filter(c => c.urgence).length; sec.epave = !!ep.choc; }
+  // un sinistre dans un quartier : ils y vont, s'arrêtent, rentrent à leur base ; une évacuation : des voitures partent vers un autre quartier et y disparaissent
+  { const but = bat.slice(2).find(c => { const l = Ve.secours(c, { g: { position: { x: c.x, z: c.z } } }, { rentre: true }); return l.length; }), l = Ve.cars.filter(c => c.urgence), f = but ? Ve.fuir(but, bat[0], 3) : []; let base = 0;
+    for (let k = 0; k < 2400; k++) { Ve.update(0.05, 720 + k * 0.05); for (const v of l) if (v.parti && !v.vu) { v.vu = true; base += v.fait && v.c === v.ligne[0]; } } sec.sinistre = l.length > 0 && base === l.length; sec.fuite = f.length === 3 && !Ve.cars.some(c => c.fuite || c.urgence); }
   // la caténaire : au-dessus de chaque ligne où roule une rame à pantographe, pas des autres ; un poteau du train n'est jamais sur une chaussée ; elle suit la ligne qu'on retire
   const elec = (l) => Ve.trains.some(t => t.line === l && t.genre !== 'fret' && t.genre !== 'vapeur'), lignes = [...e.rails.lines, ...e.trams.lines], cat = { lignes: lignes.filter(elec).length, faux: lignes.filter(l => !!l.fils !== elec(l)).length, poteaux: 0, surRoute: 0 };
   for (const l of lignes) for (const o of l.poteaux || []) { cat.poteaux++; const S = Rd.traces.get(G.at(o.x, o.z)); if (S && e.rails.lines.includes(l) && S.tronçons.some(q => q.P.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < q.demi))) cat.surRoute++; }
@@ -31,5 +34,5 @@ const R = await p.evaluate(() => {
   Rd.setStyle('bords'); return { tram: l.length, avenues, paires, ecart, passages: P.length, voitures: Ve.cars.length, saut, chocs, bloque, ferme, ouvert, nan, rendu: Rd.passages.liste.length, sec, cat };
 });
 await b.close();
-const ko = errs.length || R.nan || !R.paires || R.ecart > 1e-6 || R.avenues < 3 || R.saut > 0.12 || R.chocs || R.bloque > 40 || (R.passages && !(R.ferme && R.ouvert)) || R.rendu || !R.sec.envoyes || R.sec.venus < R.sec.envoyes || R.sec.restants || R.sec.epave || !R.cat.lignes || R.cat.faux || !R.cat.poteaux || R.cat.surRoute || R.cat.fret || R.cat.reste;
+const ko = errs.length || R.nan || !R.paires || R.ecart > 1e-6 || R.avenues < 3 || R.saut > 0.12 || R.chocs || R.bloque > 40 || (R.passages && !(R.ferme && R.ouvert)) || R.rendu || !R.sec.envoyes || R.sec.venus < R.sec.envoyes || R.sec.restants || !R.sec.sinistre || !R.sec.fuite || R.sec.epave || !R.cat.lignes || R.cat.faux || !R.cat.poteaux || R.cat.surRoute || R.cat.fret || R.cat.reste;
 console.log((ko ? 'KO' : 'OK') + '  avenues ' + JSON.stringify(R) + errs.slice(0, 2).join('\n')); if (ko) process.exit(1);

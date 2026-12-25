@@ -13,6 +13,7 @@ import { Ambiance } from './Ambiance.js';
 import { Weather } from './Weather.js';
 import { Particles } from './Particles.js';
 import { Catastrophes } from './Catastrophes.js';
+import { Secours } from './Secours.js';
 import { Clouds } from './Clouds.js';
 import { Vehicles } from './Vehicles.js';
 import { LightPools } from './Lights.js';
@@ -46,6 +47,7 @@ export function creerVille(el, grille, { graine = 'ville', routes = 'bords', ...
   e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
   e.particles = e.add(new Particles(e));
   e.catastrophes = e.add(new Catastrophes(e)); // (éruption, tornade, vague)
+  e.secours = e.add(new Secours(e)); // (hélicoptère, sirène, feux de forêt)
   e.clouds = e.add(new Clouds(e));
   e.props = new THREE.Group(); e.scene.add(e.props);
   e.lights = e.add(new LightPools(e));

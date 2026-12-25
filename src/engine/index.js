@@ -25,6 +25,7 @@ export { Horizon } from './Horizon.js';
 export { Ambient } from './Ambient.js';
 export { Volcano } from './Volcano.js';
 export { Catastrophes } from './Catastrophes.js';
+export { Secours } from './Secours.js';
 export { EPOQUES, EPOQUES_CHOIX, typesDe, populateEpoque, setSaison, teinter } from './Epoques.js';
 export { Anciens } from './Anciens.js';
 export { Ferries } from './Ferries.js';
