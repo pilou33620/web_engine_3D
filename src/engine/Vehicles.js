@@ -202,19 +202,27 @@ export class Vehicles {
     }
   }
   /** Les secours vers l'accident de la voiture epave, dans la case but : l'ambulance de l'hôpital et le camion de la caserne les plus proches par les rues (rien si la ville n'en a pas).
-   *  Ils viennent vite, restent quelques secondes près de l'épave, puis s'en vont (urgence : 'ambulance' ou 'pompiers'). */
-  secours(but, epave) {
+   *  Ils viennent vite, restent quelques secondes près de l'épave, puis s'en vont (urgence : 'ambulance' ou 'pompiers') ; rentre : ils font demi-tour et reviennent
+   *  à leur quartier (un sinistre : epave = { g: { position } }, le point où s'arrêter). */
+  secours(but, epave, { rentre = false } = {}) {
     const de = new Map([[but, null]]), file = [but], out = [], voulus = { hopital: 'ambulance', securite: 'pompiers' };
     for (let i = 0; i < file.length && i < 400; i++) {
       const c = file[i], d = c.building && CATALOG[c.building.type], q = d?.cat === 'quartiers' && c.building.variant <= 2 ? d.quartier : '';
-      if (voulus[q]) { const l = [c]; while (l.at(-1) !== but) l.push(de.get(l.at(-1))); const fin = but.n.find(v => v && v !== l.at(-2) && this.passe(but, v)); if (l.length > 1 && fin) out.push([voulus[q], [...l, fin]]); delete voulus[q]; }
+      if (voulus[q]) { const l = [c]; while (l.at(-1) !== but) l.push(de.get(l.at(-1))); const fin = !rentre && but.n.find(v => v && v !== l.at(-2) && this.passe(but, v)); if (l.length > 1 && (fin || rentre)) out.push([voulus[q], fin ? [...l, fin] : l]); delete voulus[q]; }
       for (const v of c.n) if (v && !de.has(v) && this.passe(v, c)) { de.set(v, c); file.push(v); }
     }
-    return out.map(([urgence, ligne]) => { const v = { a: ligne[0], b: ligne[1], ligne, dir: 1, k: 1, t: 0, speed: 1.7, urgence, but, epave, g: this.voiture(this.geos[urgence] ||= vehicleGeo(urgence)) }; this.cars.push(v); return v; });
+    return out.map(([urgence, ligne]) => { const v = { a: ligne[0], b: ligne[1], ligne, dir: 1, k: 1, t: 0, speed: 1.7, urgence, but, epave, rentre, g: this.voiture(this.geos[urgence] ||= vehicleGeo(urgence)) }; this.cars.push(v); return v; });
+  }
+  /** Une évacuation : n voitures quittent la case de vers la case vers, par les rues, et y disparaissent (rien si aucune rue n'y mène). */
+  fuir(de, vers, n = 4) {
+    const vue = new Map([[vers, null]]), file = [vers]; for (let i = 0; i < file.length && i < 600 && !vue.has(de); i++) for (const v of file[i].n) if (v && !vue.has(v) && this.passe(v, file[i])) { vue.set(v, file[i]); file.push(v); }
+    if (de === vers || !vue.has(de)) return []; const ligne = [de]; while (ligne.at(-1) !== vers) ligne.push(vue.get(ligne.at(-1)));
+    return Array.from({ length: n }, (_, i) => { const v = { a: de, b: ligne[1], ligne, dir: 1, k: 1, t: 0, speed: 1 - i * 0.12, fuite: true, g: this.voiture(this.variante('van', i)) }; this.cars.push(v); return v; });
   }
   /** Un véhicule de secours : la vitesse voulue ; il s'arrête au plus près de l'épave, puis finit sa route et disparaît. */
   intervenir(c, dt) {
     if (c.arret > 0) { c.arret -= dt; return 0; }
+    if (c.fait && c.rentre) { if (c.c === c.ligne[0]) c.parti = true; return c.speed * 0.8; }
     if (c.fait) { if (c.c !== c.but) c.parti = true; return c.speed * 0.6; }
     if (c.c !== c.but) return c.speed;
     const p = c.g.position, q = c.epave.g.position, d = Math.hypot(p.x - q.x, p.z - q.z), loin = c.dmin != null && d > c.dmin + 0.004; c.dmin = Math.min(c.dmin ?? 9, d);
@@ -275,6 +283,7 @@ export class Vehicles {
       c.ch = this.chemin(c.c, c.p, c.n); c.d = f * c.ch.L; c.file = null;
     }
     let v = c.urgence ? this.intervenir(c, dt) : c.speed / (1 + charge(c.c));
+    if (c.fuite && c.c === c.ligne.at(-1)) c.parti = true;
     for (const [ligne, voie, N, cote] of c.ch.arrets || []) { // un passage à niveau fermé : elle s'arrête à la ligne, ou derrière celles qui attendent
       const clos = N.clos || N.ferme > 0.3, F = N.files[cote];
       if (c.file === N && !clos) { const i = F.indexOf(c); c.repart = (c.repart ?? i * 0.35) - dt; if (c.repart <= 0) { F.splice(i, 1); c.file = null; c.repart = null; } else v = 0; continue; } // (elles repartent l'une après l'autre)

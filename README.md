@@ -375,7 +375,9 @@ défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les import
 - `simulation.js` : `creerMonde`, `calculer`, `moisIle`, `avancer`, `sauver` / `charger`, les actions (`construire`, `ameliorer`, `specialiser`…),
   l'IA, le commerce, les ferries, les trains ; il réexporte ce que le jeu appelle de `gestion.js` (budget, emprunts, `saison`, `soleil`,
   `lumiere`, effets de la météo, événements, `normaliser`, `DIFFICULTES`) et d'`environnement.js` (air, eau, sols : `ENV`, `REJETS`, `CO2`,
-  `SOL`) ; `catastrophes.js` : éruption, raz-de-marée, crue, séisme, tornade.
+  `SOL`) ; `catastrophes.js` : éruption, raz-de-marée, crue, séisme, tornade ; `secours.js` (équipes, évacuation,
+  exercice, entraide, carte des risques) et `feux.js` (feux de forêt) ; à l'image : `e.secours.helico(de, vers)`, `.sirene(cases)`, `.foret(feux, brulees)`,
+  `e.vehicles.secours(case, { g: { position } }, { rentre: true })` et `.fuir(de, vers)`.
 - **Modifier ou compléter le catalogue**, une fois, avant `creerMonde` (les modules sont partagés : le changement vaut pour toute la page) :
   les objets et tableaux exportés se changent directement, les nombres seuls par `regler`, et une spécialité s'ajoute par `nouvelleSpecialite`
   (la fonction `specialite` du moteur, à appeler avant de créer le moteur pour qu'elle soit dessinée) :

@@ -85,6 +85,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     /** Le repère d'un quartier dessiné ici, et la place des fêtes d'un centre-ville { x, z, r } (les événements de QuartiersVie.js) ; null : le moteur le dessine. */
     repere: (it) => { const q = quartiers.get(it.cell.i); return q ? { m: matrice(it.cell.x, HAUT(it.cell), it.cell.z, it.rot), fete: q.p.t.src.userData.fete } : null; },
     hauteur: (c) => { const q = quartiers.get(c.i); return q ? new THREE.Box3().setFromObject(q.p.t.src).max.y : 0; },
+    /** La forêt de la case brûle (oui : des sapins calcinés clairsemés) ou repousse. */
+    bruler(c, oui) { for (const p of [...(parCase.get(c.i) || [])]) retirer(p); if (occupee(c)) return; if (oui) for (let k = 0; k < 5; k++) { const a = k * 1.257 + rng(), r = 0.2 + rng() * 0.45; objet('sapin_calcine', c, c.x + Math.cos(a) * r, HAUT(c), c.z + Math.sin(a) * r, 0.5 + rng() * 0.3, VEG); } else semer(c); },
     poses: () => nPoses, types: () => new Set([...utilises, ...[...types.keys()].map(k => k.replace(/^(quartier|q)_/, '').replace(/_\d+$/, ''))]).size,
   };
   B.resetModels(); // (ceux déjà assemblés)
