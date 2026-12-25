@@ -14,9 +14,9 @@ const ouvrir = async (q) => {
 let p = await ouvrir('carte=archipel&epoque=moderne&contenu=quartiers');
 const r = await p.evaluate(async () => {
   const Q = hexa.quartiersVie, B = hexa.buildings, c = Q.quartiers('residentiel')[0].cell, attendre = (ms) => new Promise(r => setTimeout(r, ms));
-  const ev = ['match', 'marche', 'cortege'].map(t => Q.evenement(t));
+  const ev = ['match', 'jeux', 'marche', 'cortege'].map(t => Q.evenement(t));
   // les fêtes : une seule à la fois dans un centre-ville ; l'hôpital de campagne se prolonge ; un seul appel de dessin par couleur de foule
-  const place = Q.quartiers('centre').find(x => x.variant <= 2).cell, la = () => Q.actifs.filter(a => a.it === place.building && a.duree), fetes = ['noel', 'carnaval', 'musique', 'fete'].map(t => Q.evenement(t, place) && la().length === 1 && la()[0].type === t && la()[0].g.children.length <= 10);
+  const place = Q.quartiers('centre').find(x => x.variant <= 2).cell, la = () => Q.actifs.filter(a => a.it === place.building && a.duree), fetes = ['noel', 'carnaval', 'musique', 'fete', 'expo'].map(t => Q.evenement(t, place) && la().length === 1 && la()[0].type === t && la()[0].g.children.length <= 10);
   fetes.push(!Q.evenement('marche', place)); const terrain = hexa.grid.cells.find(x => x.h > 0 && x.h < 1 && !x.building && !x.road && !x.river && !x.rail); Q.batir(terrain, 'moderne_q_hopital', { duree: 0.01 }); Q.etat(terrain, 'niveau1');
   fetes.push(Q.evenement('epidemie', terrain)); const n0 = Q.actifs.length; fetes.push(Q.evenement('epidemie', terrain) && Q.actifs.length === n0);
   Q.update(0.1, hexa.time + 3); fetes.push(Q.actifs.every(a => a.g.visible));

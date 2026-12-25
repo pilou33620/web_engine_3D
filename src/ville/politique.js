@@ -12,6 +12,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MANDAT = { duree: 48, majorite: 50, impots: 0.15 };
 /** Ce que vaut chaque événement en cours, en points d'opinion. */
 export const EVENEMENTS = { greve: -8, manif: -5, scandale: -10, fete: 4, noel: 3, carnaval: 2, musique: 2, epidemie: -5, match: 3, guerre: -5, opposition: -4, victoire: 4, defaite: -6 }; // militaire (guerre…defaite : militaire.js)
+Object.assign(EVENEMENTS, { jeux: 6, expo: 6, fiasco: -6 }); // idees (grands_evenements.js : la fête réussie, ou ratée)
 const SCANDALES = ['un adjoint a payé ses vacances avec le budget des parcs', 'des marchés publics truqués au port', 'le maire arrosait son golf pendant la sécheresse',
   'des emplois fictifs à la mairie', 'un pont inauguré deux fois, jamais terminé'];
 

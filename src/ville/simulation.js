@@ -9,6 +9,9 @@ import * as G from './gestion.js';
 import * as Env from './environnement.js';
 import { catastrophes } from './catastrophes.js';
 import * as Epi from './epidemies.js';
+import * as Gd from './grands_evenements.js'; // idees
+import { relever } from './historique.js'; // idees
+import { mois as moisMaires } from './maires.js'; // idees
 import * as P from './politique.js'; // politique
 import * as Mil from './militaire.js'; // militaire
 import * as IA from './ia/index.js';
@@ -563,6 +566,7 @@ export function avancer(m) {
   for (const n of env.notes) noter(m, n.texte, n.genre, n.ile);
   Epi.epidemies(m, () => alea(m.aleaEpidemie ??= { alea: m.alea }), (texte, genre, ile) => noter(m, texte, genre, ile), // (son propre hasard : une partie sans épidémie se déroule comme avant)
     (a, b) => (ferry(m, a.id, b.id) ? 'ferry' : m.contrats.some(c => !RES[c.res].reseau && cle(c.de, c.vers) === cle(a.id, b.id)) ? 'cargo' : ''));
+  Gd.mois(m); // idees (les Jeux ou l'Exposition universelle, tous les 8 ans)
   tourisme(m);
   // les contrats : on paie, on compte les mois
   for (const c of [...m.contrats]) {
@@ -573,10 +577,12 @@ export function avancer(m) {
     if (--c.mois <= 0) { m.contrats = m.contrats.filter(x => x !== c); if ([c.de, c.vers].includes(m.joueur)) noter(m, `Fin du contrat ${RES[c.res].icone} avec ${nom(m, c.de === m.joueur ? c.vers : c.de)}`); }
   }
   for (const ile of m.iles) moisIle(m, ile);
+  moisMaires(m); // idees (les quartiers confiés à un maire)
   IA.mois(m); // (ia/index.js : les IA des îles, puis le commerce et la diplomatie)
   if (m.militaire) { Mil.mois(m, ctxMil(m)); changer(m); } // militaire (missions, combats, menaces, armées des IA, guerres)
   m.propositions = m.propositions.filter(p => p.expire > m.mois);
   for (const ile of m.iles) calculer(m, ile);
+  relever(m); // idees (les courbes)
   const j = m.iles[m.joueur];
   if (!j) { for (const i of m.iles) { const f = G.enFaillite(i); if (f && !i.faillite) noter(m, `Faillite : ${i.nom} croule sous les dettes`, 'mal', i.id); i.faillite = f; } return; } // (spectateur : ni objectifs ni fin de partie)
   for (const o of OBJECTIFS) if (!m.objectifs.includes(o.id) && o.test(m, j)) { m.objectifs.push(o.id); noter(m, `Objectif atteint : ${o.nom}`, 'bon'); }
@@ -592,6 +598,7 @@ export function avancer(m) {
 
 function tourisme(m) {
   const attr = m.iles.map(i => i._t.attrait * (0.5 + i.bonheur / 100) * (1 + (i.bonus.tourisme || 0)) * (i.quartiers.some(q => q.type === 'aerodrome' && q.etat === 'actif') ? 1.5 : 1));
+  Gd.elan(m, attr); // idees
   for (const i of m.iles) i.touristes = 0;
   const saison = G.effetsMeteo(m).tourisme; // (plus de départs l'été, moins l'hiver)
   for (const j of m.iles) {
