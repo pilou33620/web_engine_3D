@@ -208,7 +208,7 @@ routes se redessinent à l'image suivante. Une case élargie par le jeu (`ville.
 au milieu ; elle se resserre vers une rue simple. `node tests/avenues.mjs`.
 
 Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
-`e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R dans un coin de la case).
+`e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R au bord de la case).
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
