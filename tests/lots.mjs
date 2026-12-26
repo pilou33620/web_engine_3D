@@ -4,9 +4,12 @@
 //    au-delà ; jamais hors du champ ; toutes après un rebuild (m.tout).
 // 2. La liste des pièces à dessiner gardée par caméra (Lot : _updateDrawParameters) est toujours celle que three.js recalcule : quand la caméra
 //    bouge, quand des pièces sont cachées, quand une pièce sort du champ.
+// 3. Le format compact des géométries (compacter) garde les formes et les couleurs.
 import * as THREE from 'three';
 import { Buildings } from '../src/engine/Buildings.js';
 import { rectGrid } from '../src/engine/hex.js';
+import { Geo } from '../src/engine/models.js';
+import { compacter } from '../src/engine/shared.js';
 import '../src/engine/Quartiers.js';
 
 const erreurs = [], N = 40;
@@ -47,5 +50,9 @@ for (let k = 0; k < 12; k++) {
     if (liste(M) !== attendu) { erreurs.push(`image ${k}, lot ${n}, caméra ${cam.type} : la liste gardée n'est pas celle de three.js`); break; }
   }
 }
+// ── 3. Le format compact : mêmes positions, normales et couleurs à l'arrondi près, et le modèle garde ses couleurs en flottants
+{ const g = new Geo().box(1, 2, 3, 0x3a6fd8, { ry: 0.7 }).box(1, 1, 1, 0x4a4654, { x: 2 }).build(), c = compacter(g), pire = (nom) => { const a = g.attributes[nom], b = c.attributes[nom]; let m = 0; for (let i = 0; i < a.count; i++) for (const f of ['getX', 'getY', 'getZ']) m = Math.max(m, Math.abs(a[f](i) - b[f](i))); return m; };
+  if (pire('position') || pire('normal') > 0.51 / 127 || pire('color') > 0.51 / 255 || c.attributes.color.getW(0) !== 1) erreurs.push(`format compact : écarts ${['position', 'normal', 'color'].map(pire)}`);
+  if (!(g.attributes.color.array instanceof Float32Array) || compacter(c).attributes.normal !== c.attributes.normal) erreurs.push('format compact : le modèle a perdu ses couleurs, ou ses normales sont compactées deux fois'); }
 console.log(erreurs.length ? 'ÉCHEC\n  ' + erreurs.slice(0, 10).join('\n  ') : `OK lots : cadence (${nb.join(' / ')} cases dans le champ à < 10, < 30, au-delà) et liste gardée par caméra`);
 process.exit(erreurs.length ? 1 : 0);

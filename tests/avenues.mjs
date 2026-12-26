@@ -33,9 +33,10 @@ const R = await p.evaluate(() => {
   { const but = bat.slice(2).find(c => { const l = Ve.secours(c, { g: { position: { x: c.x, z: c.z } } }, { rentre: true }); return l.length; }), l = Ve.cars.filter(c => c.urgence), f = but ? Ve.fuir(but, bat[0], 3) : []; let base = 0;
     for (let k = 0; k < 2400; k++) { Ve.update(0.05, 720 + k * 0.05); for (const v of l) if (v.parti && !v.vu) { v.vu = true; base += v.fait && v.c === v.ligne[0]; } } sec.sinistre = l.length > 0 && base === l.length; sec.fuite = f.length === 3 && !Ve.cars.some(c => c.fuite || c.urgence); }
   // la caténaire : au-dessus de chaque ligne où roule une rame à pantographe, pas des autres ; un poteau du train n'est jamais sur une chaussée ; elle suit la ligne qu'on retire
+  e.rails.cablerVues(true); e.trams.cablerVues(true); // (au jeu : seulement près de la caméra)
   const elec = (l) => Ve.trains.some(t => t.line === l && t.genre !== 'fret' && t.genre !== 'vapeur'), lignes = [...e.rails.lines, ...e.trams.lines], cat = { lignes: lignes.filter(elec).length, faux: lignes.filter(l => !!l.fils !== elec(l)).length, poteaux: 0, surRoute: 0 };
   for (const l of lignes) for (const o of l.poteaux || []) { cat.poteaux++; const S = Rd.traces.get(G.at(o.x, o.z)); if (S && e.rails.lines.includes(l) && S.tronçons.some(q => q.P.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < q.demi))) cat.surRoute++; }
-  { const c = l.slice(0, 4), f = e.trams.add(c); Ve.addTrain(f, 1, 'fret'); cat.fret = !!f.fils; e.trams.clear(); cat.reste = e.trams.group.children.length; }
+  { const c = l.slice(0, 4), f = e.trams.add(c); Ve.addTrain(f, 1, 'fret'); e.trams.cablerVues(true); cat.fret = !!f.fils; e.trams.clear(); cat.reste = e.trams.group.children.length; }
   const nan = Rd.group.children.some(o => o.geometry.attributes.position.array.some(x => !Number.isFinite(x)));
   Rd.setStyle('bords'); return { tram: l.length, avenues, paires, ecart, passages: P.length, voitures: Ve.cars.length, saut, chocs, bloque, ferme, ouvert, nan, larg, rendu: Rd.passages.liste.length, sec, cat };
 });
