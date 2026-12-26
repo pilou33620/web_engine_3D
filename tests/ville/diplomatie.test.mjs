@@ -36,9 +36,9 @@ const diriger = (ile, cle) => { ile.dirigeant = { cle, genes: { ...D.DIRIGEANTS[
   assert.ok(i.pauseOffres === m.mois + 6 && S.relation(m, 0, 1) === -5, '3 refus : pause de 6 mois, le Conquérant baisse la relation de 3');
 }
 
-// ── 3 graines × 10 ans : le Marchand a nettement le plus de contrats et de ferries ; des embargos entre IA ; des alliances
+// ── 9 graines × 10 ans : le Marchand a nettement le plus de contrats et de ferries ; des embargos entre IA ; des alliances
 const par = {}, t0 = Date.now(); let embIA = 0, alliances = 0, m;
-for (const g of [1, 2, 3]) {
+for (const g of [1, 2, 3, 4, 5, 6, 7, 8, 9]) { // (sur 3 parties, l'écart des ferries tenait au hasard)
   m = monde(g);
   const vus = new Set(), fer = new Set(), nC = {}, nF = {};
   for (let k = 0; k < MOIS; k++) {
@@ -51,7 +51,7 @@ for (const g of [1, 2, 3]) {
   for (const i of m.iles.filter(i => i.ia)) { const p = (par[i.dirigeant.cle] ||= { n: 0, c: 0, f: 0 }); p.n++; p.c += nC[i.id] || 0; p.f += nF[i.id] || 0; }
 }
 const moy = Object.fromEntries(Object.entries(par).map(([k, v]) => [k, { c: v.c / v.n, f: v.f / v.n }]));
-console.log(`${MOIS} mois × 3 graines (${((Date.now() - t0) / 1000).toFixed(1)} s) : contrats / ferries par île : ${Object.entries(moy).map(([k, v]) => `${k} ${v.c.toFixed(1)}/${v.f.toFixed(1)}`).join(' · ')} ; embargos entre IA ${embIA} ; alliances (au plus) ${alliances}`);
+console.log(`${MOIS} mois × 9 graines (${((Date.now() - t0) / 1000).toFixed(1)} s) : contrats / ferries par île : ${Object.entries(moy).map(([k, v]) => `${k} ${v.c.toFixed(1)}/${v.f.toFixed(1)}`).join(' · ')} ; embargos entre IA ${embIA} ; alliances (au plus) ${alliances}`);
 for (const [k, v] of Object.entries(moy)) if (k !== 'marchand') assert.ok(moy.marchand.c > 1.2 * v.c && moy.marchand.f > 1.2 * v.f, `le Marchand commerce nettement plus (+20 %) que ${k}`);
 assert.ok(embIA > 0, 'des embargos entre îles IA');
 assert.ok(alliances > 0, 'des alliances commerciales');
