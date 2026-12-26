@@ -5,7 +5,7 @@ import { geoDe } from '../engine/models.js';
 import { SAISON, feuillage } from '../engine/shared.js';
 
 const N = 128, PAS = 2 / N, TOUJOURS = 1 << 15, TRONC = 0x7a5236;
-const boule = (r, h, cols, d = 0) => (g, v) => { g.cyl(r * 0.16, r * 0.24, h, 5, TRONC); const [c, k] = feuillage(cols[v], v * 0.37, v * 0.61); g.ball(r * Math.max(k, 0.55), c, { y: h + r * 0.62 }, 1); if (d) g.ball(r * 0.62 * Math.max(k, 0.55), c, { x: r * 0.55, y: h + r * 0.3, z: r * 0.2 }, 1); };
+const boule = (r, h, cols, d = 0) => (g, v) => { g.cyl(r * 0.16, r * 0.24, h, 5, TRONC); const [c, k] = feuillage(cols[v], v * 0.37, v * 0.61); g.ball(r * Math.max(k, 0.55), c, { y: h + r * 0.62 }, 1); if (d) g.ball(r * 0.62 * Math.max(k, 0.55), c, { x: r * 0.55, y: h + r * 0.3, z: r * 0.2 }); };
 /** Les essences : leur écart le long de la rue, leur dessin (v : la variante, 0 à 2). */
 const ESSENCES = {
   platane: { pas: 0.135, f: boule(0.036, 0.04, [0x6fa442, 0x7fb04a, 0x5f9438], 1) },
