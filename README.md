@@ -383,7 +383,8 @@ défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les import
   exercice, entraide, carte des risques) et `feux.js` (feux de forêt) ; à l'image : `e.secours.helico(de, vers)`, `.sirene(cases)`, `.foret(feux, brulees)`,
   `e.vehicles.secours(case, { g: { position } }, { rentre: true })` et `.fuir(de, vers)` ;
 - `merveilles.js` : les merveilles (une par île, en quatre étapes ; les uniques en course). En ajouter une : une ligne dans `MERVEILLES`, une
-  autre dans `JEU` (`src/modeles/merveilles_jeu.js` : le dessin de `merveilles.js`, coupé à la hauteur de l'étape) ; 11 dessins attendent.
+  autre dans `JEU` (`src/modeles/merveilles_jeu.js` : le dessin de `merveilles.js`, coupé à la hauteur de l'étape) ; 11 dessins attendent. L'emplacement de chacune
+  (rivière, eau, montagne, centre) : les champs de `MERVEILLES`. Un viaduc (`viaduc`, et `pont` au catalogue) relie les routes des deux rives.
 - **Modifier ou compléter le catalogue**, une fois, avant `creerMonde` (les modules sont partagés : le changement vaut pour toute la page) :
   les objets et tableaux exportés se changent directement, les nombres seuls par `regler`, et une spécialité s'ajoute par `nouvelleSpecialite`
   (la fonction `specialite` du moteur, à appeler avant de créer le moteur pour qu'elle soit dessinée) :
