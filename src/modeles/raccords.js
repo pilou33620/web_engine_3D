@@ -8,11 +8,13 @@
 //  creerRaccords(e, monde) → { refaire(poses), place } ; poses : [{ it, t }], t : le type posé (index.js, preparer), null : dessiné par le moteur.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { CATALOG, champs, demiLargeurRoute, BORDURE_ROUTE, voie } from '../engine/Buildings.js';
+import { CATALOG, champs, demiLargeurRoute, BORDURE_ROUTE, voie, debutPente } from '../engine/Buildings.js';
 import { surfaceMaterial, compacter } from '../engine/shared.js';
 import { rueDe } from '../engine/Quartiers.js';
 import { TROTTOIR as BORDURE } from './quartiers/commun.js';
 import { ruesTraversee } from './quartiers/villes_plan.js';
+import { essenceDe, occupation, planter } from './alignements.js';
+import { CHEMIN_FERME } from './quartiers/fermes.js';
 import { coteVers, libre, interdit, couloirs, ENTREE, PARC, SOL_MER } from './acces.js';
 
 const COTE = 0.866, CHAUSSEE = 0x807b76, TROTTOIR = 0xe9e4d8, TIRETS = 0xf2c84a, CHEMIN = 0xd9c59a, PLAT = 0.05;
@@ -95,7 +97,8 @@ export function creerRaccords(e, monde) {
   /** Où finit l'accès du quartier de la case c vers sa voisine v ([la distance au centre où une voiture fait demi-tour, le rayon de son rond]) ; null : on ne roule pas jusque-là, ou on traverse. */
   const place = (c, v) => places.get(c.i + ':' + v.i) ?? null;
   const parcs = []; // (les parkings à poser : { cle, x, y, z, ry, v })
-  return { mesh, place, parcs, refaire(poses) { parcs.length = 0;
+  const arbres = []; // (les arbres le long des rues et des chemins : { nom, v, x, y, z, ry, s })
+  return { mesh, place, parcs, arbres, refaire(poses) { parcs.length = arbres.length = 0;
     const G = () => ({ P: [], N: [], C: [] }), R = G(), S = G(), H = { P: [], K: [], T: [], I: [] }, par = new Map(poses.map((p) => [p.it.cell, p])), bus = new Map(), avant = [...places].join(); places.clear();
     const quad = (g, a, b, c, d, col) => { for (const q of [a, b, c, a, c, d]) { g.P.push(q[0], q[1], q[2]); g.C.push(col[0], col[1], col[2]); } const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; for (let i = 0; i < 6; i++) g.N.push(n[0] / l, n[1] / l, n[2] / l); };
     for (const x of e.vehicles?.cars || []) if (x.ligne && !x.urgence) x.ligne.forEach((c, i) => { const a = x.ligne[i - 1], b = x.ligne[i + 1]; if (a && b && a !== b && par.has(c)) (bus.get(c) || bus.set(c, []).get(c)).push([a, b]); });
@@ -104,7 +107,7 @@ export function creerRaccords(e, monde) {
     const ouvertVers = (c, v) => { const { it, t } = par.get(c), k = c.n.indexOf(v), a = k * Math.PI / 3 + it.rot, U = t?.src.userData || {}; return it.variant <= 2 && !!sorte(c) && (!U.acces || U.acces.some(([x, z]) => x * Math.cos(a) + z * Math.sin(a) > 0.95)) && (!t?.fin || t.fin[coteVers(Math.cos(a), Math.sin(a), t.eau)] <= ENTREE); };
     const desservi = (c) => c.n.some((v) => v && v.h >= 0 && Math.abs(v.h - c.h) < PLAT && ouvertVers(c, v) && (v.road || (lie(c, v) ? voie(c, v) && !(sorte(c) === 'cour' && sorte(v) === 'cour') : ruelle(par.get(c).it, v)))), liens = new Set();
     for (const { it: { cell: c } } of poses) if (['cour', 'anneau'].includes(sorte(c)) && !desservi(c)) { const V = c.n.filter((v) => v && lie(c, v) && ouvertVers(c, v) && ouvertVers(v, c)), v = V.find(desservi) || V[0]; if (v) liens.add(c.i + ':' + v.i).add(v.i + ':' + c.i); }
-    for (const { it, t, p: pose } of poses) { let rues = 0, gare = false, sentier = false; // (gare : un parking suffit autour d'une place centrale)
+    for (const { it, t, p: pose } of poses) { let rues = 0, gare = false, sentier = false; const voies = []; /* (ce qui sera bordé d'arbres) */ // (gare : un parking suffit autour d'une place centrale)
       const c = it.cell, sol = solDe(it, t), [BORDS, ASPH, TIRET] = rueDeLEpoque(CATALOG[it.type].epoque || 'moderne'); if (!sol) continue; const U = t?.src.userData || {}, nature = CATALOG[it.type].quartier === 'reserve' && it.variant <= 2, co = Math.cos(it.rot), si = Math.sin(it.rot), genre = sorte(c), Y = genre === 'anneau' ? Math.max(0.0212, sol.y - 0.004) : sol.y, lignes = bus.get(c) || [], anneau = genre === 'anneau' ? 0.706 : 0.765;
       const verdure = c.n.map((v, k) => { if (!v || U.herbe || U.champs || U.entree === null || !lie(c, v) || !sol.bord[coteVers(Math.cos(k * Math.PI / 3 + it.rot), Math.sin(k * Math.PI / 3 + it.rot))].every(Boolean)) return null; const q = par.get(v), K = solDe(q.it, q.t)?.col; return K && vert(K) && (!vert(sol.col) || (c.i < v.i && K.some((x, i) => Math.abs(x - sol.col[i]) > 0.03))) ? K : null; }); // (contre un quartier vert, son herbe mord sur le pavé ou sur une autre herbe)
       const campagne = c.n.map((v, k) => !!verdure[k] || (!!v && v.h >= 0 && !(!U.herbe && !U.champs && Math.abs(v.h - c.h) < PLAT && lie(c, v)))) /* (un village, une ferme : l'herbe jusqu'au bord, même contre un quartier) */, D = e.terrain?.tops && c.h >= 0 && (U.herbe || campagne.includes(true)) ? e.terrain.dessus(c) : null, [l0, l1] = LISIERE[U.champs ? 'champs' : genre] || LISIERE.cour, dessus = Math.max(Y, (U.entree === null && t.fin ? SOL_MER : sol.haut) + (t ? 0.004 : 0)), dalle = dessus + 0.0009; // (un modèle est posé 4 mm au-dessus de sa case)
@@ -119,6 +122,7 @@ export function creerRaccords(e, monde) {
       }
       /** Une bande le long de pts (repère de la case), de x à y en travers. */
       const ruban = (pts, x, y, dy, col) => {
+        if (col === BORDS || col === TERRE) voies.push({ pts, demi: y });
         const n = pts.length, cote = (o) => pts.map((p, i) => { const q = pts[Math.max(0, i - 1)], r = pts[Math.min(n - 1, i + 1)], u = [p[0] - q[0], p[1] - q[1]], w = [r[0] - p[0], r[1] - p[1]], lu = Math.hypot(...u) || 1, lw = Math.hypot(...w) || 1, m = [u[0] / lu + w[0] / lw, u[1] / lu + w[1] / lw], l = Math.hypot(...m), s = o / (i && i < n - 1 ? l / 2 : 1); return [p[0] - m[1] / l * s, p[1] + m[0] / l * s]; });
         const A = cote(x), B = cote(y); for (let i = 1; i < n; i++) quad(R, ...[A[i - 1], A[i], B[i], B[i - 1]].map(p => [c.x + p[0], c.h + dessus + 0.003 + dy, c.z + p[1]]).reverse(), col);
       };
@@ -133,7 +137,7 @@ export function creerRaccords(e, monde) {
           if (v.road) { acces = 'rue'; y0 = Math.max(0, v.h - c.h) + 0.0145; } else if (joint) { acces = voisin && (versBus.has(k) || liens.has(c.i + ':' + v.i) || (voie(c, v) && !(genre === 'cour' && voisin === 'cour'))) ? 'rue' : null; y0 = Math.max(0, v.h - c.h) + HAUT + 0.003; } else if (ruelle(it, v)) { acces = 'rue'; y0 = Math.max(0, v.h - c.h) + 0.0125; }
         }
         // ── le sol, jusqu'au bord
-        const passe = U.fleuves?.some((P) => [P[0], P.at(-1)].some(([x, z]) => x * dx + z * dz > 0.85)), plein = sol.deborde[km] ? 0.0278 : c.mer ? 0.0065 : 0.0035, E = joint ? Math.max(0, v.h - c.h) + HAUT : plat ? Math.max(0, v.h - c.h) + plein : v?.h >= 0 ? plein : Math.max(0.022, plein * 0.99), A = Math.max(coinH(k), plat ? 0 : E), B = Math.max(coinH((k + 1) % 6), plat ? 0 : E), r0 = genre === 'anneau' ? 0.757 : 0.706, pli = plat && v.h > c.h + 0.01 ? 0.73 : PLI;
+        const passe = U.fleuves?.some((P) => [P[0], P.at(-1)].some(([x, z]) => x * dx + z * dz > 0.85)), plein = sol.deborde[km] ? 0.0278 : c.mer ? 0.0065 : 0.0035, E = joint ? Math.max(0, v.h - c.h) + HAUT : plat ? Math.max(0, v.h - c.h) + plein : v?.h >= 0 ? plein : Math.max(0.022, plein * 0.99), A = Math.max(coinH(k), plat ? 0 : E), B = Math.max(coinH((k + 1) % 6), plat ? 0 : E), r0 = genre === 'anneau' ? 0.757 : 0.706, pli = plat && v.h > c.h + 0.01 ? debutPente(c) : PLI;
         const pre = campagne[k] && D, f = U.entree === null || t?.eau ? RIEN /* (au bord de l'eau, le quai du modèle va déjà jusqu'au bord) */ : sol.bord[km], tous = U.champs || f.every(Boolean), seuil = W + K + 0.006, fleuve = U.fleuves?.length, ferme = (w) => U.entree !== null && (tous || fleuve || f[Math.min(PAS - 1, Math.floor((w + 0.5) * PAS))]), noeuds = tous ? [-0.5, -5 / 12, -0.15, -seuil, seuil, 0.15, 5 / 12, 0.5] : Array.from({ length: PAS + 1 }, (_, i) => i / PAS - 0.5);
         const bordY = (w) => (acces === 'rue' && Math.abs(w) <= seuil + 1e-6 ? y0 - 0.003 : Math.abs(w) > 0.4999 ? (w < 0 ? A : B) : E);
         for (let i = 1; i < noeuds.length; i++) {
@@ -165,12 +169,12 @@ export function creerRaccords(e, monde) {
           fin = 0.728; const ch = U.chemins?.find(({ cote: [a, b] }) => a * dx + b * dz > 0.95); if (ch) { const pts = [[dx * 0.735, dz * 0.735], ...ch.pts.slice(1)].map(([a, b]) => [a * co + b * si, -a * si + b * co]); ruban(pts, -W - K, W + K, -0.0014, BORDS); ruban(pts, -W, W, 0, ASPH); }
           places.set(c.i + ':' + v.i, [0.7, 0.0125]); }
         else if (genre === 'anneau' || versBus.has(k) || (genre === 'cour' && auCentre(v))) { const boucle = genre === 'cour' && auCentre(v), rayon = boucle ? t.ronde : anneau, bord = rayon + W; if (boucle) rues |= 64; fin = bord - 0.004; demi = (r) => { const u = Math.max(0, 0.035 - (r - bord)); return W + (u > 0 ? 0.035 - Math.sqrt(Math.max(0, 0.035 ** 2 - u ** 2)) : 0); }; if (genre === 'cour') places.set(c.i + ':' + v.i, boucle ? (t.arc ? [rayon, 0.0125] : [0, rayon]) : [anneau, 0.0125]); } // (évasée vers la rue où elle débouche)
-        else { fin = (t?.fin ? t.fin[coteVers(dx, dz, t.eau)] : t ? Math.max(0.7, bloc) : bloc) + K; if (nature) { sentier = true; if (fin > 0.58) fin = 0.77; } suite([fin, fin - K], () => W + K, -0.0014, BORDS); places.set(c.i + ':' + v.i, [fin + 0.02, 0.0125]); }
+        else { fin = (t?.fin ? t.fin[coteVers(dx, dz, t.eau)] : t ? Math.max(0.7, bloc) : bloc) + K; if (nature) { sentier = true; if (fin > 0.58) fin = 0.72; } suite([fin, fin - K], () => W + K, -0.0014, BORDS); places.set(c.i + ':' + v.i, [fin + 0.02, 0.0125]); }
         if (genre === 'cour' && it.variant <= 2 && PARKINGS.has(CATALOG[it.type].quartier) && !(gare && auCentre(v))) { // le parking, contre la rue
-          const T = t || moteurDe(it), km = coteVers(dx, dz, T.eau), P = T.parcs?.[km]; if (P && P[0] - PARC[0] / 2 > fin) { const [x, y, z] = M(P[0], P[1] * (W + PARC[1] / 2), solR(P[0]) - 0.001); gare = true; rues |= 1 << (7 + km); parcs.push({ cle: [c.i, k, ...P, y.toFixed(3)].join(), x, y, z, ry: Math.atan2(-nz * P[1], nx * P[1]), v: (c.i + k) % 3 }); }
+          const T = t || moteurDe(it), km = coteVers(dx, dz, T.eau), P = T.parcs?.[km]; if (P && P[0] - PARC[0] / 2 > fin) { const [x, y, z] = M(P[0], P[1] * (W + PARC[1] / 2), solR(P[0]) - 0.001); gare = true; voies.push({ nu: true, demi: PARC[1] / 2, pts: [-1, 1].map((i) => P[0] + i * PARC[0] / 2).map((r) => [nx * r - nz * P[1] * (W + PARC[1] / 2), nz * r + nx * P[1] * (W + PARC[1] / 2)]) }); rues |= 1 << (7 + km); parcs.push({ cle: [c.i, k, ...P, y.toFixed(3)].join(), x, y, z, ry: Math.atan2(-nz * P[1], nx * P[1]), v: (c.i + k) % 3 }); }
         }
         const rs = [bout, ...[pli, ...(demi(fin) > W ? [0, 1, 2, 3, 4, 5].map(i => fin + 0.036 * (1 - i / 5)) : [fin])].filter(r => r < bout - 0.004).sort((a, b) => b - a)];
-        const vers = (r) => doux(0.745, COTE, r); suite(rs, (r) => demi(r) + (Wr + Kr - W - K) * vers(r) + K * Math.max(0, 1 - (demi(r) - W) / 0.03), dyR - 0.0014, BORDS); suite(rs, (r) => demi(r) + (Wr - W) * vers(r), dyR, ASPH);
+        const vers = (r) => doux(0.745, COTE, r); suite(rs, (r) => demi(r) + (Wr + Kr - W - K) * vers(r) + K * Math.max(0, 1 - (demi(r) - W) / 0.03), dyR - 0.0014, BORDS); suite(rs, (r) => demi(r) + (Wr - W) * vers(r), dyR, ASPH); if (genre !== 'rues') voies.push({ pts: [[nx * fin, nz * fin], [nx * COTE, nz * COTE]], demi: W + K });
         if (!v.road && !joint && v.h < c.h - 0.01) for (const [a, d, col] of [[W + K, -0.0014, BORDS], [W, 0, ASPH]]) quad(R, M(0.94, -a, v.h - c.h + 0.0125 + d), M(0.94, a, v.h - c.h + 0.0125 + d), M(COTE, a, y0 + d), M(COTE, -a, y0 + d), col); // (la ruelle de la case plus basse monte le talus)
         for (let r = COTE - 0.012; r - 0.03 > Math.max(fin + 0.02, 0.745); r -= 0.06) bande(r, r - 0.03, -0.0025, -0.0025, 0.0025, 0.0025, dyR + 0.0012, TIRET);
       });
@@ -185,6 +189,16 @@ export function creerRaccords(e, monde) {
         ruban(pts, -W - K, W + K, -0.0016, BORDS); ruban(pts, -W, W, -0.0002, ASPH);
         for (let i = 1; i < n; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L; for (let d = 0.05; d + 0.03 < L - 0.03; d += 0.06) quad(R, ...[[d, -1], [d + 0.03, -1], [d + 0.03, 1], [d, 1]].map(([s, o]) => [c.x + x0 + ux * s - uz * o * 0.0025, c.h + dessus + 0.0042, c.z + z0 + uz * s + ux * o * 0.0025]).reverse(), TIRET); }
       } }
+      // ── les arbres le long de tout cela
+      const essence = it.variant <= 2 && essenceDe(CATALOG[it.type].quartier, CATALOG[it.type].epoque, it.type.split('~')[1]); if (!essence) continue;
+      const deCase = ([x, z]) => [x * co + z * si, z * co - x * si], T = t || moteurDe(it), vide = T.libre ||= occupation([{ geo: T.src.geometry }]);
+      if (!t) for (const pts of e.buildings.model(it.type, it.variant, it.liens).rues || []) voies.push({ pts: pts.map(deCase), demi: W + K });
+      if (genre === 'anneau') voies.push({ pts: Array.from({ length: 7 }, (_, i) => { const a = (i + 0.5) * Math.PI / 3; return [Math.cos(a) * anneau / COTE, Math.sin(a) * anneau / COTE]; }), demi: W + K });
+      if (U.champs) voies.push({ pts: CHEMIN_FERME.map(deCase), demi: 0.021, ecart: 0.018 });
+      for (const [x, z] of planter(voies, essence, (x, z) => vide(x * co - z * si, x * si + z * co, rues))) {
+        const [r, k] = TOURNE.reduce((m, [a, b], k) => { const d = x * a + z * b; return d > m[0] ? [d, k] : m; }, [-9]), v = c.n[k], h = v && v.h > c.h + 0.01 && v.h - c.h < PLAT && r > debutPente(c) ? (v.h - c.h) * (r - debutPente(c)) / (COTE - debutPente(c)) : 0, u = Math.abs(Math.sin(x * 127.1 + z * 311.7) * 43758.5) % 1;
+        arbres.push({ nom: essence, v: Math.floor(u * 3), x: c.x + x, y: c.h + dessus - 0.001 + h, z: c.z + z, ry: u * 6.28, s: 0.92 + (u * 7 % 1) * 0.28 });
+      }
     }
     if ([...places].join() !== avant) for (const x of e.vehicles?.cars || []) x.sa = null; // (les accès ont changé : les voitures refont leur chemin)
     for (const [o, g] of [[mesh, R], [sols, S]]) {

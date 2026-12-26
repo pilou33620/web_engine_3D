@@ -46,15 +46,19 @@ const R = await p.evaluate(async () => {
   }
   // autour d'une ferme, le chemin de terre relie chaque route au sien
   const isolees = []; for (const { c, id } of plan) if (id === 'agricole') for (let u = 1; u < 48; u += 2) if (Math.abs(Math.sin(u * Math.PI / 24)) < 0.86) { /* (de chaque route au bout le plus proche du chemin) */ const a = u * Math.PI / 24, d = 0.785 / Math.cos(a - Math.round(u / 8) * Math.PI / 3); rayon.set(new T.Vector3(c.x + Math.cos(a) * d, 5, c.z + Math.sin(a) * d), bas); const x = rayon.intersectObjects(monde, true).find(k => k.object.visible && k.point.y < c.h + 0.06); if (x?.object.name !== 'raccords') isolees.push(`${u * 7.5}° : ${x?.object.name || 'lot'}`); }
+  // des arbres bordent ces rues et ces chemins, sans jamais être sur la chaussée
+  const A = e.modeles.alignements(), rues = m.monde.getObjectByName('raccords'), surRue = A.filter(({ x, z }) => { rayon.set(new T.Vector3(x, 5, z), bas); return rayon.intersectObject(rues).length; }).map(({ nom, x, z }) => [nom, +x.toFixed(2), +z.toFixed(2)]);
+  const plantes = {}; for (const { c, id } of plan) plantes[id] = Math.max(plantes[id] || 0, A.filter((a) => Math.hypot(a.x - c.x, a.z - c.z) < 0.95).length);
   // autour d'une place centrale, le plus gros bâtiment seul peut fermer un côté
   const fermes = plan.flatMap(({ c, id }) => { const q = id === 'centre' || id === 'agricole' ? [] : c.n.map((v) => e.modeles.place(c, v)).filter(Boolean), n = q.filter(([r]) => r > 0.5).length; return q.some(([r, R]) => !r && R > 0.2) && n > 1 ? [`${e.modeles.modeleDe(c.building)} : ${n} côtés`] : []; });
   // et il se tourne : avec deux routes seulement, quelle que soit son orientation de départ, aucune ne bute sur lui
   const butes = [], places = plan.filter(({ c, id }) => id !== 'centre' && id !== 'agricole' && c.n.some((v) => { const q = e.modeles.place(c, v); return q && !q[0] && q[1] > 0.2; }));
   for (const { c } of places) for (const k of [1, 2, 4, 5]) c.n[k].road = false;
   for (let r = 0; r < 2; r++) { for (const { c } of places) c.building.rot = r * Math.PI; e.roads.rebuild(); await image(); await image(); for (const { c } of places) for (const k of [0, 3]) { const q = e.modeles.place(c, c.n[k]); if (!q || q[0] > 0.5) butes.push(`${e.modeles.modeleDe(c.building)} côté ${k}`); } }
-  return { jonctions: plan.length, reste: lots.length, trous, barres, ronds, fermes, places: places.length, butes, entrees, boucles, coupees, isolees };
+  return { jonctions: plan.length, reste: lots.length, trous, barres, ronds, fermes, places: places.length, butes, entrees, boucles, coupees, isolees, surRue, plantes };
 });
 await b.close(); srv.close();
 assert.deepEqual(erreurs, []); assert.equal(R.reste, 0, JSON.stringify(R)); assert(R.jonctions > 50); assert.deepEqual(R.trous, []); assert.deepEqual(R.ronds, [], 'pas de petite place ronde au bout'); assert.deepEqual(R.fermes, [], 'la rue entre par cinq côtés au moins'); assert(R.places > 5); assert.deepEqual(R.butes, [], 'le quartier se tourne vers ses routes'); assert.deepEqual(R.barres, [], 'rien sur la rue qui entre'); assert.deepEqual(R.coupees, [], 'la rue fait tout le tour'); assert(Object.keys(R.boucles).length >= 12, 'presque chaque quartier a la sienne : ' + JSON.stringify(R.boucles)); assert.deepEqual(R.isolees, [], 'le chemin autour de la ferme'); assert(Object.values(R.entrees).every(r => r < 0.5), 'la rue entre : ' + JSON.stringify(R.entrees));
 const sol = await readFile(join(RACINE, 'src/engine/shared.js'), 'utf8'); assert(!/roughnessFactor[^\n]*uWet/.test(sol), 'mouillé, le sol ne devient pas plus lisse : le soleil y ferait des taches blanches');
+assert.deepEqual(R.surRue, [], 'pas d’arbre sur une rue'); assert(R.plantes.agricole >= 12 && Object.values(R.plantes).filter((n) => n >= 6).length >= 14, JSON.stringify(R.plantes));
 console.log('OK  jonctions', JSON.stringify(R));
