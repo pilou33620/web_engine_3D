@@ -5,9 +5,13 @@
 import { lire, commun, extraire } from './fusion.js';
 import { demiLargeurRoute, BORDURE_ROUTE } from '../engine/Buildings.js';
 
-const N = 128, PAS = 2 / N, PI3 = Math.PI / 3, PLACE = 0.2, BORD = 0.87, ENTREE = 0.5, HAUTE = 0.0275; // (HAUTE : une dalle qui recouvrirait la rue ; la grille de fusion.js ; le bord de la place centrale)
+/** Le sol des modèles de bord de mer, plus haut que les autres. */
+export const SOL_MER = 0.0312;
+const N = 128, PAS = 2 / N, PI3 = Math.PI / 3, PLACE = 0.2, BORD = 0.87, HAUTE = 0.0275; // (HAUTE : une dalle qui recouvrirait la rue ; la grille de fusion.js ; le bord de la place centrale)
 /** L'apothème de la rue autour de la place centrale. */
 export const RONDE = 0.236;
+/** Au-delà, la rue s'arrête dès l'entrée : ce côté est fermé. */
+export const ENTREE = 0.5;
 /** Le parking le long de la rue : sa longueur, sa profondeur. */
 export const PARC = [0.18, 0.09];
 /** La rue du côté k va-t-elle jusqu'à la place centrale ? */
@@ -18,13 +22,14 @@ const milieu = (c) => [(c % N + 0.5) * PAS - 1, (Math.floor(c / N) + 0.5) * PAS 
 /** Le côté du modèle (0 à 5) dans la direction [dx, dz] ; au bord de l'eau, les modèles sont tournés d'un demi-côté. */
 export const coteVers = (dx, dz, eau) => ((Math.round((Math.atan2(dz, dx) - (eau ? PI3 / 2 : 0)) / PI3) % 6) + 6) % 6;
 /** parts : [{ geo, mat, petit }] ; place : a-t-il une place centrale ? ; rend { parts : les mêmes, coupées par masque (bit k : ôtée quand une rue entre par le côté k ; bit 6 : par n'importe lequel ; bit 7 + k : pour le parking de ce côté), parcs : par côté, [r, s], le milieu du parking et sa rive (1 : à droite en sortant), ou null, ronde : une rue peut-elle faire le tour de la place ? , fin : où s'arrête la rue de chaque côté, masque(x, z) : celui d'un point }. */
-export function couloirs(parts, eau, place, entier) { // (entier : rien ne s'enlève, un parking ne va que sur du vide)
+export function couloirs(parts, eau, place, entier, mer) { // (entier : rien ne s'enlève, un parking ne va que sur du vide ; mer : un modèle de bord de mer, son plus gros bâtiment reste)
+  const haute = mer ? SOL_MER + 0.003 : HAUTE;
   const D = demiLargeurRoute() + BORDURE_ROUTE + 0.01, L = lire(parts.map(({ geo, mat, petit }) => ({ geo, cle: mat, petit }))), bruts = new Map(), M = new Map();
   const K = [0, 1, 2, 3, 4, 5].map((k) => { const a = k * PI3 + (eau ? PI3 / 2 : 0), dx = Math.cos(a), dz = Math.sin(a), S = new Map(); for (let c = 0; c < N * N; c++) { const [x, z] = milieu(c), r = x * dx + z * dz; if (r > PLACE && r < BORD && Math.abs(z * dx - x * dz) < D) S.set(c, r); } return S; });
-  const grand = (b) => entier || b.aire > 0.05 || b.h > 0.42; for (const b of L.bat) if (grand(b)) b.cells = new Set(b.ms.filter((m) => m.y0 < 0.14).flatMap((m) => [...m.cells])); // (son pied : la rue passe sous la flèche d'une grue)
+  const gros = mer && L.bat.reduce((v, b) => (b.aire * b.h > (v ? v.aire * v.h : 0) ? b : v), null), grand = (b) => entier || b === gros || b.aire > 0.05 || b.h > 0.42; for (const b of L.bat) if (grand(b)) b.cells = new Set(b.ms.filter((m) => m.y0 < 0.14).flatMap((m) => [...m.cells])); // (son pied : la rue passe sous la flèche d'une grue)
   const touche = (b, k) => { let r = 0, n = 0; for (const c of b.cells) if (K[k].has(c)) { n++; r = Math.max(r, K[k].get(c)); } return n > 2 ? r : 0; };
   const murs = [...L.bat.filter(grand), ...[...L.plats, ...L.sol].filter((m) => { const C = m.geo.attributes.color, i = m.tri[0]; return C && interdit(C.getX(i), C.getY(i), C.getZ(i), m.et) && (m.cells.size < N * N * 0.18 || C.getZ(i) > 0.1); })];
-  const dalles = [...L.plats.filter((m) => m.et >= 0.45 && m.y1 > HAUTE), ...L.sol.filter((m) => m.y1 > HAUTE && m.cells.size < N * N * 0.25)]; // (plus hautes que la rue : elle s'arrête à leur bord)
+  const dalles = [...L.plats.filter((m) => m.et >= 0.45 && m.y1 > haute), ...L.sol.filter((m) => m.y1 > haute && m.cells.size < N * N * 0.25)]; // (plus hautes que la rue : elle s'arrête à leur bord)
   // un bâtiment qui barrerait l'entrée dès le bord s'efface de ce côté ; jamais le plus gros du quartier, ni s'il ne fait qu'en découvrir un autre
   const vedette = murs.reduce((v, b) => (b.ms && b.aire * b.h > (v ? v.aire * v.h : 0) ? b : v), null), cedes = K.map((_, k) => {
     const loin = [...murs, ...dalles].filter((b) => touche(b, k) > ENTREE); return !entier && loin.every((b) => b.ms && b !== vedette) ? new Set(loin) : new Set(); });
@@ -43,7 +48,7 @@ export function couloirs(parts, eau, place, entier) { // (entier : rien ne s'enl
   });
   for (const [k, libre] of zones) {
     const O = otes[k], reste = L.bat.filter((b) => { if (!cedes[k]?.has(b) && (grand(b) || commun(b.cells, libre) < 2)) return true; marque(b.ms, k); for (const c of b.cells) O.add(c); return false; });
-    for (const m of L.plats) if ((m.et < 0.45 && commun(m.cells, libre) > (m.y1 > HAUTE ? 1 : m.cells.size * 0.12)) || (k === 6 && m.y1 > HAUTE && m.cells.size < 900 && commun(m.cells, libre) > 3)) { marque([m], k); for (const c of m.cells) O.add(c); } // (un parking, une pelouse : avec ce qui est dessus ; une allée qui barrerait la rue de la place)
+    for (const m of L.plats) if ((m.et < 0.45 && commun(m.cells, libre) > (m.y1 > haute ? 1 : m.cells.size * 0.12)) || (k === 6 && m.y1 > haute && m.cells.size < 900 && commun(m.cells, libre) > 3)) { marque([m], k); for (const c of m.cells) O.add(c); } // (un parking, une pelouse : avec ce qui est dessus ; une allée qui barrerait la rue de la place)
     for (const b of reste) if (b.aire < 0.02 && commun(b.cells, O) > b.cells.size * 0.45) marque(b.ms, k);
     for (const m of L.plats) if (m.et < 0.2 && commun(m.cells, O) > m.cells.size * 0.4) marque([m], k);
   }
