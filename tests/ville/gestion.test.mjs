@@ -146,6 +146,16 @@ const poser = (m, ile, type, c) => { assert.equal(S.construire(m, ile, type, c),
   // une vieille sauvegarde sans vent ni météo : effets neutres pour le vent
   const v = JSON.parse(S.sauver(m)); delete v.vent; delete v.meteo; const mv = S.charger(JSON.stringify(v), carte); assert.equal(mv.iles[0]._meteo.eolien, 0.95);
 }
+// 6 bis. le temps change en cours de mois : averses et éclaircies, et leur effet moyen sur les récoltes, le solaire, l'éolien et le barrage
+{
+  const m = { mois: 5, meteo: 'clair', vent: { force: 0.5 }, alea: 0 }, sec = S.effetsMeteo(m), vus = new Set();
+  for (let k = 0; k < 40; k++) { m.alea = k * 99991; for (const meteo of ['clair', 'nuageux', 'pluie', 'brume', 'orage', 'neige', 'gel', 'canicule', 'tempete']) { m.meteo = meteo; G.derouler(m); assert.ok(Math.abs(m.ciel.parts.reduce((s, [, p]) => s + p, 0) - 1) < 1e-9, meteo); vus.add(m.ciel.parts.length); } }
+  assert.ok(vus.has(1) && vus.has(3) && vus.has(4), 'des mois entiers et des averses');
+  m.meteo = 'clair'; do { m.alea += 7; G.derouler(m); } while (m.ciel.parts.length < 4); const a = S.effetsMeteo(m); // (soleil, nuages, averse, soleil)
+  assert.deepEqual([0.1, 0.45, 0.6, 0.95].map(x => S.cielA(m, x)), ['clair', 'nuageux', 'pluie', 'clair']);
+  assert.ok(a.recolte > sec.recolte && a.solaire < sec.solaire && a.eolien > sec.eolien && a.barrage > 1 && sec.barrage === 1); assert.match(a.textes.join(' / '), /averses/);
+  m.mois = 0; G.derouler(m); assert.deepEqual(m.ciel.parts, [['clair', 1]], 'pas d’averse par temps clair en hiver'); m.mois = 1; assert.equal(S.cielA(m, 0.5), 'clair', 'le mois passé : un déroulé périmé ne compte plus');
+}
 // 7. catastrophes naturelles : le réglage, chacune peut arriver, la digue, la sécurité et l'hôpital protègent
 {
   const N = () => {}, zero = () => 0, vols = carte.iles.filter(i => i.volcans.length);

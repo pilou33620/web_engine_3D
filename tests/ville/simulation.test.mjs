@@ -35,7 +35,7 @@ assert.ok(ia.every(i => i.quartiers.length > 5), 'chaque IA bâtit');
 // embargo : des relations exécrables finissent par un embargo, qui rompt les contrats et bloque les propositions
 const cible = ia.find(i => !S.embargo(m, i.id, 0)), k = `0|${cible.id}`;
 m.contrats.push({ id: 999999, de: cible.id, vers: 0, res: 'eau', qte: 1, prix: 1, mois: 12 });
-let n = 0; while (!S.embargo(m, cible.id, 0) && n++ < 60) { m.rel[k] = -90; S.avancer(m); }
+let n = 0; while (!S.embargo(m, cible.id, 0) && n++ < 60) { m.rel[k] = -90; m.alliances = m.alliances.filter(a => !a.startsWith('0|')); S.avancer(m); } // (une alliée du joueur s'y opposerait)
 assert.ok(S.embargo(m, cible.id, 0), 'embargo décrété');
 assert.ok(!m.contrats.some(c => c.id === 999999), 'contrats rompus par l’embargo');
 j.tresor = Math.max(j.tresor, 20000); // (le câble se paie avant de parler à l'île)
