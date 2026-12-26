@@ -22,7 +22,7 @@ import { createTreeLibrary, CATALOG as ARBRES } from './arbres/arbres_forets.js'
 import { CHOIX, DUOS } from './choix.js';
 import { fusionnerForet, fusionnerPlante, fusionnerQuartier } from './fusion.js';
 import { creerRaccords } from './raccords.js';
-import { couloirs, PARC, ENTREE } from './acces.js';
+import { couloirs, PARC, ENTREE, PLACE } from './acces.js';
 import { geoDe } from '../engine/models.js';
 import { creerVoies, angleGare } from './voies.js';
 import { creerGens } from './gens.js';
@@ -78,7 +78,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   // rue en anneau, sinon par son bord ; un centre-ville n'est pas tourné (le nord en haut : ses fleuves et sa mer sont en face de ceux de la carte)
   const etapeDe = (it) => CATALOG[it.type].quartier === 'centre' && villes.find(v => v.cell === it.cell)?.etape || 0; // (la ville grandit, 1 à 7 ; 0 : entière)
   const TOURS = { 0.706: ruesAnneau(0.706), 0.765: ruesAnneau(0.765) }, centre = (type) => villes.length > 0 && CATALOG[type].quartier === 'centre';
-  const tour = (it) => { const id = modeleDe(it), f = id && cat.builders[id]; return id ? { r: f.anneau ? 0.706 : 0.765, station: f.station, gare: f.gare, ronde: it.cell && quartiers.get(it.cell.i)?.p.t.ronde && quartiers.get(it.cell.i).p.t.fin } : null; };
+  const tour = (it) => { const id = modeleDe(it), f = id && cat.builders[id], t = it.cell && quartiers.get(it.cell.i)?.p.t; return id ? { r: f.anneau ? 0.706 : 0.765, station: f.station, gare: f.gare, ronde: !t?.arc && t?.ronde, fin: t?.fin } : null; };
   e.modeles = {
     modeleDe, ...creerVoies(tour), monde,
     /** Le centre-ville de la case passe à l'étape n (1 à 7, voir stades.js) : il est redessiné, et sort de terre. */
@@ -150,7 +150,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       if (!o.isMesh || !o.geometry.attributes.position) return; for (let p = o; p && p !== src; p = p.parent) if (garde.has(p)) return;
       const { position, color } = o.geometry.attributes, g = new THREE.BufferGeometry(); g.setAttribute('position', position); if (color) g.setAttribute('color', color); g.setIndex(o.geometry.index); o.geometry = g;
     });
-    return { src, garde, parts, eau, fin: A?.fin, ronde: A?.ronde, parcs: A?.parcs, masque: A?.masque, ouvrir };
+    return { src, garde, parts, eau, fin: A?.fin, ronde: A?.ronde, arc: A?.arc, parcs: A?.parcs, masque: A?.masque, ouvrir };
   }
   const types = new Map();
   const type = (cle, fabrique, eau) => types.get(cle) || types.set(cle, preparer(fabrique(), eau)).get(cle);
@@ -263,7 +263,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   /** Un quartier présente à ses routes ses côtés ouverts : s'il le faut, il tourne d'un ou plusieurs côtés. */
   const seTourner = (it, t) => {
     if (!t?.ronde || t.eau) return false; const R = it.cell.n.flatMap((v, k) => (v?.road ? [k] : [])), s = Math.round(it.rot / PI3) + 12;
-    const j = [0, 1, 2, 3, 4, 5].find((j) => R.every((k) => t.fin[(k + s + j) % 6] <= ENTREE)); if (!j) return false;
+    const vers = (max) => [0, 1, 2, 3, 4, 5].find((j) => R.every((k) => t.fin[(k + s + j) % 6] <= max)), j = vers(PLACE) ?? vers(ENTREE); if (!j) return false;
     it.rot += j * PI3; for (const x of e.vehicles.cars) x.sa = null; return true;
   };
   function synchroniser() {
