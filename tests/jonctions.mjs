@@ -39,9 +39,11 @@ const R = await p.evaluate(async () => {
     const co = Math.cos(k * Math.PI / 3), si = Math.sin(k * Math.PI / 3), q = e.modeles.place(c, v), t = e.modeles.modeleDe(c.building); if (!q || !t || id === 'centre' || id === 'agricole') continue; const [r0, R] = q; entrees[t] = Math.min(entrees[t] ?? 9, +(r0 || R).toFixed(2)); if (R > 0.013 && r0) ronds.push(t);
     for (let r = (r0 || R) + 0.03; r < 0.74; r += 0.03) { rayon.set(new T.Vector3(c.x + co * r - si * 0.012, 5, c.z + si * r + co * 0.012), bas); const x = rayon.intersectObjects(monde, true).find(k => k.object.visible && k.point.y < c.h + 0.1); if (x?.object.name !== 'raccords') barres.push(`${t} côté ${k} r=${r.toFixed(2)} ${x?.object.name || x?.object.material?.name || "lot"} à ${((x?.point.y ?? c.h) - c.h).toFixed(3)}`); }
   }
-  return { jonctions: plan.length, reste: lots.length, trous, barres, ronds, entrees };
+  // autour d'une place centrale, le plus gros bâtiment seul peut fermer un côté
+  const fermes = plan.flatMap(({ c, id }) => { const q = id === 'centre' || id === 'agricole' ? [] : c.n.map((v) => e.modeles.place(c, v)).filter(Boolean), n = q.filter(([r]) => r > 0.5).length; return q.some(([r, R]) => !r && R > 0.2) && n > 1 ? [`${e.modeles.modeleDe(c.building)} : ${n} côtés`] : []; });
+  return { jonctions: plan.length, reste: lots.length, trous, barres, ronds, fermes, entrees };
 });
 await b.close(); srv.close();
-assert.deepEqual(erreurs, []); assert.equal(R.reste, 0, JSON.stringify(R)); assert(R.jonctions > 50); assert.deepEqual(R.trous, []); assert.deepEqual(R.ronds, [], 'pas de petite place ronde au bout'); assert.deepEqual(R.barres, [], 'rien sur la rue qui entre'); assert(Object.values(R.entrees).filter(r => r < 0.5).length > Object.keys(R.entrees).length / 2, 'la rue entre : ' + JSON.stringify(R.entrees));
+assert.deepEqual(erreurs, []); assert.equal(R.reste, 0, JSON.stringify(R)); assert(R.jonctions > 50); assert.deepEqual(R.trous, []); assert.deepEqual(R.ronds, [], 'pas de petite place ronde au bout'); assert.deepEqual(R.fermes, [], 'la rue entre par cinq côtés au moins'); assert.deepEqual(R.barres, [], 'rien sur la rue qui entre'); assert(Object.values(R.entrees).filter(r => r < 0.5).length > Object.keys(R.entrees).length / 2, 'la rue entre : ' + JSON.stringify(R.entrees));
 const sol = await readFile(join(RACINE, 'src/engine/shared.js'), 'utf8'); assert(!/roughnessFactor[^\n]*uWet/.test(sol), 'mouillé, le sol ne devient pas plus lisse : le soleil y ferait des taches blanches');
 console.log('OK  jonctions', JSON.stringify(R));
