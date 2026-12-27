@@ -1,9 +1,11 @@
-// La vie des quartiers (option « vie ») : âges, délinquance, loyers, filières ; et les rues piétonnes. Sans l'option, rien ne change ; une partie d'avant
+// La vie des quartiers (option « vie ») : âges, délinquance, loyers, filières, usure, demandes ; le cours des ressources ; les rues piétonnes. Sans l'option, rien ne change ; une partie d'avant
 // l'adopte ; les IA s'en sortent.   node tests/ville/vie.test.mjs [mois]
 import assert from 'assert/strict';
 import { carteArchipel, ILES } from '../../src/archipel/carte.js';
 import * as S from '../../src/ville/simulation.js';
 import * as V from '../../src/ville/vie.js';
+import * as Co from '../../src/ville/cours.js';
+import { RES } from '../../src/ville/donnees.js';
 const MOIS = Number(process.argv[2] || 120);
 const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i)), C = carte.cases;
 const monde = (o) => S.creerMonde(carte, 0, 3, { catastrophes: 'aucune', ...o });
@@ -49,6 +51,28 @@ const mois = (m, j, n) => { for (let k = 0; k < n; k++) V.mois(m, j, { dist: S.d
   assert.equal(S.pietonniser(m, j, c), ''); assert.equal(j.tresor, tr - S.PIETONNE.cout); assert.ok(j._t.impotsEnt > avant[0]); assert.ok(j._t.transport < avant[1]); assert.equal(j._t.attrait, avant[2] + S.PIETONNE.attrait);
   assert.equal(S.chargeRoutes(m, j).get(c), 0); assert.match(S.peutElargir(m, j, c), /piétonne/); assert.match(S.peutPietonniser(m, j, c), /Déjà/); assert.ok(j._t.serv.has(c), 'elle relie toujours');
   assert.deepEqual(S.charger(S.sauver(m), carte).iles[0].pietonnes, [c]); assert.equal(S.rouvrir(m, j, c), ''); assert.ok(Math.abs(j._t.impotsEnt - avant[0]) < 1e-6);
+}
+{ // l'usure : rien avant 25 ans, puis loyers, impôts et cadre en baisse ; une rénovation remet à neuf ; une partie d'avant a des âges variés
+  const { m, j } = ville(['residentiel', 'commerce', 'residentiel']), [, r, c] = j.quartiers, vals = (q) => S.valeurs(q, j), neuf = [V.loyerVise(j, r, 1, ''), vals(c).impots, vals(r).entretien]; r.age = c.age = 300; S.calculer(m, j);
+  assert.deepEqual([V.loyerVise(j, r, 1, ''), vals(c).impots, vals(r).entretien], neuf); assert.match(S.renover(m, j, r.c), /Pas besoin/); const cadre = r.cadre; r.age = c.age = 480; S.calculer(m, j);
+  assert.ok(V.loyerVise(j, r, 1, '') < neuf[0] - 25 && vals(c).impots < neuf[1] * 0.8 && vals(r).entretien > neuf[2] * 1.2); assert.ok(Math.abs(r.cadre - cadre + 6) < 0.01); assert.ok(S.alertesVie(j).some(([k, t]) => k === 'usure' && t.startsWith('2 quartiers')));
+  j.tresor = 10; assert.match(S.renover(m, j, r.c), /argent/); j.tresor = 1e6; assert.equal(S.renover(m, j, r.c), ''); assert.equal(j.tresor, 1e6 - S.coutRenovation(r)); assert.equal(r.etat, 'chantier'); S.avancer(m); assert.equal(r.etat, 'actif'); assert.equal(r.age, 0); assert.equal(S.usure(j.quartiers[0]), 0);
+  delete r.age; delete c.age; mois(m, j, 1); assert.ok(r.age <= 240 && c.age <= 240 && r.age !== c.age);
+}
+{ // les demandes : promettre puis tenir parole réjouit, trahir fâche, refuser fait bouder un peu ; seulement chez le joueur
+  const pas = (m, j, n = 1, ligne = '') => { for (let k = 0; k < n; k++) { m.mois++; V.mois(m, j, { dist: S.dist, pres: () => ligne, noter() {}, possible: (s) => s === 'transport' }); } }, b = (j) => V.bonheur(j._t.vie, 0, j);
+  const { m, j } = ville(['residentiel', 'residentiel']); pas(m, j, 4); assert.equal(j.demande.sujet, 'transport'); assert.equal(b(j), 0); assert.ok(S.alertesVie(j).some(([k]) => k === 'demande')); const copie = S.sauver(m);
+  assert.equal(S.repondre(m, j, true), ''); assert.match(S.repondre(m, j, false), /Aucune/); assert.equal(b(j), 1); pas(m, j, 1, 'bus'); assert.equal(j.demande, undefined); assert.equal(b(j), 4); pas(m, j, S.DEMANDES.duree, 'bus'); assert.equal(b(j), 0); assert.equal(j.humeurs, undefined);
+  const refaire = () => { const n = S.charger(copie, carte), i = n.iles[0]; return { m: n, j: i }; }, x = refaire(); S.repondre(x.m, x.j, true); pas(x.m, x.j, S.DEMANDES.delai); assert.equal(b(x.j), -4); const y = refaire(); S.repondre(y.m, y.j, false); assert.equal(b(y.j), -2); assert.equal(y.j.demande, undefined);
+  const z = refaire(); pas(z.m, z.j, S.DEMANDES.reponse); assert.equal(b(z.j), -2); const d = refaire(); d.j.quartiers.splice(d.j.quartiers.findIndex(q => q.c === d.j.demande.c), 1); pas(d.m, d.j); assert.equal(d.j.demande, undefined); assert.equal(b(d.j), 0);
+  const ia = ville(['residentiel', 'residentiel']); ia.m.joueur = 1; pas(ia.m, ia.j, 12); assert.equal(ia.j.demande, undefined);
+}
+{ // le cours des ressources : une mauvaise récolte fait monter le prix, puis on s'y habitue ; borné ; sans l'option, les prix de base
+  const base = RES.alimentation.prix, m = monde({ vie: true }), v = (p, c) => { for (const i of m.iles) i.bilan.alimentation = { prod: p, conso: c }; }, pas = (n) => { for (let k = 0; k < n; k++) { m.mois++; Co.mois(m, () => 0.9, () => {}); } };
+  assert.equal(S.prix(monde(), 'alimentation'), base); assert.equal(S.prix(m, 'alimentation'), base); v(100, 100); pas(12); assert.ok(Math.abs(S.facteur(m, 'alimentation') - 1) < 0.01);
+  v(50, 100); pas(5); const cher = S.facteur(m, 'alimentation'); assert.ok(cher > 1.3, String(cher)); assert.ok(S.tendance(m, 'alimentation') > 0.2); pas(150); assert.ok(S.facteur(m, 'alimentation') < cher - 0.2); assert.ok(S.facteur(m, 'alimentation') > 1.02);
+  v(500, 100); pas(6); assert.ok(S.facteur(m, 'alimentation') >= S.COURS.min && S.facteur(m, 'alimentation') < 0.75); assert.equal(S.prix(S.charger(S.sauver(m), carte), 'alimentation'), S.prix(m, 'alimentation'));
+  const dits = []; m.choc = null; m.mois = 20; const h = [0.01, 0.2, 0.1, 0.5, 0.5]; Co.mois(m, () => h.shift() ?? 0.9, (t) => dits.push(t)); assert.match(dits[0], /réclame/); const r = m.choc.res, f = S.facteur(m, r); pas(4); assert.ok(S.facteur(m, r) > f); pas(12); assert.equal(m.choc, null);
 }
 { // les IA : dix ans, sans faillite, des quartiers riches et d'autres non
   const m = S.creerMonde(carte, null, 1, { stades: true, militaire: true, vie: true }); for (let k = 0; k < MOIS; k++) S.avancer(m);
