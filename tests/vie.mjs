@@ -49,6 +49,11 @@ const r = await p.evaluate(async () => {
   heure(12); No.update(0.1, 1); vi.jour = No.gens.visible || No.nuits[0].visible; heure(23); No.update(0.1, 1); vi.nuit = No.gens.visible && No.nuits.every(x => x.visible); const g0 = [...No.gens.instanceMatrix.array]; No.update(0.1, 3); vi.marche = g0.some((x, k) => Math.abs(x - No.gens.instanceMatrix.array[k]) > 0.01) && g0.every(Number.isFinite); vi.halos = hexa.lights.extra.length;
   Es.set(['loutre', 'cigogne', 'dauphin', 'aigle', 'lynx'].map(espece => ({ espece, c: cs[2].i }))); const e0 = Es.vues.map((_, k) => ou(k)); Es.update(0.1, (hexa.time || 0) + 2); vi.betes = Es.vues.length === 5 && Es.vues.every((_, k) => ou(k).some((x, a) => Math.abs(x - e0[k][a]) > 0.001) && ou(k).every(Number.isFinite)); vi.sol = Es.vues.filter(v => v.id !== 'dauphin').every((v, k) => v.m.instanceMatrix.array[13] >= 0);
   No.set([]); Es.set([]); vi.fini = !No.group.children.length && !Es.group.children.length && !hexa.lights.extra.length; heure(h0); hexa.rig.dist = d0; catas.vivant = vi;
+  // le bord de mer (Littoral.js) : l'eau, le mur de quai, la plage et la régate se posent puis s'enlèvent
+  const Li = hexa.littoral, plage = hexa.grid.cells.find(c => c.h >= 0 && !c.building && !c.road && c.n.some(v => v?.h < 0) && hexa.grid.within(c, 9).filter(v => v.h < 0).length > 90), li = {}, fini = (m) => [...m.instanceMatrix.array].every(Number.isFinite), dv = hexa.rig.dist; hexa.rig.dist = 20;
+  Li.set({ inondes: [plage.i], sureleves: [plage.i], digues: [plage.i], plages: [plage.i], regates: [plage.i] }); li.pose = !!Li.eau && !!Li.bain && !!Li.flotte && Li.group.children.length === 10 && Li.group.children.filter(o => o.isInstancedMesh).every(fini); const v0 = [...Li.flotte.coq.instanceMatrix.array]; Li.update(0.1, 9); li.voguent = v0.some((x, k) => Math.abs(x - Li.flotte.coq.instanceMatrix.array[k]) > 0.01) && fini(Li.flotte.coq);
+  const premier = Li.group.children[0]; Li.set({ inondes: [plage.i], sureleves: [plage.i], digues: [plage.i], plages: [plage.i], regates: [plage.i] }); li.garde = Li.group.children[0] === premier; Li.set(); li.fini = !Li.group.children.length; hexa.rig.dist = dv;
+  catas.littoral = li;
   return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
@@ -73,6 +78,6 @@ const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
   && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye
   && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2
-  && !r.catas.vivant.jour && r.catas.vivant.nuit && r.catas.vivant.marche && r.catas.vivant.halos === 12 && r.catas.vivant.betes && r.catas.vivant.sol && r.catas.vivant.fini;
+  && !r.catas.vivant.jour && r.catas.vivant.nuit && r.catas.vivant.marche && r.catas.vivant.halos === 12 && r.catas.vivant.betes && r.catas.vivant.sol && r.catas.vivant.fini && Object.values(r.catas.littoral).every(Boolean);
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

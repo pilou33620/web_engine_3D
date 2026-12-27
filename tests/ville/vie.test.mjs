@@ -13,7 +13,9 @@ const monde = (o) => S.creerMonde(carte, 0, 3, { catastrophes: 'aucune', ...o })
 function ville(types, o = { vie: true }) {
   const m = monde(o), j = m.iles[0], vu = new Set([j.quartiers[0].c]), file = [...vu]; j.tresor = 1e7;
   for (let k = 0; k < file.length; k++) for (const n of C[file[k]].v) if (C[n].sol && C[n].ile === 0 && !vu.has(n)) { vu.add(n); file.push(n); }
-  types.forEach((t, k) => j.quartiers.push({ type: t, c: file[k + 1], niveau: 2, etat: 'actif', specs: [], bon: 0, malus: 0 })); if (o.vie) V.reprendre(j); j.pop = 5000; S.occupation(m).clear?.(); m._occ = null; S.calculer(m, j); return { m, j };
+  types.forEach((t, k) => j.quartiers.push({ type: t, c: file[k + 1], niveau: 2, etat: 'actif', specs: [], bon: 0, malus: 0 }));
+  const pris = j.quartiers.map(q => q.c), loin = file.filter(c => !pris.includes(c) && C[c].v.some(v => pris.includes(v)) && !C[c].v.includes(pris[1])).slice(0, 2); for (const c of loin) j.quartiers.push({ type: 'energie', c, niveau: 3, etat: 'actif', specs: [], bon: 0, malus: 0 }); // (du courant pour tous, à l'écart du premier quartier)
+  if (o.vie) V.reprendre(j); j.pop = 5000; S.occupation(m).clear?.(); m._occ = null; S.calculer(m, j); return { m, j };
 }
 const mois = (m, j, n) => { for (let k = 0; k < n; k++) V.mois(m, j, { dist: S.dist, pres: () => '', noter() {} }); S.calculer(m, j); };
 
