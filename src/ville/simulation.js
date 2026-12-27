@@ -46,7 +46,7 @@ export { CLIMAT, degres, bilan as bilanClimat } from './climat.js';
 export { CONSEIL, REGLES, regle, avis, peutConvaincre, voterRegle, convaincre } from './conseil.js';
 export { CHOIX, RYTHME, actives as suitesDe } from './choix.js';
 export { NUIT, veille, nuitEn, couvreFeu } from './nuit.js';
-export { LITTORAL, seuilMer, menacesMer, coutSurelever, refusSurelever, regate, plages } from './littoral.js';
+export { LITTORAL, seuilMer, menacesMer, coutSurelever, refusSurelever, refusDigue, regate, plages } from './littoral.js';
 export { COUPURES, ordre as ordreCoupures } from './coupures.js';
 export { USINES, vieilleUsine, refus as refusUsine } from './friches.js';
 export { FAUNE, ESPECES, suivi as suiviFaune, visibles as animauxVus } from './faune.js';
@@ -410,6 +410,7 @@ export function renover(m, ile, c) {
 /** Contre la mer qui monte : surélever le quartier, ou le lui laisser (littoral.js). */
 const enC = (ile, c) => ile.quartiers.find(q => q.c === c);
 export function surelever(m, ile, c) { const r = Lit.surelever(m, ile, enC(ile, c)); if (!r) calculer(m, ile); return r; }
+export function endiguer(m, ile, c) { const r = Lit.endiguer(m, ile, enC(ile, c)); if (!r) calculer(m, ile); return r; }
 export function laisserMer(m, ile, c) { const r = Lit.laisser(m, ile, enC(ile, c)); if (!r) { changer(m); calculer(m, ile); } return r; }
 /** Le rang du quartier dans les coupures de courant : 'premier', 'dernier' ou '' (l'ordre habituel). */
 export function reglerCourant(m, ile, c, r) { const q = enC(ile, c); if (!q || !['', 'premier', 'dernier'].includes(r)) return 'Inconnu'; if (r) q.courant = r; else delete q.courant; calculer(m, ile); return ''; }

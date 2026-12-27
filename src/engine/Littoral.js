@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
-//  Le bord de mer : l'eau dans les rues d'un quartier inondé (des barques entre les maisons), le mur de quai et les vannes d'un quartier surélevé, et l'été
-//  les parasols, les baigneurs, les pédalos et la régate au large. set({ inondes, sureleves, plages, regates }) : des indices de cases (regates : le port ou
+//  Le bord de mer : l'eau dans les rues d'un quartier inondé (des barques entre les maisons), le mur de quai et les vannes d'un quartier surélevé, la digue et ses rochers, et l'été
+//  les parasols, les baigneurs, les pédalos et la régate au large. set({ inondes, sureleves, digues, plages, regates }) : des indices de cases (regates : le port ou
 //  la plage d'où l'on part, la course se place sur la mer libre la plus proche).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -13,6 +13,10 @@ const PIERRE = 0xcfc4ae, CLAIR = 0xe9e0cc, FER = 0x4a5a68;
 const mur = () => geoDe(g => { // un côté de mur, le long de z, la mer vers +x : deux pans, une vanne entre deux piliers
   for (const s of [-1, 1]) { g.box(0.045, 0.27, 0.37, PIERRE, { y: -0.17, z: s * 0.29 }); g.box(0.06, 0.012, 0.385, CLAIR, { y: 0.1, z: s * 0.29 }); g.box(0.075, 0.05, 0.37, 0xb8ac96, { x: 0.012, y: -0.17, z: s * 0.29 }); g.box(0.06, 0.29, 0.034, CLAIR, { y: -0.17, z: s * 0.09 }); for (let k = 0; k < 5; k++) g.box(0.004, 0.026, 0.004, FER, { x: 0.016, y: 0.11, z: s * (0.13 + k * 0.085) }); g.box(0.003, 0.003, 0.35, FER, { x: 0.016, y: 0.135, z: s * 0.3 }); for (let k = 0; k < 3; k++) g.box(0.052, 0.2, 0.012, 0xbfb39c, { y: -0.1, z: s * (0.17 + k * 0.12) }); }
   g.box(0.018, 0.2, 0.15, 0x3f7f98, { y: -0.12 }); g.box(0.022, 0.008, 0.15, 0xf2c23a, { y: 0.074 }); g.box(0.03, 0.014, 0.2, FER, { y: 0.118 });
+});
+const digue = () => geoDe(g => { // un côté de digue, comme le mur : un talus de rochers dans l'eau, un chemin dessus
+  const r = makeRng('digue'); g.box(0.1, 0.2, 1.04, 0xa9a294, { y: -0.17 }); g.box(0.075, 0.012, 1.04, 0xd8c9a4, { y: 0.03 }); g.box(0.014, 0.03, 1.04, 0xbfb8a8, { x: 0.045, y: 0.03 });
+  for (let k = 0; k < 34; k++) { const h = r(); g.ball(0.03 + r() * 0.022, [0x8f887c, 0xa39b8d, 0x7c766c][k % 3], { x: 0.07 + (1 - h) * 0.09, y: -0.1 + h * 0.11, z: ((k + r()) / 34 - 0.5) * 1.02 }, 0); }
 });
 const barque = () => geoDe(g => { g.box(0.022, 0.01, 0.062, 0xb8503c); g.box(0.016, 0.003, 0.052, 0xe0c090, { y: 0.0085 }); g.box(0.02, 0.003, 0.007, 0x7a4a34, { y: 0.0105 }); g.ball(0.006, 0xf0c8a0, { y: 0.026, z: -0.008 }); g.box(0.009, 0.014, 0.007, 0xf2c23a, { y: 0.01, z: -0.008 }); });
 const toile = () => geoDe(g => { g.cone(0.052, 0.022, 8, 0xffffff, { y: 0.07 }); g.box(0.022, 0.002, 0.05, 0xffffff, { x: 0.06, y: 0.001 }); }), pied = () => geoDe(g => { g.box(0.004, 0.075, 0.004, 0xf4f1ea); g.box(0.012, 0.005, 0.03, 0xf0c8a0, { x: 0.06, y: 0.004 }); g.ball(0.0062, 0xe8b88c, { x: 0.06, y: 0.008, z: 0.021 }); });
@@ -28,12 +32,14 @@ export class Littoral {
     this.matVoile = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   }
   lots(nom, faire, n, mat = this.mat) { const m = new THREE.InstancedMesh(this.geos[nom] ||= faire(), mat, n); m.frustumCulled = false; m.castShadow = nom !== 'nageur'; this.group.add(m); return m; }
-  set({ inondes = [], sureleves = [], plages = [], regates = [] } = {}) {
-    const vu = JSON.stringify([inondes, sureleves, plages, regates]); if (vu === this.vu) return; this.vu = vu; const G = this.e.grid; for (const o of [...this.group.children]) { this.group.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); }
+  set({ inondes = [], sureleves = [], digues = [], plages = [], regates = [] } = {}) {
+    const vu = JSON.stringify([inondes, sureleves, digues, plages, regates]); if (vu === this.vu) return; this.vu = vu; const G = this.e.grid; for (const o of [...this.group.children]) { this.group.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); }
     this.eau = this.bain = this.flotte = null; if (!G) return; const B = this.e.buildings, rng = makeRng('littoral'), C = (i) => G.cells[i]; this.mat = B.bodyMat.userData.plain || B.bodyMat;
     if (inondes.length) { this.eau = new THREE.Mesh(this.nappe(inondes.map(C), new Set(inondes)), this.matEau); this.eau.renderOrder = 3; this.group.add(this.eau); const m = this.lots('barque', barque, inondes.length * 2); inondes.forEach((i, k) => [0, 1].forEach(j => { const c = C(i), a = rng() * 6.283, r = 0.71; O.position.set(c.x + Math.cos(a) * r, c.h + EAU - 0.004, c.z + Math.sin(a) * r); O.rotation.set(0, -a + (j ? 0.2 : -0.3), 0); O.scale.setScalar(1.25); O.updateMatrix(); m.setMatrixAt(k * 2 + j, O.matrix); })); }
-    const cotes = sureleves.flatMap(i => C(i).n.flatMap((v, k) => (mer(v) ? [[C(i), k]] : []))); O.scale.setScalar(1);
-    if (cotes.length) { const m = this.lots('mur', mur, cotes.length); cotes.forEach(([c, k], i) => { const a = this.angle(c, k); O.position.set(c.x + Math.cos(a) * 0.822, c.h, c.z + Math.sin(a) * 0.822); O.rotation.set(0, -a, 0); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); }
+    O.scale.setScalar(1); for (const [nom, faire, L, d] of [['mur', mur, sureleves, 0.822], ['digue', digue, digues, 0.9]]) {
+      const cotes = L.flatMap(i => C(i).n.flatMap((v, k) => (mer(v) ? [[C(i), k]] : []))); if (!cotes.length) continue; const m = this.lots(nom, faire, cotes.length);
+      cotes.forEach(([c, k], i) => { const a = this.angle(c, k); O.position.set(c.x + Math.cos(a) * d, c.h, c.z + Math.sin(a) * d); O.rotation.set(0, -a, 0); O.updateMatrix(); m.setMatrixAt(i, O.matrix); });
+    }
     this.ete(plages.map(C), rng); this.regate(regates.map(C), rng); this.update(0, this.e.time || 0);
   }
   /** L'angle (de +x vers +z) du côté k de la case c. */
