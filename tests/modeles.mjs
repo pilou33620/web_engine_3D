@@ -66,10 +66,13 @@ const R = await p.evaluate(async () => {
   const loin = new Map(); for (const nom of ['sols', 'raccords']) for (let S = m.monde.getObjectByName(nom).geometry.attributes.position, i = 0; i < S.count; i++) { const x = S.getX(i), z = S.getZ(i), y = S.getY(i); if (![x, y, z].every(Number.isFinite)) faux.push('sol NaN'); for (const c of poses) { const d = Math.max(...[0, 1, 2, 3, 4, 5].map(k => (x - c.x) * Math.cos(k * Math.PI / 3) + (z - c.z) * Math.sin(k * Math.PI / 3))); if (d < 0.868) loin.set(c, Math.max(loin.get(c) || 0, d)); } }
   const courts = poses.filter(c => c !== ruine && !(loin.get(c) > 0.86) && !/plage|tourisme|dessalement/.test(m.modeleDe(c.building) || c.building.type)).map(c => c.building.type + c.building.variant); let sauts = 0, tours = 0;
   for (const c of poses) for (const v of c.n) if (v && e.modeles.place(c, v)) { const { P } = e.vehicles.chemin(c, v, v); tours++; if (P.some((p, i) => i && Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.12) || Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) > 0.03) sauts++; }
+  // un vieux quartier se ternit, le reste quand on le redessine, et retrouve ses couleurs une fois rénové
+  const ternes = () => m.monde.children.reduce((n, b) => n + (b._colorsTexture ? b._instanceInfo.filter((x, i) => x.active && b._colorsTexture.image.data[i * 4] < 0.9).length : 0), 0), vieux = poses.findLast(c => m.modeleDe(c.building)), terni = [ternes()];
+  m.ternir(vieux, 1); terni.push(ternes()); V.etat(vieux, 'chantier'); await image(); await image(); terni.push(ternes()); V.etat(vieux, 'niveau2'); await image(); await image(); terni.push(ternes()); m.ternir(vieux, 0); terni.push(ternes());
   const c = poses.find(c => m.modeleDe(c.building)); V.retirer(c); await image(); await image();
   const ancien = m.modeleDe({ type: 'empire_q_residentiel', variant: 2, cell: c }) ?? null; // (les autres époques restent au moteur)
-  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes, courts, tours, sauts };
+  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes, courts, tours, sauts, terni };
 });
 await b.close(); srv.close();
-assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.deepEqual(R.courts, []); assert(R.tours > 0); assert.equal(R.sauts, 0); assert.equal(R.ancien, null);
+assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.deepEqual(R.courts, []); assert(R.tours > 0); assert.equal(R.sauts, 0); assert.equal(R.ancien, null); assert.deepEqual(R.terni.map(n => n > 0), [false, true, false, true, false], String(R.terni));
 console.log('OK  modèles', JSON.stringify(R));
