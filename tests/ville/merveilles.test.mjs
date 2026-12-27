@@ -6,6 +6,7 @@ import { tracerEaux } from '../../src/archipel/fleuves.js';
 import * as S from '../../src/ville/simulation.js';
 import { endommager } from '../../src/ville/gestion.js';
 import { mois, placeIA, aLaMerveille } from '../../src/ville/merveilles.js';
+import { raccordIA } from '../../src/ville/ia/urbaniste.js';
 const grid = carteArchipel({ terrasses: true }); tracerEaux(grid);
 const fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i)), C = carte.cases, id = (n) => carte.iles.findIndex(i => i.nom === n);
 const monde = (ville, options) => { const m = S.creerMonde(carte, id(ville), 7, options), j = m.iles[m.joueur]; j.tresor = 1e6; return [m, j]; };
@@ -44,6 +45,9 @@ const etape = (m, n = 9) => { for (let k = 0; k < n; k++) { m.mois++; mois(m); f
   Object.assign(q, { etape: 4, mois: 2, paye: 140000 }); Object.assign(p, { etape: 2, mois: 5, paye: 56000 });
   const c = S.course(m, 'millau'); assert.deepEqual(c.chantiers.map(x => x.ile), [j.id, a.id]); const t = a.tresor, bouchons = j._t.congestion;
   etape(m, 2); assert.equal(q.etat, 'actif'); assert.equal(a.tresor - t, 28000); assert.equal(S.merveilleDe(a), undefined); assert.equal(S.course(m, 'millau').gagnant.ile, j.id);
+  assert.ok(a.routes.includes(p.c), 'un pont ordinaire reste sur la rivière'); assert.equal(raccordIA(m, a), null, 'personne n’est coupé du centre');
+  a.routes.splice(a.routes.indexOf(p.c), 1); S.changer(m); S.calculer(m, a); const bord = C[p.c].v.find(n => a._t.serv.has(n)), au = C[p.c].v.find(n => !C[n].fleuve && C[n].ile === a.id && !a._t.serv.has(n) && S.dist(C[n], C[bord]) > 1 && !S.peutConstruire(m, a, 'residentiel', n));
+  if (au !== undefined || assert.fail('pas d’autre rive')) { a.quartiers.push({ ...a.quartiers[0], c: au, type: 'residentiel' }); S.changer(m); S.calculer(m, a); assert.ok(!a._t.serv.has(au)); const r = raccordIA(m, a); assert.ok(r?.length && r.length <= 6); for (const c of r) assert.equal(S.poserRoute(m, a, c), ''); S.calculer(m, a); assert.ok(a._t.serv.has(au), 'la vieille coupure est raccrochée'); a.quartiers.pop(); for (const c of r) a.routes.splice(a.routes.indexOf(c), 1); S.changer(m); S.calculer(m, a); }
   assert.match(S.peutConstruire(m, a, 'millau', p.c), /Déjà achevée par Lyon/); assert.ok(j._t.congestion < bouchons * 0.65, 'bouchons −40 %');
 }
 { // 5. le phare : ferries moitié prix
