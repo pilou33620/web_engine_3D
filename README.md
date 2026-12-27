@@ -209,6 +209,8 @@ au milieu ; elle se resserre vers une rue simple. `node tests/avenues.mjs`.
 
 Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
 `e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R au bord de la case).
+La ville la nuit et la nature : `e.nocturne.set(cases)` (`Nocturne.js` : enseignes, guirlandes et tables autour de la place ; allumées, avec des passants, la nuit seulement),
+`e.especes.set([{ espece, c }])` (`Especes.js` : loutre, cigogne, dauphin, aigle ou lynx sur la case c).
 
 ### Quartiers, bâtiments seuls, ou les deux (`contenu`)
 Le moteur sépare deux familles de constructions : les **quartiers** (`Quartiers.js`, une case = un quartier entier avec ses rues, ses passants, ses animations) et les **bâtiments seuls** (models.js, Empire.js…). Un jeu choisit ce qu'il veut :
@@ -385,6 +387,9 @@ défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les import
 - `merveilles.js` : les merveilles (une par île, en quatre étapes ; les uniques en course). En ajouter une : une ligne dans `MERVEILLES`, une
   autre dans `JEU` (`src/modeles/merveilles_jeu.js` : le dessin de `merveilles.js`, coupé à la hauteur de l'étape) ; 11 dessins attendent. L'emplacement de chacune
   (rivière, eau, montagne, centre) : les champs de `MERVEILLES`. Un viaduc (`viaduc`, et `pont` au catalogue) relie les routes des deux rives.
+- L'archipel vivant (option `vie`) : `climat.js` (le CO₂ de toutes les îles réchauffe l'archipel : `degres`, `bilanClimat`), `conseil.js` (une règle commune votée chaque
+  année : `REGLES`, `avis`, `voterRegle`, `convaincre`), `choix.js` (cartes à 2 ou 3 réponses et leurs suites : `CHOIX`, `choisir`, `suitesDe` ; une carte de plus : une entrée dans
+  `CHOIX`), `nuit.js` (`ouvrirNuit`, `fermerNuit`, `nuitEn`), `faune.js` (`ESPECES`, `suiviFaune`, `animauxVus`) et `etudiants.js` (`raisonsEtudiants`) ; `node tests/ville/archipel.test.mjs`.
 - **Modifier ou compléter le catalogue**, une fois, avant `creerMonde` (les modules sont partagés : le changement vaut pour toute la page) :
   les objets et tableaux exportés se changent directement, les nombres seuls par `regler`, et une spécialité s'ajoute par `nouvelleSpecialite`
   (la fonction `specialite` du moteur, à appeler avant de créer le moteur pour qu'elle soit dessinée) :

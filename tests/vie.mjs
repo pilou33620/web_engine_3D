@@ -44,6 +44,11 @@ const r = await p.evaluate(async () => {
   const Se = hexa.secours, vol = Se.helico(cs[0], cs[9]), M4 = Se.mCorps.matrixWorld.clone(), dist = (a) => { Se.mCorps.getMatrixAt(0, M4); return Math.hypot(M4.elements[12] - a.x, M4.elements[14] - a.z); };
   Se.sirene(cs.slice(0, 3), { duree: 3 }); Se.foret([cs[4]], [cs[5]]); const se = { noires: Se.mSol.count }; for (let t = 0; t < 2.2 * 2 + vol.aller + 1; t += 0.1) Se.update(0.1, t); se.sur = dist(cs[9]) < 0.01; for (let t = 0; t < 40; t += 0.1) Se.update(0.1, t);
   Se.foret([], []); se.fini = !Se.vols.length && !Se.mCorps.visible && !Se.mOndes.visible && !Se.mSol.visible; catas.secours = se;
+  // la nuit et les animaux (Nocturne.js, Especes.js) : enseignes et passants la nuit seulement ; les bêtes bougent, le dauphin plonge ; tout s'enlève
+  const No = hexa.nocturne, Es = hexa.especes, Am = hexa.ambiance, h0 = Am.hour, heure = (h) => { Am.setHour(h); Am.update(0.001, 0); }, d0 = hexa.rig.dist, ou = (k) => [...Es.vues[k].m.instanceMatrix.array.slice(12, 15)], vi = {}; hexa.rig.dist = 20; No.set([cs[0].i, cs[1].i]);
+  heure(12); No.update(0.1, 1); vi.jour = No.gens.visible || No.nuits[0].visible; heure(23); No.update(0.1, 1); vi.nuit = No.gens.visible && No.nuits.every(x => x.visible); const g0 = [...No.gens.instanceMatrix.array]; No.update(0.1, 3); vi.marche = g0.some((x, k) => Math.abs(x - No.gens.instanceMatrix.array[k]) > 0.01) && g0.every(Number.isFinite); vi.halos = hexa.lights.extra.length;
+  Es.set(['loutre', 'cigogne', 'dauphin', 'aigle', 'lynx'].map(espece => ({ espece, c: cs[2].i }))); const e0 = Es.vues.map((_, k) => ou(k)); Es.update(0.1, (hexa.time || 0) + 2); vi.betes = Es.vues.length === 5 && Es.vues.every((_, k) => ou(k).some((x, a) => Math.abs(x - e0[k][a]) > 0.001) && ou(k).every(Number.isFinite)); vi.sol = Es.vues.filter(v => v.id !== 'dauphin').every((v, k) => v.m.instanceMatrix.array[13] >= 0);
+  No.set([]); Es.set([]); vi.fini = !No.group.children.length && !Es.group.children.length && !hexa.lights.extra.length; heure(h0); hexa.rig.dist = d0; catas.vivant = vi;
   return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
@@ -67,6 +72,7 @@ const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1
   && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
   && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye
-  && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2;
+  && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2
+  && !r.catas.vivant.jour && r.catas.vivant.nuit && r.catas.vivant.marche && r.catas.vivant.halos === 12 && r.catas.vivant.betes && r.catas.vivant.sol && r.catas.vivant.fini;
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);
