@@ -54,6 +54,12 @@ const r = await p.evaluate(async () => {
   Li.set({ inondes: [plage.i], sureleves: [plage.i], digues: [plage.i], plages: [plage.i], regates: [plage.i] }); li.pose = !!Li.eau && !!Li.bain && !!Li.flotte && Li.group.children.length === 10 && Li.group.children.filter(o => o.isInstancedMesh).every(fini); const v0 = [...Li.flotte.coq.instanceMatrix.array]; Li.update(0.1, 9); li.voguent = v0.some((x, k) => Math.abs(x - Li.flotte.coq.instanceMatrix.array[k]) > 0.01) && fini(Li.flotte.coq);
   const premier = Li.group.children[0]; Li.set({ inondes: [plage.i], sureleves: [plage.i], digues: [plage.i], plages: [plage.i], regates: [plage.i] }); li.garde = Li.group.children[0] === premier; Li.set(); li.fini = !Li.group.children.length; hexa.rig.dist = dv;
   catas.littoral = li;
+  // la pêche, les ambiances de quartier (Ambiances.js) et le lancement raté : se posent, bougent, puis s'enlèvent
+  const an = {}, A = hexa.ambiances, d1 = hexa.rig.dist; hexa.rig.dist = 20;
+  Li.set({ peche: [[plage.i, 6, 0.8]] }); const Ch = Li.chaluts, c0 = [...Li.group.children].flatMap(o => (o.isInstancedMesh ? [...o.instanceMatrix.array] : [])); Li.update(0.1, 12); const c1 = [...Li.group.children].flatMap(o => (o.isInstancedMesh ? [...o.instanceMatrix.array] : []));
+  an.chalutiers = Ch?.B.length === 6 && Ch.F.length > 0 && Ch.B.every(b => b.c.h < 0) && c1.every(Number.isFinite) && c1.some((x, k) => Math.abs(x - c0[k]) > 0.01); Li.set(); an.rentres = !Li.group.children.length;
+  const R = ['residentiel', 'commerce', 'industrie'].flatMap(t => Q.quartiers(t)).filter(x => x.variant <= 2); A.set(['artiste', 'etudiant', 'marin', 'chic', 'populaire'].map((id, k) => ({ c: R[k % R.length].cell.i, id }))); an.ambiances = A.group.children.length > 0; A.set([]); an.fini = !A.group.children.length;
+  const champ = hexa.grid.cells.find(x => x.h > 0 && x.h < 1 && !x.building && !x.road && !x.river && !x.rail); Q.batir(champ, 'moderne_q_spatioport', { duree: 0.01 }); Q.etat(champ, 'niveau1'); const pas = champ.building; an.rate = Q.evenement('lancement', pas.cell, { rate: true }) && pas.rate === true; Q.evenement('lancement', pas.cell); an.reussi = pas.rate === false; hexa.rig.dist = d1; catas.annee = an;
   return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
@@ -78,6 +84,6 @@ const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
   && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye
   && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2
-  && !r.catas.vivant.jour && r.catas.vivant.nuit && r.catas.vivant.marche && r.catas.vivant.halos === 12 && r.catas.vivant.betes && r.catas.vivant.sol && r.catas.vivant.fini && Object.values(r.catas.littoral).every(Boolean);
+  && !r.catas.vivant.jour && r.catas.vivant.nuit && r.catas.vivant.marche && r.catas.vivant.halos === 12 && r.catas.vivant.betes && r.catas.vivant.sol && r.catas.vivant.fini && Object.values(r.catas.littoral).every(Boolean) && Object.values(r.catas.annee).every(Boolean);
 console.log(ok ? 'OK ' : 'ÉCHEC', 'vie des quartiers' + (dense ? ' (dense)' : ''), JSON.stringify({ ...r, autosDansLesQuartiers: autos, ecartAuxRues: +ecart.toFixed(3) }), errs.slice(0, 3).join(' | '));
 process.exit(ok ? 0 : 1);

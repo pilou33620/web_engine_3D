@@ -69,10 +69,14 @@ const R = await p.evaluate(async () => {
   // un vieux quartier se ternit, le reste quand on le redessine, et retrouve ses couleurs une fois rénové
   const ternes = () => m.monde.children.reduce((n, b) => n + (b._colorsTexture ? b._instanceInfo.filter((x, i) => x.active && b._colorsTexture.image.data[i * 4] < 0.9).length : 0), 0), vieux = poses.findLast(c => m.modeleDe(c.building)), terni = [ternes()];
   m.ternir(vieux, 1); terni.push(ternes()); V.etat(vieux, 'chantier'); await image(); await image(); terni.push(ternes()); V.etat(vieux, 'niveau2'); await image(); await image(); terni.push(ternes()); m.ternir(vieux, 0); terni.push(ternes());
+  // les murs où peindre une fresque : dans la case, face au dehors ; un champ à sec change de teinte (alpha 2), puis reverdit
+  const logements = poses.filter(c => /_q_residentiel/.test(c.building.type)), murs = logements.map(c => m.murs(c, 4)?.L || []), hors = murs.flatMap((L, k) => L.filter(w => Math.hypot(w.x - logements[k].x, w.z - logements[k].z) > 0.9 || Math.abs(Math.hypot(w.nx, w.nz) - 1) > 0.01 || !(w.l > 0.05)).map(w => [w.x, w.y, w.z]));
+  const secs = () => m.monde.children.reduce((n, b) => n + (b._colorsTexture ? b._instanceInfo.filter((x, i) => x.active && b._colorsTexture.image.data[i * 4 + 3] > 1.5).length : 0), 0), ferme = poses.find(c => /_q_agricole/.test(c.building.type)), sec = [secs()]; V.assecher([ferme.i]); sec.push(secs()); V.assecher([]); sec.push(secs());
   const c = poses.find(c => m.modeleDe(c.building)); V.retirer(c); await image(); await image();
   const ancien = m.modeleDe({ type: 'empire_q_residentiel', variant: 2, cell: c }) ?? null; // (les autres époques restent au moteur)
-  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes, courts, tours, sauts, terni };
+  return { poses: poses.length, modeles: n, raccords, faux, avant, ancien, vides, dehors, fantomes, courts, tours, sauts, terni, murs: murs.map(L => L.length), hors, sec };
 });
 await b.close(); srv.close();
 assert.deepEqual(erreurs, []); assert.deepEqual(R.faux, []); assert(R.modeles > 40, JSON.stringify(R)); assert(R.raccords > 0); assert.deepEqual(R.vides, []); assert.deepEqual(R.dehors, []); assert.equal(R.fantomes, 0); assert.deepEqual(R.courts, []); assert(R.tours > 0); assert.equal(R.sauts, 0); assert.equal(R.ancien, null); assert.deepEqual(R.terni.map(n => n > 0), [false, true, false, true, false], String(R.terni));
+assert(R.murs.some(n => n > 1), 'des murs à peindre'); assert.deepEqual(R.hors, []); assert.deepEqual(R.sec.map(n => n > 0), [false, true, false], String(R.sec));
 console.log('OK  modèles', JSON.stringify(R));
