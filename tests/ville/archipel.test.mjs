@@ -54,4 +54,10 @@ function ville(types) {
   for (let k = 0; k < 40; k++) { m.mois = 1; Et.mois(m, L, rien); } assert.ok(j.etudiants > 2 * b.etudiants, `${j.etudiants} / ${b.etudiants}`); const avant = j.etudiants; j._t.vie.loyer = 200; for (let k = 0; k < 40; k++) Et.mois(m, () => () => '', rien); assert.ok(j.etudiants < avant);
   const r = Et.recherche(j); m.mois = 6; Et.mois(m, L, rien); assert.ok(j.talents > 0 && Et.recherche(j) > r); assert.ok(Et.raisons(j, () => '').some(([n]) => /trop chers/.test(n)));
 }
+{ // les besoins d'un quartier (conditions) : ce que la fiche affiche est la règle qui le fait grandir ou l'abandonne
+  const { m, j } = ville(['residentiel', 'commerce', 'energie']), [centre, r, c, en] = j.quartiers, L = (q) => S.conditions(j, q), K = (q, id) => L(q).find(x => x.id === id); j.ratio.elec = 0.5;
+  assert.ok(K(r, 'elec').grave && !K(r, 'elec').ok); j.ratio.elec = 0.8; assert.ok(!K(r, 'elec').ok && !K(r, 'elec').grave); assert.ok(!K(r, 'ecole').ok && !K(r, 'superieur').ok, 'niveau 2 : l’école et le campus'); assert.ok(K(c, 'travailleurs') && !K(c, 'ecole'));
+  r.niveau = 3; assert.deepEqual(L(r).map(x => x.id), ['route', 'elec', 'eau', 'cadre', 'bonheur']); assert.ok(K(r, 'elec').ok, 'au niveau 3 : ne pas tomber sous 60 %'); assert.deepEqual(L(en).map(x => x.id), ['route']);
+  en.c = C.findIndex(x => x.sol && x.ile === 5); S.calculer(m, j); assert.ok(K(en, 'route').grave, 'pas relié : il finira à l’abandon'); assert.ok(L(centre).every(x => x.id === 'etape'));
+}
 console.log('OK archipel : climat, conseil, choix, nuit, animaux, étudiants');
