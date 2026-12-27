@@ -90,10 +90,10 @@ export function majChamps(o = null) {
 
 // ------------------------------------------------------------------ rubans : rivières et routes, à plat sur les cases
 /** Une bande de demi-largeur w le long de pts ([x, y, z]), un hexagone à chaque point (coudes pleins), versée dans le lot L. */
-function bande(L, pts, w, col) {
+function bande(L, pts, w, col, nus = []) {   // nus : les points sans leur rond (un bout coupé net)
   const P = [], k = new THREE.Color(col), tri = (a, b, c) => P.push(...a, ...b, ...c);
   pts.forEach(([x, y, z], i) => {
-    for (let d = 0; d < 6; d++) { const a0 = Math.PI / 3 * d, a1 = a0 + Math.PI / 3; tri([x, y, z], [x + Math.cos(a1) * w, y, z + Math.sin(a1) * w], [x + Math.cos(a0) * w, y, z + Math.sin(a0) * w]); }
+    if (!nus.includes(i)) for (let d = 0; d < 6; d++) { const a0 = Math.PI / 3 * d, a1 = a0 + Math.PI / 3; tri([x, y, z], [x + Math.cos(a1) * w, y, z + Math.sin(a1) * w], [x + Math.cos(a0) * w, y, z + Math.sin(a0) * w]); }
     const b = pts[i + 1]; if (!b) return;
     const dx = b[0] - x, dz = b[2] - z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w, nz = dx / l * w;
     tri([x + nx, y, z + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz]); tri([x + nx, y, z + nz], [b[0] - nx, b[1], b[2] - nz], [x - nx, y, z - nz]);   // (tournés vers le haut)
@@ -120,8 +120,16 @@ export function majRivieres() {
   jeter(RIVIERES); RIVIERES = null;
   if (!C) return;
   const L = lot();
-  for (const ch of C.rivieres || []) if (ch.length > 1) bande(L, courbe(ch), 0.15, 0x4c95c8);
-  for (const ch of C.bras || []) if (ch.length > 1) bande(L, courbe(ch), 0.38, 0x4c95c8);
+  // (sur terre seulement : un ruban posé au fond de la mer se voyait à travers l'eau)
+  const t = i => i !== undefined && TERRE(C.terrain[i]);
+  for (const [chaines, large] of [[C.rivieres, 0.15], [C.bras, 0.38]]) for (const ch of chaines || []) {
+    const pts = courbe(ch); let n = 0, bout = [], nus = [];
+    ch.forEach((i, k) => {
+      const case_ = pts.slice(n, n += k ? 4 : 5);
+      if (t(i)) { if (!bout.length && k) { nus.push(0); bout.push([pts[n - 5][0], case_[0][1], pts[n - 5][2]]); } bout.push(...case_); }
+      if ((!t(i) || k === ch.length - 1) && bout.length) { if (!t(i)) nus.push(bout.length - 1); bande(L, bout, large, 0x4c95c8, nus); bout = []; nus = []; }
+    });
+  }
   if (L.g.length) RIVIERES = fige(L, scene);
 }
 
