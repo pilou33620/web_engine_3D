@@ -7,13 +7,15 @@ import * as Cl from '../../src/ville/climat.js';
 import * as K from '../../src/ville/conseil.js';
 import * as X from '../../src/ville/choix.js';
 import * as F from '../../src/ville/faune.js';
+import * as Lit from '../../src/ville/littoral.js';
 import * as Et from '../../src/ville/etudiants.js';
 const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i)), C = carte.cases, rien = () => {};
 /** Une ville posée à la main autour du centre. */
 function ville(types) {
   const m = S.creerMonde(carte, 0, 3, { catastrophes: 'aucune', vie: true }), j = m.iles[0], vu = new Set([j.quartiers[0].c]), file = [...vu]; j.tresor = 1e6;
   for (let k = 0; k < file.length; k++) for (const n of C[file[k]].v) if (C[n].sol && C[n].ile === 0 && !vu.has(n)) { vu.add(n); file.push(n); }
-  types.forEach((t, k) => j.quartiers.push({ type: t, c: file[k + 1], niveau: 2, etat: 'actif', specs: [], bon: 0, malus: 0 })); j.pop = 5000; m._occ = null; S.calculer(m, j); return { m, j };
+  if (!types.includes('energie')) types = [...types, 'energie']; // (sans courant, toute la ville s'éteindrait)
+  types.forEach((t, k) => j.quartiers.push({ type: t, c: file[k + 1], niveau: t === 'energie' ? 3 : 2, etat: 'actif', specs: [], bon: 0, malus: 0 })); j.pop = 5000; m._occ = null; S.calculer(m, j); return { m, j };
 }
 { // sans l'option : rien ; une partie d'avant l'adopte ; tout se sauvegarde
   const m = S.creerMonde(carte, 0, 3, {}); S.avancer(m); assert.equal(m.climat, undefined); assert.equal(m.conseil, undefined); assert.equal(m.iles[1].etudiants, undefined);
@@ -56,8 +58,30 @@ function ville(types) {
 }
 { // les besoins d'un quartier (conditions) : ce que la fiche affiche est la règle qui le fait grandir ou l'abandonne
   const { m, j } = ville(['residentiel', 'commerce', 'energie']), [centre, r, c, en] = j.quartiers, L = (q) => S.conditions(j, q), K = (q, id) => L(q).find(x => x.id === id); j.ratio.elec = 0.5;
-  assert.ok(K(r, 'elec').grave && !K(r, 'elec').ok); j.ratio.elec = 0.8; assert.ok(!K(r, 'elec').ok && !K(r, 'elec').grave); assert.ok(!K(r, 'ecole').ok && !K(r, 'superieur').ok, 'niveau 2 : l’école et le campus'); assert.ok(K(c, 'travailleurs') && !K(c, 'ecole'));
+  assert.ok(!K(r, 'elec').ok && !K(r, 'elec').grave, 'épargné par la coupure : il ne grandit plus, mais reste habité'); r.eteint = true; assert.ok(K(r, 'elec').grave && !K(r, 'elec').ok); delete r.eteint; j.ratio.elec = 0.8; assert.ok(!K(r, 'elec').ok && !K(r, 'elec').grave); assert.ok(!K(r, 'ecole').ok && !K(r, 'superieur').ok, 'niveau 2 : l’école et le campus'); assert.ok(K(c, 'travailleurs') && !K(c, 'ecole'));
   r.niveau = 3; assert.deepEqual(L(r).map(x => x.id), ['route', 'elec', 'eau', 'cadre', 'bonheur']); assert.ok(K(r, 'elec').ok, 'au niveau 3 : ne pas tomber sous 60 %'); assert.deepEqual(L(en).map(x => x.id), ['route']);
   en.c = C.findIndex(x => x.sol && x.ile === 5); S.calculer(m, j); assert.ok(K(en, 'route').grave, 'pas relié : il finira à l’abandon'); assert.ok(L(centre).every(x => x.id === 'etape'));
 }
-console.log('OK archipel : climat, conseil, choix, nuit, animaux, étudiants');
+{ // la mer monte : à +2 °C les quartiers les plus entourés d'eau, puis les autres ; surélever, une digue ou laisser à la mer
+  const { m, j } = ville(['residentiel', 'residentiel', 'residentiel']), bas = m.carte.iles[0].cases.filter(c => C[c].sol && S.seuilMer(m, c) === 2), haut = m.carte.iles[0].cases.find(c => C[c].sol && S.seuilMer(m, c) === 3), [, a, b, d] = j.quartiers, dits = [], N = (t) => dits.push(t); assert.ok(bas.length >= 2 && haut != null);
+  a.c = bas[0]; b.c = bas.find(c => !C[c].v.includes(a.c) && c !== a.c); d.c = haut; m._occ = null; m.climat = { stock: 0, deg: 1.6, dit: 1 }; Lit.mois(m, j, N); assert.ok(!a.inonde); assert.deepEqual(S.menacesMer(m, j).map(x => x.q).sort((x, y) => x.c - y.c), [a, b].sort((x, y) => x.c - y.c), 'annoncé un demi-degré avant');
+  const sec = S.valeurs(a, j).logement; m.climat.deg = 2.1; Lit.mois(m, j, N); Lit.mois(m, j, N); assert.ok(a.inonde === 2 && b.inonde === 2 && !d.inonde); assert.equal(dits.length, 1); assert.equal(S.valeurs(a, j).logement, sec / 2); assert.ok(S.conditions(j, a).some(c => c.id === 'mer' && !c.ok));
+  assert.match(S.laisserMer(m, j, d.c), /gagné/); assert.equal(S.surelever(m, j, a.c), ''); assert.ok(a.sureleve && !a.inonde && a.etat === 'chantier'); assert.match(S.surelever(m, j, a.c), /Déjà/); Lit.mois(m, j, N); assert.ok(!a.inonde);
+  assert.equal(S.laisserMer(m, j, b.c), ''); assert.ok(b.type === 'marais' && j.humeurs.length === 1); assert.match(S.demolir(m, j, b.c), /mer/); assert.match(S.peutConstruire(m, j, 'residentiel', b.c), /occupée/); b.etat = 'ruine'; Lit.mois(m, j, N); assert.equal(b.etat, 'actif'); assert.ok(!b.inonde);
+  m.climat.deg = 3.1; Lit.mois(m, j, N); assert.equal(d.inonde, 1); d.specs = ['digue']; d.etat = 'actif'; Lit.mois(m, j, N); assert.ok(!d.inonde, 'la digue protège'); m.climat.deg = 0; j.tresor = 0; a.sureleve = false; assert.match(S.surelever(m, j, a.c), /service|argent/);
+}
+{ // les coupures : le manque éteint des quartiers, pas toute la ville ; l'usine d'abord, l'hôpital en dernier, sauf si le joueur en décide autrement
+  const { m, j } = ville(['energie', 'industrie', 'commerce', 'hopital', 'residentiel', 'aqueduc']), [, en, u, c, h, r, eau] = j.quartiers, noirs = () => j.quartiers.filter(q => q.eteint); en.niveau = 3; u.niveau = c.niveau = h.niveau = r.niveau = 1; S.calculer(m, j); assert.ok(j.ratio.elec > 1 && !noirs().length); const emplois = j._t.V.get(u).emplois;
+  en.niveau = 2; S.calculer(m, j); assert.ok(j.ratio.elec < 1); assert.deepEqual(noirs(), [u]); assert.equal(j._t.V.get(u).emplois, emplois * S.COUPURES.emplois); assert.equal(j._t.V.get(u).prod.biens, undefined); const doux = j.ratio.elec; S.calculer(m, j); assert.equal(j.ratio.elec, doux, 'le vrai manque reste affiché'); assert.deepEqual(noirs(), [u]);
+  assert.equal(S.reglerCourant(m, j, u.c, 'dernier'), ''); assert.ok(!u.eteint && (c.eteint || r.eteint) && !h.eteint); assert.equal(S.reglerCourant(m, j, h.c, 'premier'), ''); assert.ok(h.eteint); assert.ok(!r._eq.hopital, 'l’hôpital éteint ne soigne plus'); S.reglerCourant(m, j, h.c, ''); S.reglerCourant(m, j, u.c, ''); assert.match(S.reglerCourant(m, j, u.c, 'x'), /Inconnu/);
+  en.etat = 'ruine'; S.calculer(m, j); assert.ok(!eau.eteint && r.eteint && h.eteint && !j.quartiers[0].eteint); const J0 = m.journal.length; S.avancer(m); assert.ok(m.journal.some(x => /🔌/.test(x.texte)) && m.journal.length > J0); en.etat = 'actif'; en.niveau = 3; h.niveau = 1; S.calculer(m, j); assert.equal(noirs().length, 0);
+}
+{ // une vieille usine devient des lofts ou un musée, sol dépollué ; une usine neuve, non
+  const { m, j } = ville(['industrie', 'industrie', 'residentiel']), [, a, b] = j.quartiers; assert.match(S.transformer(m, j, a.c, 'lofts'), /abandon/); a.etat = 'friche'; b.age = 400; S.environnement(m).sol[a.c] = 0.6;
+  const t = j.tresor; assert.equal(S.transformer(m, j, a.c, 'lofts'), ''); assert.ok(a.type === 'residentiel' && a.usine === 'lofts' && a.etat === 'chantier' && a.ages && j.tresor === t - S.USINES.lofts.cout); assert.equal(S.environnement(m).sol[a.c], undefined); assert.equal(S.transformer(m, j, b.c, 'musee'), '');
+  for (let k = 0; k < 3; k++) S.avancer(m); a.etat = b.etat = 'actif'; S.calculer(m, j); assert.ok(j._t.V.get(b).voisinage.education && j._t.V.get(b).attrait > 15); assert.match(S.transformer(m, j, b.c, 'concert'), /abandon/); assert.equal(S.sauver(S.charger(S.sauver(m), carte)), S.sauver(m));
+}
+{ // la régate : en juillet et août, là où il y a une plage ou un port
+  const { m, j } = ville(['tourisme']); m.mois = 5; assert.ok(!S.regate(m, j)); m.mois = 6; assert.ok(S.regate(m, j)); S.calculer(m, j); assert.ok(j.bonus.tourisme >= 0.2); j.quartiers[1].inonde = 1; assert.ok(!S.regate(m, j));
+}
+console.log('OK archipel : climat, conseil, choix, nuit, animaux, étudiants, mer, coupures, usines, régate');

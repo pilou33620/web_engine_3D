@@ -8,6 +8,7 @@ import { makeRng } from '../src/engine/noise.js';
 import '../src/engine/Specialites.js';
 import { createCatalogue } from '../src/modeles/quartiers/catalogue.js';
 import { creerMerveilles } from '../src/modeles/merveilles_jeu.js';
+import { creerUsines } from '../src/modeles/usines.js';
 
 const PAS = 0.006, ECART = 0.0006, N = Math.ceil(2.1 / PAS), voulu = process.argv[2] || '';
 const hex = (c) => '0x' + new THREE.Color(...c).getHexString(); // (pour retrouver la pièce dans le code)
@@ -30,6 +31,7 @@ const pire = [], juger = (nom, tris) => { const d = disputes(tris); if (d.n > 15
 STYLE.quartiers = 'dense'; STYLE.plots = 'herbe'; STYLE.roads = 'goudron';
 for (const id of Object.keys(MODELS)) if (/^moderne_q_/.test(id) && !/~.*~/.test(id) && id.includes(voulu)) for (const v of [0, 1, 2]) for (const g of [0, 1]) { const m = MODELS[id](makeRng(id + v + (g || '')), v, 63); juger(`${id} niveau ${v + 1}`, [[new Float32Array(m.body.pos), m.body.col]]); vus++; }
 const cat = createCatalogue(THREE);
+const usines = creerUsines(cat); Object.assign(cat.builders, usines); for (const id in usines) cat.CATALOG.push({ id });
 const merveilles = creerMerveilles(cat); for (const id in merveilles) for (const niveau of [4, 1, 2, 6, 3]) { cat.builders[`merveille_${id}_n${niveau}`] = (g, o) => merveilles[id](g, { ...o, niveau }); cat.CATALOG.push({ id: `merveille_${id}_n${niveau}` }); } // (les quatre étapes du chantier, puis achevée)
 for (const { id } of cat.CATALOG) if (/_n\d$|^(centre_ville|residentiel|commerce|industrie|securite|campus|energie|dechets|agricole)_/.test(id) && id.includes(voulu)) for (const g of [7, 138]) {
   const o = cat.createById(id, g, { includeBase: false }); o.updateMatrixWorld(true); const tris = [];
