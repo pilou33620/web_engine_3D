@@ -273,6 +273,9 @@ relève de la garde, cerfs dans les réserves.
   la carte ; le centre et le fort ont leur muraille, avec une porte à chaque route. Toutes les époques passées de `QUARTIERS`
   ont un genre d'îlots (`g`), canal, barrage et aqueduc compris. 1700 et 1750 partagent un seul « XVIIIe siècle » (`EPOQUES_CHOIX` : les époques à proposer) ; les types
   `ancien_q_…` restent, pour les jeux qui ont les deux dates. `node tests/passe.mjs [époque…]` les vérifie sans navigateur.
+- **Villes d'Inde (`QuartiersInde.js`) :** les types `inde_q_<quartier>` (centre, residentiel, commerce, industrie, culte, campus, camp, port, fort, agricole), un style et non une
+  époque : toits plats, chhatris et murs de grès dans les îlots de `QuartiersPasse.js`, autour d'un palais, d'une mosquée, d'un temple, d'un bazar, d'un bassin à degrés, d'un fort rouge
+  ou d'un parc à éléphants (`DECORS_INDE`). Un jeu choisit le style par ville (`styleDe` dans web_conquete).
 - **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
   port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,
   canal, barrage, réserve naturelle, parc aquatique.
