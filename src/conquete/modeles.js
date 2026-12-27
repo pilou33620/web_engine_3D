@@ -1196,6 +1196,7 @@ export function tete(L, P, x, y, z, couleurRoy) {
  *  Leur coiffe : garde (bonnet à poil et plumet rouge), highlander (bonnet bleu à plumes noires), janissaire (bonnet blanc à voile),
  *  turban (cipayes, cavaliers d'Orient et des Indes), guerrier (plumes), cosaque (bonnet de fourrure), uhlan (chapska), aile (casque d'acier). */
 const PROPRES = new Set(['chasseur', 'garde', 'highlander', 'janissaire', 'turban', 'guerrier']);
+const MATE = 0xb8845a, peauDe = genre => genre === 'turban' ? MATE : PEAU; // (les soldats d'Inde et d'Orient)
 const TARTAN = 0x2f4f3a, CUIR = 0x7a4a2a, FOURRURE = 0x3a2a1e;
 function coiffe(L, genre, x, y, z, roy) {
   if (genre === 'garde') { put(L, cyl(0.36, 0.28, 0.85, 8), NOIR, x, y + 0.36, z, 0, 0.05); put(L, boite(0.09, 0.45, 0.09), GARANCE, x - 0.3, y + 0.55, z + 0.05, 0, 0); }
@@ -1232,7 +1233,7 @@ export function fantassin(L, P, x, z, roy, genre = 'ligne', pas = 0) {
   if (capote) put(L, boite(0.78, 0.25, 0.52), roy, x, 1.75, z, 0, 0); // col et épaulettes à la couleur du royaume
   put(L, boite(0.8, 0.1, 0.55), BLANC, x, 1.15, z, 0, 0);
   if (genre === 'garde') put(L, boite(0.4, 0.55, 0.04), BLANC, x, 1.5, z + 0.26, 0, 0); // le plastron blanc
-  put(L, sphere(0.28, 1), PEAU, x, 2.1, z, 0, 0.05);
+  put(L, sphere(0.28, 1), peauDe(genre), x, 2.1, z, 0, 0.05);
   if (genre === 'grenadier') { put(L, cone(0.3, 0.8, 4), roy, x, 2.65, z, Math.PI / 4, 0.05); put(L, boite(0.4, 0.5, 0.06), BRONZE, x, 2.55, z + 0.2, 0, 0); }
   else if (genre === 'piquier') { tete(L, P, x, 2.32, z, roy); put(L, boite(0.08, 4.6, 0.08), BOIS, x + 0.4, 2.3, z + 0.15, 0, 0); put(L, cone(0.1, 0.4, 4), ACIER, x + 0.4, 4.8, z + 0.15, 0, 0); return; }
   else if (PROPRES.has(genre) && genre !== 'chasseur') coiffe(L, genre, x, 2.32, z, roy);
@@ -1255,7 +1256,7 @@ function cavalier(L, P, x, z, roy, genre, pas = 0) {
   const habit = genre === 'hussard' ? 0x3f6f9a : genre === 'cosaque' ? 0x2e3448 : genre === 'guerrier' ? PEAU : roy;
   if (genre === 'guerrier') put(L, boite(0.74, 0.5, 0.8), BLANC, x, 1.5, z - 0.45, 0, 0); // la tache du cheval pie
   put(L, boite(0.6, 0.8, 0.45), habit, x, 2.15, z - 0.1, 0, 0.06);
-  put(L, sphere(0.25, 1), PEAU, x, 2.8, z - 0.1, 0, 0.05);
+  put(L, sphere(0.25, 1), peauDe(genre), x, 2.8, z - 0.1, 0, 0.05);
   if (genre === 'cuirassier') { put(L, boite(0.64, 0.55, 0.5), ACIER, x, 2.25, z - 0.1, 0, 0.05); put(L, new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ACIER, x, 2.95, z - 0.1, 0, 0.04); put(L, boite(0.08, 0.3, 0.55), NOIR, x, 3.2, z - 0.2, 0, 0); }
   else if (genre === 'hussard') { put(L, cyl(0.28, 0.3, 0.5, 8), NOIR, x, 3.15, z - 0.1, 0, 0.05); put(L, boite(0.3, 0.6, 0.5), GARANCE, x - 0.42, 2.2, z - 0.1, 0, 0.04); }
   else if (genre === 'lancier') { tete(L, P, x, 3, z - 0.1, roy); put(L, boite(0.07, 4, 0.07), BOIS, x + 0.42, 3, z + 0.1, 0, 0); put(L, boite(0.04, 0.35, 0.6), roy, x + 0.42, 4.6, z + 0.45, 0, 0); put(L, boite(0.04, 0.17, 0.6), BLANC, x + 0.42, 4.37, z + 0.45, 0, 0); }
