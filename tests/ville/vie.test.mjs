@@ -36,6 +36,7 @@ const mois = (m, j, n) => { for (let k = 0; k < n; k++) V.mois(m, j, { dist: S.d
   const q = { ...beau.quartiers[1], loyer: 200 }, x = S.valeurs({ ...q, loyer: 100 }, beau).logement; assert.equal(S.valeurs(q, beau).logement, x * 0.8); assert.ok(V.loyerVise(beau, { ...q, specs: ['social'], cadre: 40 }, 1, 'tram') < 100);
   assert.ok(V.revenus({ loyer: 140 }) > 1.1);
 }
+{ const { m, j } = ville(['residentiel']); j.routes = []; S.calculer(m, j); assert.ok(j._t.congestion < 10); } // (sans une rue : bouchée, pas « 668800 % »)
 { // les filières : la ferme nourrit l'usine, l'usine les commerces ; un maillon absent vide les rayons
   const F = (t) => ville(t).j._t.vie.filieres.alimentation, tout = F(['agricole', 'agricole', 'agricole', 'industrie']), sansUsine = F(['agricole', 'agricole', 'agricole']), sansFerme = F(['industrie']);
   // (en janvier : trois fermes pour 5 000 habitants)
