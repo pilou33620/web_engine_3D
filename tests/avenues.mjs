@@ -25,6 +25,10 @@ const R = await p.evaluate(() => {
     larg.nan = Rd.group.children.some(o => o.geometry.attributes.position.array.some(x => !Number.isFinite(x)));
     for (const c of Ve.cars.slice(0, 4)) c.camion = true; const vus = () => [...Ve.lots.values()].reduce((s, l) => s + l.n, 0), avant = vus(); Ve.camions = new Map(G.cells.map(c => [c.i, 2])); for (let k = 0; k < 30; k++) Ve.update(0.05, k); larg.caches = vus() < avant; Ve.camions = null; for (let k = 0; k < 30; k++) Ve.update(0.05, k); larg.revenus = vus() === avant;
     for (const c of L) c.avenue = false; Rd.rebuild(); e.emit('roads'); larg.reste = L.filter(c => S(c).main?.tram).length; }
+  // des rues piétonnes : pavées, avec leurs passants, et plus une voiture dedans ; rendues aux voitures, elles redeviennent des rues
+  const pie = {}; { const L = G.cells.filter(c => c.road && !c.river && !Rd.traces.get(c).tram.length).slice(0, 40), dans = () => Ve.cars.filter(c => c.c?.pieton && !c.ligne).length; for (const c of L) c.pieton = true; Rd.rebuild(); e.emit('roads'); let pire = 0; for (let k = 0; k < 1200; k++) { Ve.update(0.05, k * 0.05); if (k > 0) pire = Math.max(pire, dans()); }
+    pie.n = L.length; pie.dedans = pire; pie.larges = L.filter(c => { const S = Rd.traces.get(c); return S.large > 0.12; }).length; pie.assis = L.some(c => Rd.traces.get(c).assis?.length); pie.nan = Rd.group.children.some(o => o.geometry.attributes.position.array.some(x => !Number.isFinite(x)));
+    for (const c of L) c.pieton = false; Rd.rebuild(); e.emit('roads'); pie.reste = L.filter(c => Rd.traces.get(c).main?.pieton).length; }
   // les secours : appelés d'une case de route, ils arrivent, restent un moment, et s'en vont ; l'épave est enlevée après eux
   const sec = { envoyes: 0, venus: 0, restants: 0, epave: false };
   const bat = G.cells.filter(c => c.building && c.n.some(v => v?.road && Ve.passe(c, v))); if (bat.length > 1) { bat[0].building.type = 'moderne_q_hopital'; bat[1].building.type = 'moderne_q_securite'; }
@@ -38,8 +42,8 @@ const R = await p.evaluate(() => {
   for (const l of lignes) for (const o of l.poteaux || []) { cat.poteaux++; const S = Rd.traces.get(G.at(o.x, o.z)); if (S && e.rails.lines.includes(l) && S.tronçons.some(q => q.P.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < q.demi))) cat.surRoute++; }
   { const c = l.slice(0, 4), f = e.trams.add(c); Ve.addTrain(f, 1, 'fret'); e.trams.cablerVues(true); cat.fret = !!f.fils; e.trams.clear(); cat.reste = e.trams.group.children.length; }
   const nan = Rd.group.children.some(o => o.geometry.attributes.position.array.some(x => !Number.isFinite(x)));
-  Rd.setStyle('bords'); return { tram: l.length, avenues, paires, ecart, passages: P.length, voitures: Ve.cars.length, saut, chocs, bloque, ferme, ouvert, nan, larg, rendu: Rd.passages.liste.length, sec, cat };
+  Rd.setStyle('bords'); return { tram: l.length, avenues, paires, ecart, passages: P.length, voitures: Ve.cars.length, saut, chocs, bloque, ferme, ouvert, nan, larg, pie, rendu: Rd.passages.liste.length, sec, cat };
 });
 await b.close();
-const ko = errs.length || R.nan || R.larg.n < 3 || R.larg.larges < R.larg.n || R.larg.tram || R.larg.ecart > 1e-6 || R.larg.nan || !R.larg.caches || !R.larg.revenus || R.larg.reste || !R.paires || R.ecart > 1e-6 || R.avenues < 3 || R.saut > 0.12 || R.chocs || R.bloque > 40 || (R.passages && !(R.ferme && R.ouvert)) || R.rendu || !R.sec.envoyes || R.sec.venus < R.sec.envoyes || R.sec.restants || !R.sec.sinistre || !R.sec.fuite || R.sec.epave || !R.cat.lignes || R.cat.faux || !R.cat.poteaux || R.cat.surRoute || R.cat.fret || R.cat.reste;
+const ko = errs.length || R.nan || R.pie.n < 5 || R.pie.dedans || R.pie.larges < 3 || !R.pie.assis || R.pie.nan || R.pie.reste || R.larg.n < 3 || R.larg.larges < R.larg.n || R.larg.tram || R.larg.ecart > 1e-6 || R.larg.nan || !R.larg.caches || !R.larg.revenus || R.larg.reste || !R.paires || R.ecart > 1e-6 || R.avenues < 3 || R.saut > 0.12 || R.chocs || R.bloque > 40 || (R.passages && !(R.ferme && R.ouvert)) || R.rendu || !R.sec.envoyes || R.sec.venus < R.sec.envoyes || R.sec.restants || !R.sec.sinistre || !R.sec.fuite || R.sec.epave || !R.cat.lignes || R.cat.faux || !R.cat.poteaux || R.cat.surRoute || R.cat.fret || R.cat.reste;
 console.log((ko ? 'KO' : 'OK') + '  avenues ' + JSON.stringify(R) + errs.slice(0, 2).join('\n')); if (ko) process.exit(1);
