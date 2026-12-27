@@ -276,6 +276,9 @@ relève de la garde, cerfs dans les réserves.
 - **Villes d'Inde (`QuartiersInde.js`) :** les types `inde_q_<quartier>` (centre, residentiel, commerce, industrie, culte, campus, camp, port, fort, agricole), un style et non une
   époque : toits plats, chhatris et murs de grès dans les îlots de `QuartiersPasse.js`, autour d'un palais, d'une mosquée, d'un temple, d'un bazar, d'un bassin à degrés, d'un fort rouge
   ou d'un parc à éléphants (`DECORS_INDE`). Un jeu choisit le style par ville (`styleDe` dans web_conquete).
+- **Villes d'Orient (`QuartiersOrient.js`) :** deux autres styles, mêmes quartiers. `ottoman_q_…` (Istanbul, Balkans, Anatolie) : maisons de bois en surplomb, tuiles, grandes mosquées à coupoles et
+  minarets pointus, sérail, bazar couvert, hammams. `maghreb_q_…` (Afrique du Nord, Égypte, Syrie) : terrasses blanches, minarets carrés, souks, casbah, palmiers, dromadaires (`DECORS_ORIENT`).
+  Leurs remparts : `KIT.style('inde' | 'ottoman' | 'maghreb')` juste avant `Anciens.remparts(…)`. Leurs soldats : `maillageTroupe({ genres: { inf: 'turban' | 'janissaire', cav: 'turban' } })`.
 - **Les quartiers :** centre-ville, campus, site de culte, place du théâtre, zone commerciale, zone industrielle, complexe de divertissement,
   port (côtier), camp militaire, aérodrome, spatioport, aqueduc, quartier résidentiel, place du gouvernement, quartier diplomatique,
   canal, barrage, réserve naturelle, parc aquatique.
