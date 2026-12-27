@@ -200,7 +200,8 @@ export function calculer(m, ile) {
   for (const q of ile.quartiers) { const p = Env.pollutionRecue(m, q.c); if (p) q.recu.pollution = p; }
   for (const s of actifs) {
     const V1 = Object.entries(V.get(s).voisinage).filter(([g]) => g !== 'pollution'); if (!V1.length) continue;
-    for (const q of ile.quartiers) { const d = dist(C[s.c], C[q.c]); for (const [g, [I, R]] of V1) { if (d > R) continue; const f = (d <= 1 ? 1 : 1 - (d - 1) / R) * (g === 'trafic' && I > 0 ? Tr.camionsEn(C, ile, q.c) : 1); q.recu[g] = (q.recu[g] || 0) + I * f; } } // transports (l'heure des camions)
+    const loin = Math.max(...V1.map(([, [, R]]) => R)), ici = C[s.c]; // (le cas courant : trop loin pour tout, vite écarté)
+    for (const q of ile.quartiers) { const d = dist(ici, C[q.c]); if (d > loin) continue; for (const [g, [I, R]] of V1) { if (d > R) continue; const f = (d <= 1 ? 1 : 1 - (d - 1) / R) * (g === 'trafic' && I > 0 ? Tr.camionsEn(C, ile, q.c) : 1); q.recu[g] = (q.recu[g] || 0) + I * f; } } // transports (l'heure des camions)
   }
   for (const q of ile.quartiers) { const b = Tr.bruitAvenues(C, ile, q.c); if (b) q.recu.bruit = (q.recu.bruit || 0) + b; } // transports
   for (const q of ile.quartiers) Tr.apaiser(C, ile, q.c, q.recu); // transports (les rues piétonnes)

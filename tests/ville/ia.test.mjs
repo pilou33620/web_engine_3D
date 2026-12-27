@@ -24,9 +24,11 @@ const monde = (g) => S.creerMonde(carte, 0, g, { catastrophes: 'normales' });
   assert.equal(new Set(ia.slice(0, 6).map(i => i.dirigeant.cle)).size, 6, 'les 6 dirigeants avant qu’un autre revienne');
 }
 
+// (le temps de calcul du jeu lui-même : ni les autres programmes de la machine, ni les fils auxiliaires de Node, compilation et mémoire)
+const temps = (t0) => (process.threadCpuUsage || process.cpuUsage)(t0);
 const parCle = {}, mondes = {};
 for (const g of [1, 2, 3]) {
-  const t0 = process.cpuUsage(), m = monde(g); // (temps de calcul : la machine peut être chargée par d'autres)
+  const t0 = temps(), m = monde(g);
   const aides = new Set();
   for (let k = 0; k < MOIS; k++) {
     const avant = new Set(m.contrats.map(c => c.id)); S.avancer(m);
@@ -34,7 +36,7 @@ for (const g of [1, 2, 3]) {
     for (const c of m.contrats) if (!avant.has(c.id) && !c.crise && c.mois === 6 && c.prix === RES[c.res].prix) aides.add(c.id); // (l'aide après une catastrophe)
     const l = m.contrats.filter(c => aides.has(c.id)).map(c => `${c.de}>${c.vers}>${c.res}`); assert.equal(new Set(l).size, l.length, `graine ${g} mois ${m.mois} : une aide à la fois`);
   }
-  const u = process.cpuUsage(t0), s = (u.user + u.system) / 1e6, ia = m.iles.filter(i => i.ia), pop = ia.reduce((x, i) => x + i.pop, 0) / ia.length;
+  const u = temps(t0), s = (u.user + u.system) / 1e6, ia = m.iles.filter(i => i.ia), pop = ia.reduce((x, i) => x + i.pop, 0) / ia.length;
   console.log(`graine ${g} : ${Math.round(pop)} hab. en moyenne (ancienne IA ${REFERENCE[g]}), ${s.toFixed(1)} s de calcul ; ` + ia.map(i => `${i.nom} (${i.dirigeant.cle}) ${i.pop} ☺${Math.round(i.bonheur)}`).join(', '));
   for (const i of ia) for (const v of [i.pop, i.tresor, i.bonheur]) assert.ok(Number.isFinite(v), `${i.nom} : nombre fini`);
   if (MOIS >= 120) assert.ok(pop >= REFERENCE[g], `graine ${g} : population moyenne ${Math.round(pop)} ≥ ${REFERENCE[g]}`);
