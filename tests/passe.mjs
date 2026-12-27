@@ -11,7 +11,7 @@ const erreurs = [], W = demiLargeurRoute(), COTE = 0.866; let n = 0;
 const hex = (x, z) => Math.max(...[0, 1, 2].map(i => Math.abs(Math.sin((i + 0.5) * Math.PI / 3) * x + Math.cos((i + 0.5) * Math.PI / 3) * z)));
 const tri = m => ['body', 'win', 'neon'].reduce((s, k) => s + m[k].pos.length / 9, 0) + m.parts.reduce((s, p) => s + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0);
 const EPS = process.argv.slice(2); // (sans argument : toutes ; sinon ces époques seules, pour les lancer côte à côte)
-for (const ep of EPS.length ? EPS : ['gaulois', 'romain', 'lumieres', 'empire', 'industrie']) for (const q of QUARTIERS) for (const eau of ['', '_eau']) {
+for (const ep of EPS.length ? EPS : ['gaulois', 'romain', 'lumieres', 'empire', 'industrie', 'inde']) for (const q of QUARTIERS) for (const eau of ['', '_eau']) {
   const id = `${ep}_q_${q.id}${eau}`, s = eau ? specDe(q, ep)?.eau : specDe(q, ep); if (!MODELS[id]) continue; n++;
   const dire = t => erreurs.push(`${id} : ${t}`), c = new THREE.Color(q.couleur);
   for (const liens of CATALOG[id].liens ? [0, 27, 63] : [63]) for (const v of liens === 27 ? ETATS.keys() : [2]) {
