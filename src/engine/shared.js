@@ -44,6 +44,8 @@ export function lotRapide(m) {
   return m;
 }
 
+/** À partir de tant de quartiers posés d'un coup (une partie ouverte), tout se dessine tout de suite ; en dessous (un mois de jeu), peu à peu. */
+export const VILLE_NEUVE = 60;
 /** Avance un long travail écrit en étapes (un générateur) pendant ~ms, pour ne pas figer l'image ; vrai : il est fini. */
 export function avancer(travail, ms = 6) { const t = performance.now(); while (!travail.next().done) if (performance.now() - t > ms) return false; return true; }
 
