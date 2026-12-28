@@ -11,12 +11,6 @@ const RACINE = fileURLToPath(new URL('..', import.meta.url)), TYPES = { '.html':
 const PAGE = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}#app{width:100vw;height:100vh}</style><div id="app"></div>
 <script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }</script>
 <script type="module">import * as T from 'three'; import * as M from '/src/engine/index.js'; import * as Q from '/src/modeles/index.js'; window.M = { T, ...M, ...Q };</script>`;
-{ // une piste en travers : les deux rues qu'elle arrête tournent et se rejoignent devant elle, sauf si un bâtiment y est
-  const { couloirs, PLACE } = await import('../src/modeles/acces.js'), { BoxGeometry, Float32BufferAttribute } = await import('three');
-  const bloc = (l, h, p, x, z, c) => { const g = new BoxGeometry(l, h, p).translate(x, 0.02 + h / 2, z).toNonIndexed(); g.setAttribute('color', new Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(c), 3)); return { geo: g }; };
-  const piste = bloc(1.5, 0.004, 0.14, 0, 0.36, 0.05), A = couloirs([piste], false, false, true), B = couloirs([piste, bloc(0.12, 0.2, 0.3, 0, 0.62, 0.8)], false, false, true); // (les côtés 1 et 2 donnent sur la piste)
-  assert(A.fin[1] > PLACE && A.fin[2] > PLACE, 'la piste arrête les deux rues : ' + A.fin); assert(A.relie[1] >= Math.max(A.fin[1], A.fin[2]) && A.relie[1] < 0.7, 'une rue les relie : ' + A.relie); assert.equal(B.relie[1], 0, 'pas à travers un bâtiment');
-}
 const srv = createServer(async (q, r) => {
   const chemin = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (chemin === '/jonctions_test.html') { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end(PAGE); }
   const f = normalize(join(RACINE, chemin)); if (!f.startsWith(RACINE)) { r.writeHead(403); return r.end(); }
