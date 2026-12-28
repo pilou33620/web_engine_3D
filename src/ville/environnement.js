@@ -16,6 +16,8 @@ import { TYPES, NATURE_EFFACE } from './donnees.js';
 import * as Conseil from './conseil.js';
 import * as Choix from './choix.js';
 import { RATS } from './rats.js';
+import { voile } from './smog.js';
+import { BOUCLE } from './boucles.js';
 
 export const ENV = { monte: 0.2, descend: 0.05, vent: 0.5, epuration: 12000, egouts: 0.5, solDecroit: 0.99, solMax: 0.3, solCadre: 10 };
 /** Rejets dans l'eau par mois : base × niveau, spécialité en plus (clé `base~spécialité`). */
@@ -162,7 +164,7 @@ export function moisEnvironnement(m, hasard) {
     const t = ile._t, V = t.V, hab = t.actifs.filter(q => V.get(q).logement > 0), log = hab.reduce((s, q) => s + V.get(q).logement, 0) || 1;
     let cible = 0;
     for (const q of hab) {
-      const r = q.recu || {}, expo = Math.max(0, (E.air[q.c] || 0) - NATURE_EFFACE * (r.nature || 0)) + 0.5 * eauProche(m, q.c) + 3 * (E.sol[q.c] || 0);
+      const r = q.recu || {}, expo = Math.max(0, (E.air[q.c] || 0) + 1.5 * voile(ile) - NATURE_EFFACE * (r.nature || 0)) + 0.5 * eauProche(m, q.c) + 3 * (E.sol[q.c] || 0);
       cible += ile.pop * V.get(q).logement / log * Math.min(0.2, 0.01 * expo) / (1 + 0.4 * Math.max(0, r.sante || 0) * (1 + (ile.bonus.sante || 0))) * (q._eq?.hopital ? 0.6 : 1) + (q.rats ? RATS.malades * ile.pop * V.get(q).logement / log : 0); // (un hôpital à portée soigne aussi les maux de la pollution)
     }
     ile.malades = Math.round((ile.malades || 0) + (cible - (ile.malades || 0)) * 0.3);
@@ -172,7 +174,7 @@ export function moisEnvironnement(m, hasard) {
   // le CO₂
   for (const ile of m.iles) {
     const t = ile._t; let x = t.trafic * 0.5 + ile.pop / 1000 * 0.2;
-    for (const q of t.actifs) x += somme(CO2, q.type, q.niveau, t.V.get(q).specs.map(s => s.id));
+    for (const q of t.actifs) x += somme(CO2, q.type, q.niveau, t.V.get(q).specs.map(s => s.id)) - (q.boucle ? BOUCLE.co2 : 0);
     ile.co2 = r1(Math.max(0, x + Choix.co2(ile)) * Conseil.co2(m)); ile.co2Cumul = r1((ile.co2Cumul || 0) + ile.co2);
   }
   const moy = m.iles.reduce((s, i) => s + i.co2, 0) / m.iles.length;
