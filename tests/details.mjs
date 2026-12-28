@@ -13,7 +13,7 @@ import '../src/engine/Specialites.js';
 import { makeRng } from '../src/engine/noise.js';
 import { ombrager } from '../src/engine/ombrage.js';
 
-const EMPREINTE = { triangles: 10197451, somme: 29233.666 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les merveilles, les rues d’entrée et les cours d’attelage
+const EMPREINTE = { triangles: 10493531, somme: 30386.881 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les merveilles, les rues d’entrée et les cours d’attelage, la géothermie et les batteries
 const nTri = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const neuf = (t, v) => MODELS[t](makeRng(t + v), v); // (un modèle affiché a vidé ses tableaux : Buildings._ensure)
 const tri = m => ['body', 'win', 'neon'].reduce((n, k) => n + m[k].pos.length / 9, 0) + m.parts.reduce((n, p) => n + nTri(p.geo), 0);
