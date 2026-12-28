@@ -200,7 +200,7 @@ class FinishPass extends OutputPass {
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       // Étalonnage : le ton des ombres et celui des lumières, selon l'heure, puis le filtre de la saison
       col = mix(col, col * uOmb + vec3(0.02, 0.008, 0.06), (1.0 - smoothstep(0.0, 0.45, l)) * uSplit);
-      col = mix(col, col * uClair, smoothstep(0.35, 1.0, l) * uSplit) * uSaison.rgb;
+      col = mix(col, col * uClair, smoothstep(0.15, 0.8, l) * uSplit) * uSaison.rgb;
       col = mix(vec3(l), col, uSat);
       col = (col - 0.5) * uContrast + 0.5;
       col = mix(col, col * uTint * 1.12, uTintAmt);

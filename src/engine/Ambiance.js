@@ -20,11 +20,11 @@ export const KEYS = [
   K(21, { zen: 0x2c2c86, hor: 0x7466c8, fog: 0x7060c8, sun: 0xb07aff, sunI: 0.9, hs: 0x9080f0, hg: 0x2c2458, hi: 1.3, deep: 0x1e2a82, shal: 0x3a6ab8, night: 0.85, bloom: 0.75, tint: 0xa090ff, sat: 1.31, exp: 0.81 }),
 ];
 /** L'étalonnage de l'image finie (PostFX.js), par heure : le ton des ombres, celui des lumières (1 : inchangé), sa force. Matin froid, midi neutre, soir doré, nuit bleue. */
-const TONS = { 0: [[0.8, 0.86, 1.22], [0.96, 1, 1.08], 0.4], 5: [[0.82, 0.84, 1.22], [1.05, 0.98, 1], 0.45], 7: [[0.78, 0.88, 1.24], [1.03, 1, 1], 0.5], 10: [[0.82, 0.86, 1.18], [1.03, 1.02, 0.95], 0.4],
-  13: [[0.84, 0.82, 1.2], [1.05, 1.02, 0.9], 0.35], 17: [[0.92, 0.8, 1.1], [1.12, 1.01, 0.76], 0.6], 19: [[0.9, 0.76, 1.16], [1.14, 0.96, 0.8], 0.6], 21: [[0.8, 0.8, 1.24], [1.02, 0.97, 1.04], 0.45] };
+const TONS = { 0: [[0.78, 0.88, 1.24], [0.9, 1, 1.12], 0.5], 5: [[0.8, 0.86, 1.24], [0.98, 0.98, 1.05], 0.55], 7: [[0.76, 0.92, 1.24], [0.86, 1.02, 1.12], 0.7], 10: [[0.82, 0.87, 1.18], [1, 1.02, 0.98], 0.45],
+  13: [[0.84, 0.82, 1.2], [1.05, 1.02, 0.92], 0.35], 17: [[0.98, 0.8, 1.04], [1.2, 1.05, 0.7], 0.65], 19: [[0.94, 0.76, 1.14], [1.18, 0.96, 0.78], 0.65], 21: [[0.8, 0.82, 1.24], [0.98, 0.97, 1.08], 0.5] };
 for (const k of KEYS) { const [a, b, f] = TONS[k.h]; k.omb = new THREE.Vector3(...a); k.clair = new THREE.Vector3(...b); k.ton = f; }
 /** Et par saison (hiver, printemps, été, automne) : un filtre léger sur toute l'image, et la saturation. */
-const SAISONS = [[0.955, 1, 1.05, 0.9], [1.005, 1.015, 0.985, 1.04], [1.02, 1.005, 0.965, 1.02], [1.045, 0.995, 0.925, 1]].map(a => new THREE.Vector4(...a));
+const SAISONS = [[0.9, 0.985, 1.08, 0.82], [0.995, 1.03, 0.975, 1.09], [1.03, 1.01, 0.945, 1.04], [1.075, 0.995, 0.86, 1.02]].map(a => new THREE.Vector4(...a));
 KEYS.push({ ...KEYS[0], h: 24 });
 
 /** Préréglages proposés dans l'interface (heure correspondante). */
