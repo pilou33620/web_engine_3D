@@ -41,20 +41,21 @@ const ombre = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.5, 200); ombre.po
 const liste = M => [...M._indirectTexture.image.data.subarray(0, M._multiDrawCount)].join() + '|' + [...M._multiDrawStarts.subarray(0, M._multiDrawCount)].join();
 const ref = (M, cam) => { const s = { v: M._visibilityChanged }; THREE.BatchedMesh.prototype._updateDrawParameters.call(M, cam, M.geometry, M.material); const l = liste(M); M._visibilityChanged = s.v; return l; };
 const K = FINESSE.k, comptes = M => [...M._multiDrawCounts.subarray(0, M._multiDrawCount)].join(), poses = M => new Map([...M._indirectTexture.image.data.subarray(0, M._multiDrawCount)].map((i, v) => [i, [M._multiDrawStarts[v], M._multiDrawCounts[v]]])); let alleges = 0;
-for (let k = 0; k < 12; k++) {
+for (const fin of [0, K]) for (let k = (FINESSE.k = fin, 0); k < 12; k++) { // (deux passages entiers : sans allègement, puis avec)
   if (k === 5) { e.camera.position.x += 3; e.camera.updateMatrixWorld(); } // (sans image : seule la caméra change, ou seule la visibilité)
-  else if (k === 8) { for (const m of Object.values(B.meshes).flat()) if (m?.parts.length) for (let i = 0; i < m.list.length; i++) m.parts[0].inst.setVisibleAt(i, false); }
+  else if (k === 8) { for (const m of Object.values(B.meshes).flat()) if (m?.parts.length) for (let i = 0; i < m.list.length; i++) m.parts[0].inst.setVisibleAt(i, !!fin); }
   else if (k === 10) for (const n in B.lots) { const M = B.lots[n].mesh; M.setMatrixAt(M._indirectTexture.image.data[0], new THREE.Matrix4().makeTranslation(1e4, 0, 0)); } // (une pièce dessinée part hors champ)
   else image();
   for (const n in B.lots) for (const cam of [ombre, e.camera, ombre, e.camera]) {
-    const M = B.lots[n].mesh; FINESSE.k = 0; const attendu = ref(M, cam), entier = poses(M);
-    M._updateDrawParameters(cam, M.geometry, M.material);
-    if (liste(M) !== attendu) { erreurs.push(`image ${k}, lot ${n}, caméra ${cam.type} : la liste gardée n'est pas celle de three.js`); break; }
-    FINESSE.k = K; const neuve = cam.clone(); M._updateDrawParameters(neuve, M.geometry, M.material); const frais = liste(M) + '|' + comptes(M), P = poses(M);
+    const M = B.lots[n].mesh, attendu = ref(M, cam), entier = poses(M);
+    if (!fin) M._updateDrawParameters(cam, M.geometry, M.material);
+    if (!fin && liste(M) !== attendu) { erreurs.push(`image ${k}, lot ${n}, caméra ${cam.type} : la liste gardée n'est pas celle de three.js`); break; }
+    if (!fin) continue;
+    const neuve = cam.clone(); M._updateDrawParameters(neuve, M.geometry, M.material); const frais = liste(M) + '|' + comptes(M), P = poses(M);
     M._updateDrawParameters(cam, M.geometry, M.material);
     if (liste(M) + '|' + comptes(M) !== frais) { erreurs.push(`image ${k}, lot ${n}, caméra ${cam.type} : la liste allégée gardée n'est pas celle d'un calcul neuf`); break; }
     for (const [i, [d, c]] of P) if (entier.get(i)?.[0] !== d || c > entier.get(i)[1] || c <= 0) { erreurs.push(`image ${k}, lot ${n} : une pièce allégée n'est pas le début de la pièce entière`); break; }
-    for (const [i, [, c]] of entier) { const reste = P.get(i)?.[1] || 0, D = M._matricesTexture.image.data, o = 16 * i; if (reste < c) alleges++; if (reste < c && !cam.isOrthographicCamera && Math.hypot(D[o + 12] - cam.position.x, D[o + 13] - cam.position.y, D[o + 14] - cam.position.z) < 5) { erreurs.push(`image ${k}, lot ${n} : une pièce à moins de 5 est allégée`); break; } }
+    for (const [i, [, c]] of entier) { const reste = P.get(i)?.[1] || 0, D = M._matricesTexture.image.data, o = 16 * i; if (reste < c) alleges++; if (reste < c && !cam.isOrthographicCamera && Math.hypot(D[o + 12] - cam.position.x, D[o + 13] - cam.position.y, D[o + 14] - cam.position.z) < 7.5 * Math.hypot(D[o], D[o + 1], D[o + 2])) { erreurs.push(`image ${k}, lot ${n} : une pièce à moins de 7,5 fois son échelle est allégée`); break; } }
   }
 }
 if (!alleges) erreurs.push('au loin, aucune pièce n\'est allégée');
