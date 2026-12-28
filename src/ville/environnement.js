@@ -199,8 +199,8 @@ export function moisEnvironnement(m, hasard) {
 export function environnementEn(m, c) { const E = etat(m); return { air: E.air[c] || 0, eau: eauProche(m, c), sol: E.sol[c] || 0, depollution: E.depol[c] || 0 }; }
 /** Les cases polluées, pour les visuels du moteur : [{ i, air, eau, sol }], de 0 à 1 (air et eau : 6 points = 1). */
 export function pollutionCases(m) {
-  const E = etat(m), ids = [...new Set([...Object.keys(E.air), ...Object.keys(E.eau), ...Object.keys(E.sol)].map(Number))].sort((a, b) => a - b);
-  return ids.map(i => ({ i, air: Math.min(1, (E.air[i] || 0) / 6), eau: Math.min(1, (E.eau[i] || 0) / 6), sol: Math.min(1, E.sol[i] || 0) })).filter(x => x.air + x.eau + x.sol >= 0.02);
+  const E = etat(m), S = new Map(m.iles.filter(i => i.smog).flatMap(i => [...i.quartiers.map(q => q.c), ...i.routes].map(c => [c, voile(i)]))), ids = [...new Set([...S.keys(), ...Object.keys(E.air), ...Object.keys(E.eau), ...Object.keys(E.sol)].map(Number))].sort((a, b) => a - b);
+  return ids.map(i => ({ i, air: Math.min(1, (E.air[i] || 0) / 6 + (S.get(i) || 0) / 5), eau: Math.min(1, (E.eau[i] || 0) / 6), sol: Math.min(1, E.sol[i] || 0) })).filter(x => x.air + x.eau + x.sol >= 0.02);
 }
 /** Une spécialité sans fumées ni CO₂ (l'IA mal vue les préfère). */
 export const propre = (s) => !s.voisinage?.pollution && !(CO2[`${s.base}~${s.id}`] > 0);
