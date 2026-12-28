@@ -183,6 +183,7 @@ const FINITION = {
   uSat: { value: 1.08 }, uContrast: { value: 1.06 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintAmt: { value: 0.08 },
   uVig: { value: 0.22 }, uGrain: { value: 0.012 },
   uVeil: { value: new THREE.Color(1, 1, 1) }, uVeilAmt: { value: 0 }, uSplit: { value: 0.35 },
+  uOmb: { value: new THREE.Vector3(0.84, 0.82, 1.2) }, uClair: { value: new THREE.Vector3(1.05, 1.02, 0.9) }, uSaison: { value: new THREE.Vector4(1, 1, 1, 1) }, // l'étalonnage de l'heure et de la saison (Ambiance.js)
 };
 
 /** La sortie de three.js (tonemapping, sRGB) suivie de la finition, dans le même shader : une image plein écran de moins à écrire et relire. */
@@ -192,14 +193,14 @@ class FinishPass extends OutputPass {
     Object.assign(this.uniforms, THREE.UniformsUtils.clone(FINITION));
     const f = this.material.fragmentShader, MAIN = 'void main() {', fin = f.lastIndexOf('}');
     if (!f.includes(MAIN)) throw new Error('[PostFX] OutputShader de three.js inattendu : finition impossible');
-    this.material.fragmentShader = f.slice(0, fin).replace(MAIN, `uniform float uTime, uSat, uContrast, uTintAmt, uVig, uGrain, uVeilAmt, uSplit; uniform vec3 uTint, uVeil; uniform vec2 uRes;
+    this.material.fragmentShader = f.slice(0, fin).replace(MAIN, `uniform float uTime, uSat, uContrast, uTintAmt, uVig, uGrain, uVeilAmt, uSplit; uniform vec3 uTint, uVeil, uOmb, uClair; uniform vec4 uSaison; uniform vec2 uRes;
       ${MAIN}`) + `
       vec3 col = gl_FragColor.rgb;
       vec2 d = vUv - 0.5; float r2 = dot(d, d);
       float l = dot(col, vec3(0.299, 0.587, 0.114));
-      // Ombres violettes, lumières chaudes
-      col = mix(col, col * vec3(0.84, 0.82, 1.2) + vec3(0.02, 0.008, 0.06), (1.0 - smoothstep(0.0, 0.45, l)) * uSplit);
-      col = mix(col, col * vec3(1.05, 1.02, 0.9), smoothstep(0.5, 1.0, l) * uSplit);
+      // Étalonnage : le ton des ombres et celui des lumières, selon l'heure, puis le filtre de la saison
+      col = mix(col, col * uOmb + vec3(0.02, 0.008, 0.06), (1.0 - smoothstep(0.0, 0.45, l)) * uSplit);
+      col = mix(col, col * uClair, smoothstep(0.35, 1.0, l) * uSplit) * uSaison.rgb;
       col = mix(vec3(l), col, uSat);
       col = (col - 0.5) * uContrast + 0.5;
       col = mix(col, col * uTint * 1.12, uTintAmt);
@@ -271,7 +272,7 @@ export class PostFX {
     if (amb) {
       if (this.bloom) this.bloom.strength = amb.bloom;
       fu.uSat.value = amb.sat;
-      fu.uTint.value.copy(amb.tint);
+      fu.uTint.value.copy(amb.tint); fu.uOmb.value.copy(amb.omb); fu.uClair.value.copy(amb.clair); fu.uSaison.value.copy(amb.saison); fu.uSplit.value = amb.ton;
       const W = this.e.weather?.s;
       if (W) {
         const dust = W.dust, heat = W.heat * CHALEUR, frost = W.frost, n = amb.night;
