@@ -3,7 +3,7 @@
 //   node tests/reglages.mjs
 import { QUALITY, EN_DIRECT, Engine } from '../src/engine/Engine.js';
 const errs = [], ok = (c, t) => { if (!c) errs.push(t); };
-const CLES = ['name', 'dpr', 'shadow', 'msaa', 'bloom', 'ao', 'rays', 'dof', 'grass', 'edges', 'ibl', 'taps', 'ssaa', 'textures', 'details', 'eau', 'ciel', 'fpsMax'];
+const CLES = ['name', 'dpr', 'shadow', 'msaa', 'bloom', 'ao', 'rays', 'dof', 'grass', 'edges', 'taa', 'ibl', 'taps', 'ssaa', 'textures', 'details', 'eau', 'ciel', 'fpsMax'];
 for (const [id, q] of Object.entries(QUALITY)) ok(CLES.every(k => k in q) && Object.keys(q).length === CLES.length, `${id} : clés ${Object.keys(q)}`);
 const C = (id) => ['ssaa', 'textures', 'details', 'eau', 'ciel'].map(k => QUALITY[id][k]).join(' ');
 ok(C('basse') === '1 0 0 0 0' && C('moyenne') === '1 1024 0 1 1' && C('haute') === '1 1024 1 1 1' && C('ultra') === '1 2048 2 2 2', 'préréglages du contrat');

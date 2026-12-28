@@ -113,6 +113,53 @@ class EdgePass extends Pass {
   }
   dispose() { this.q.material.dispose(); this.q.dispose(); }
 }
+/** Anticrénelage dans le temps : la caméra est décalée d'une fraction de pixel à chaque image (PostFX.render) et l'image mêlée à la précédente,
+ *  relue là où se trouvait chaque point (profondeur de GBufferPass). Câbles, clôtures et fenêtres ne scintillent plus quand la caméra bouge. Contre les traînées :
+ *  l'ancienne couleur est ramenée parmi celles des 9 pixels voisins ; plus elle en était loin (une voiture, un train), moins elle compte. */
+const TAA = {
+  uniforms: { tDiffuse: { value: null }, tAvant: { value: null }, tDepth: { value: null }, uPas: { value: new THREE.Vector2() }, uVers: { value: new THREE.Matrix4() }, uNeuf: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse, tAvant, tDepth; uniform vec2 uPas; uniform mat4 uVers; uniform float uNeuf; varying vec2 vUv;
+    vec3 yc(vec3 c){ c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); } // (clartés tassées : un éclat ne domine pas ses voisins)
+    vec3 rvb(vec3 y){ vec3 c = max(vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z), 0.0); return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-3); }
+    vec3 lire(vec2 uv){ // Catmull-Rom en 5 lectures : relue 60 fois par seconde, une image ne doit pas devenir floue
+      vec2 p = uv / uPas, c = floor(p - 0.5) + 0.5, f = p - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+      vec2 a = (c - 1.0) * uPas, b = (c + w2 / w12) * uPas, d = (c + 2.0) * uPas;
+      float h = w12.x * w0.y, g = w0.x * w12.y, m = w12.x * w12.y, r = w3.x * w12.y, s = w12.x * w3.y;
+      return max((texture2D(tAvant, vec2(b.x, a.y)).rgb * h + texture2D(tAvant, vec2(a.x, b.y)).rgb * g + texture2D(tAvant, b).rgb * m + texture2D(tAvant, vec2(d.x, b.y)).rgb * r + texture2D(tAvant, vec2(b.x, d.y)).rgb * s) / (h + g + m + r + s), 0.0);
+    }
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv); vec3 ici = yc(base.rgb), m1 = ici, m2 = ici * ici; float z = texture2D(tDepth, vUv).x; vec2 ou = vec2(0.0);
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; vec2 o = vec2(float(x), float(y)) * uPas; vec3 c = yc(texture2D(tDiffuse, vUv + o).rgb); m1 += c; m2 += c * c; float d = texture2D(tDepth, vUv + o).x; if (d < z) { z = d; ou = o; } } // (le plus proche des voisins : le bord d'un objet suit l'objet)
+      vec4 q = uVers * vec4(vec3(vUv + ou, z) * 2.0 - 1.0, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5 - ou;
+      if (uNeuf > 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { gl_FragColor = base; return; }
+      m1 /= 9.0; vec3 e = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * 1.25 + 0.002, vieux = yc(lire(uv)), k = (vieux - m1) / e; float loin = max(abs(k.x), max(abs(k.y), abs(k.z)));
+      if (loin > 1.0) vieux = m1 + (vieux - m1) / loin;
+      gl_FragColor = vec4(rvb(mix(vieux, ici, mix(0.08, 0.3, clamp((loin - 1.0) * 0.5, 0.0, 1.0)))), base.a);
+    }`,
+};
+const HALTON = Array.from({ length: 8 }, (_, i) => [2, 3].map((b) => { let f = 1, r = 0; for (let n = i + 1; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r - 0.5; }));
+class TAAPass extends Pass {
+  constructor(engine, gb, copie) {
+    super(); this.e = engine; this.gb = gb; this.copie = copie; this.n = 0; this.neuf = true; this.vp = new THREE.Matrix4(); this.fixe = new THREE.Matrix4();
+    this.rt = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ ...TAA, uniforms: THREE.UniformsUtils.clone(TAA.uniforms) })); this.u = this.q.material.uniforms;
+  }
+  setSize(w, h) { for (const t of this.rt) t.setSize(w, h); this.u.uPas.value.set(1 / w, 1 / h); this.neuf = true; }
+  /** Décale la caméra pour l'image à venir ; remettre() la rend droite (le reste du jeu vise avec elle). */
+  decaler() {
+    const c = this.e.camera, E = c.projectionMatrix.elements, [x, y] = HALTON[this.n = (this.n + 1) % 8]; this.fixe.copy(c.projectionMatrix); c.userData.fixe = this.fixe;
+    E[8] += x * 2 * this.u.uPas.value.x; E[9] += y * 2 * this.u.uPas.value.y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+  }
+  remettre() { const c = this.e.camera; c.projectionMatrix.copy(this.fixe); c.projectionMatrixInverse.copy(this.fixe).invert(); c.userData.fixe = null; }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.u, c = this.e.camera, [a, b] = this.rt; _m.multiplyMatrices(this.fixe, c.matrixWorldInverse);
+    u.uVers.value.copy(_m).invert().premultiply(this.vp); this.vp.copy(_m);
+    u.tDiffuse.value = readBuffer.texture; u.tAvant.value = a.texture; u.tDepth.value = this.gb.rt.depthTexture; u.uNeuf.value = this.neuf ? 1 : 0; this.neuf = false;
+    renderer.setRenderTarget(b); this.q.render(renderer); this.rt.reverse(); this.copie.render(renderer, writeBuffer, b);
+  }
+  dispose() { for (const t of this.rt) t.dispose(); this.q.material.dispose(); this.q.dispose(); }
+}
 /** Flou de maquette et rayons de soleil, en une passe (une image plein écran de moins à écrire et relire).
  *  Flou : la distance de chaque pixel est celle du plan du sol sous son rayon (pas de texture de profondeur), le flou grandit avec l'écart
  *  au point visé : |1 − mise au point / distance| (uAmt 0 : coupé). Rayons : ajoutés d'après l'image de FxPass (uStrength 0 : coupés). */
@@ -176,7 +223,7 @@ class FxPass extends ShaderPass {
   dispose() { super.dispose(); this.clair.dispose(); this.rayons.dispose(); for (const q of [this.qc, this.qr]) { q.material.dispose(); q.dispose(); } }
 }
 
-const _v = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _v = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 /** Les réglages de la finition : saturation, contraste, teinte d'ambiance, voile, vignette, grain. */
 const FINITION = {
   uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -243,6 +290,8 @@ export class PostFX {
     }
     this.edge = edges ? new EdgePass(this.e, gb) : null;
     if (this.edge) this.composer.addPass(this.edge);
+    this.taa = this.q.taa && gb ? new TAAPass(this.e, gb, this.composer.copyPass) : null;
+    if (this.taa) this.composer.addPass(this.taa);
     this.dofOn = !!this.q.dof && this.dofEnabled !== false;
     this.raysOn = !!this.q.rays && this.raysEnabled !== false;
     this.fx = new FxPass();
@@ -309,6 +358,6 @@ export class PostFX {
       xu.uInvProj.value.copy(cam.projectionMatrixInverse); xu.uCamWorld.value.copy(cam.matrixWorld); xu.uCamPos.value.copy(cam.position);
       xu.uFocus.value = cam.position.distanceTo(rig.target); xu.uPlaneY.value = rig.target.y;
     }
-    this.composer.render(dt);
+    this.taa?.decaler(); this.composer.render(dt); this.taa?.remettre();
   }
 }

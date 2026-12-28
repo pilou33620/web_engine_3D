@@ -12,7 +12,7 @@ const K = (h, o) => ({ h, ...o });
 export const KEYS = [
   K(0,  { zen: 0x100c3a, hor: 0x3a2c8c, fog: 0x3a2f8a, sun: 0x8c9cff, sunI: 0.95, hs: 0x7a70e8, hg: 0x2a1e5c, hi: 1.5, deep: 0x141c66, shal: 0x2d58a8, night: 1, bloom: 0.85, tint: 0x9088ff, sat: 1.34, exp: 0.86 }),
   K(5,  { zen: 0x5d62b4, hor: 0xd59cc2, fog: 0xd3a2c6, sun: 0xff9e86, sunI: 1.3, hs: 0xd6a8d8, hg: 0x553a66, hi: 1.1, deep: 0x34509e, shal: 0x6fc8d2, night: 0.5, bloom: 0.55, tint: 0xffb0d0, sat: 1.16, exp: 0.72 }),
-  K(7,  { zen: 0x9fb2e6, hor: 0xf8c6d8, fog: 0xf6c0d6, sun: 0xffc4a2, sunI: 2.4, hs: 0xf8c8e4, hg: 0x7a5a70, hi: 1.2, deep: 0x2f62b0, shal: 0x7fd8d2, night: 0.04, bloom: 0.5, tint: 0xffc0dc, sat: 1.13, exp: 0.72, haze: 0.28 }),
+  K(7,  { zen: 0x9fb2e6, hor: 0xf8c6d8, fog: 0xf6c0d6, sun: 0xffd2b4, sunI: 2.4, hs: 0xf8c8e4, hg: 0x7a5a70, hi: 1.2, deep: 0x2f62b0, shal: 0x7fd8d2, night: 0.04, bloom: 0.5, tint: 0xe4dcff, sat: 1.13, exp: 0.72, haze: 0.28 }),
   K(10, { zen: 0x3f8eea, hor: 0xa8ccf4, fog: 0x9cc6f2, sun: 0xffecc8, sunI: 3.0, hs: 0xc6c8ff, hg: 0xb0a8a0, hi: 1.9, deep: 0x1d60b8, shal: 0x5cd8d0, night: 0, bloom: 0.3, tint: 0xe2ecff, sat: 1.16, exp: 0.72, haze: 0.4 }),
   K(13, { zen: 0x2f80ea, hor: 0xbcdcf8, fog: 0xd8e8f6, sun: 0xfff2d2, sunI: 3.0, hs: 0xccccff, hg: 0xb8b0a6, hi: 2.0, deep: 0x1a5fb6, shal: 0x58dccf, night: 0, bloom: 0.28, tint: 0xffffff, sat: 1.12, exp: 0.72 }),
   K(17, { zen: 0x8fa8d8, hor: 0xffd88c, fog: 0xffd488, sun: 0xffb040, sunI: 3.3, hs: 0xd0b0ff, hg: 0xa08878, hi: 1.6, deep: 0x5458c4, shal: 0x86b8d8, night: 0, bloom: 0.5, tint: 0xffd488, sat: 1.28, exp: 0.72, haze: 0.3 }),
