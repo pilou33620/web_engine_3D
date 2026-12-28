@@ -45,7 +45,7 @@ specialite('industrie', 'electronique', {
   Ordres de grandeur : un quartier de base au niveau 3 vaut 3 fois ses valeurs de `TYPES` ; une spécialité vaut environ un niveau de plus,
   orienté. Coût : 1 500 à 6 000 € (jusqu'à 15 000 € pour une spécialité débloquée par une technologie chère). 3 ou 4 spécialités par base (5 pour le résidentiel, avec l'école, l'agricole, avec les silos, et l'énergie, avec la fusion),
   dont 1 ou 2 débloquées par une technologie (le résidentiel en a 5 : l'école, qui conditionne son niveau 3, en plus).
-- **La digue** (`digues.js`) est commune à plusieurs bases et compte en plus des 3 ou 4 ; `bord: true` : posée seulement en bord de mer ou de fleuve.
+- **La digue** (`digues.js`) est commune à plusieurs bases et compte en plus des 3 ou 4 ; `bord: true` : posée seulement en bord de mer ou de fleuve. `volcan: true` (la géothermie) : à 3 cases au plus d'un volcan.
 - **Vérifier.** `node tests/ville/specialites.mjs [famille]` : format et valeurs connues du catalogue (dans `npm test`).
 
 ## Le dessin
