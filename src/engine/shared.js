@@ -44,6 +44,9 @@ export function lotRapide(m) {
   return m;
 }
 
+/** Avance un long travail écrit en étapes (un générateur) pendant ~ms, pour ne pas figer l'image ; vrai : il est fini. */
+export function avancer(travail, ms = 6) { const t = performance.now(); while (!travail.next().done) if (performance.now() - t > ms) return false; return true; }
+
 /** Un grand maillage fixe découpé par secteurs de taille t : seuls ceux du champ (ou de la carte d'ombres) sont dessinés, au lieu de tout l'archipel à chaque passe.
  *  Les sommets restent où ils sont, partagés ; seul un index les range par secteur. o ne se dessine plus lui-même (ses calques sont vides), ses morceaux suivent sa
  *  visibilité ; à rappeler quand sa géométrie change. */
