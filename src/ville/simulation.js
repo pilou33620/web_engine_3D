@@ -67,7 +67,7 @@ export { CARACTERE, CARACTERES, aCaractere, possibles as caracteresPossibles } f
 export { ESPACE, MISSIONS_ESPACE, enOrbite, cout as coutMission, risque as risqueMission, refus as refusMission } from './espace.js';
 export { CHALEUR, etouffants, coutBlanc, refusBlanc, force as forceChaleur } from './chaleur.js';
 export { VOLCAN, auPied, duCratere } from './volcan.js';
-export { TOURISTES, foule, taxe as taxeSejour } from './touristes.js';
+export { TOURISTES, foule, gene as geneTouristes, loyers as loyersTouristes, taxe as taxeSejour } from './touristes.js';
 export { ROBOTS, coutRobots, refus as refusRobots } from './robots.js';
 export { STOCKAGE } from './stockage.js';
 export { RATS, coutRats } from './rats.js';

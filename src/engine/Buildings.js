@@ -307,8 +307,6 @@ export class Buildings {
     for (const t of Object.keys(CATALOG)) this.dirty.add(t);
   }
 
-  /** Les toits du bâtiment de la case, peints en blanc contre la chaleur (ou non). */
-  blanchir(cell, oui) { const it = cell?.building; if (it && !!it.blanc !== !!oui) { it.blanc = !!oui; this.dirty.add(it.type); } }
   /** Les façades du bâtiment de la case se ternissent : u de 0 (neuf) à 1 (vieux de 40 ans). */
   ternir(cell, u) { const it = cell?.building; if (it && (it.usure || 0) !== u) { it.usure = u; this.dirty.add(it.type); } }
 
