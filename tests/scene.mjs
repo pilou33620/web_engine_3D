@@ -54,6 +54,8 @@ const R = await p.evaluate(async () => {
   V.route(c2.n.find(x => x && x.h >= 0 && !x.building) || c2, true); const routes = e.grid.cells.filter(c => c.road).length;
   V.refaire(); r.route = routes === 1 && e.roads.group.children.length > 0;
   const rc = e.grid.cells.find(c => c.road); V.poser(rc, 'commerce'); r.routeRemplacee = !rc.road && rc.building?.type === 'moderne_q_commerce';
+  // toits blancs contre la chaleur, puis repeints
+  V.blanchir([a.i]); const blanc = a.building.blanc; V.blanchir([]); r.toits = [blanc, a.building.blanc];
   // retirer : plus de bâtiment, le feuillage peut repousser
   V.retirer(a); await image();
   r.retire = [!a.building, B.items.has(a.i), dessines('moderne_q_residentiel')];
@@ -69,6 +71,7 @@ const tests = [
   ['quartier(cell)', R.quartier?.base === 'residentiel' && R.quartier.etat === 'niveau1' && !R.quartier.specialites.length, JSON.stringify(R.quartier)],
   ['niveau 2, ruine, chantier', R.etats.join() === '1,4,3', R.etats.join()],
   ['spécialité : nouveau modèle, même niveau, l\'ancien n\'est plus dessiné', R.spe.join() === 'moderne_q_residentiel~ecole,true,2,0,1', R.spe.join()],
+  ['toits blancs, puis repeints', R.toits.join() === 'true,false', R.toits.join()],
   ['deux spécialités', R.deux === 'ecole,luxe', R.deux],
   ['spécialités retirées : le quartier de base', R.sansSpe === 'moderne_q_residentiel', R.sansSpe],
   ['spécialité sans dessin : le quartier de base', R.inconnue === 'moderne_q_industrie', R.inconnue],
