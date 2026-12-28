@@ -111,4 +111,17 @@ assert.equal(Object.keys(cases).sort((a, b) => cases[b] - cases[a])[0], 'pionnie
   assert.ok(l.every(c => c.texte !== c.action?.action), 'chaque conseil a son libellé : ' + l.map(c => c.texte).join(' / '));
   assert.ok(l.every(c => c.action?.action !== 'contrat' || c.action.de !== J || c.action.prix <= S.prixIA(x, x.iles[c.action.vers], j, c.action.res).achete), 'le conseiller ne vend pas au-dessus du prix d’achat de l’IA');
 }
+// un voisinage devenu invivable : l'île démolit le quartier au lieu de le laisser se vider et se remplir sans fin, et personne ne reste coupé du centre ;
+// une ville malheureuse se vide peu à peu, jamais d'un seul coup
+{
+  const m = monde(7); m.joueur = null; m.iles[0].ia = true; let vides = 0;
+  for (let k = 0; k < 96; k++) {
+    const avant = new Map(m.iles.flatMap(i => i.quartiers.map(q => [q, q.etat]))); S.avancer(m);
+    for (const i of m.iles) for (const q of i.quartiers) if (q.etat === 'friche' && avant.get(q) !== 'friche' && q.cadre < -14) vides++;
+  }
+  assert.ok(vides <= 2, `presque aucun quartier abandonné pour son voisinage : ${vides} en 8 ans`); // (14 avant)
+  const i = m.iles.slice().sort((a, b) => b.quartiers.length - a.quartiers.length)[0], n = () => i.quartiers.filter(q => q.etat === 'friche').length; i.ia = false; const d = n(), max = Math.ceil(i.quartiers.length / 20);
+  for (let k = 0; k < 4; k++) { i.bonheur = 5; const x = n(); S.avancer(m); assert.ok(n() - x <= max + i.quartiers.filter(q => !i._t.serv.has(q.c)).length, `au plus ${max} quartiers vidés par mois`); assert.ok(i.quartiers.every(q => q.malus <= 2), 'la fiche annonce encore un mois au moins'); }
+  assert.ok(n() > d, 'une ville malheureuse perd bien des quartiers');
+}
 console.log('OK  ia');
