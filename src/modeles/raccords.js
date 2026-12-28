@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { CATALOG, champs, demiLargeurRoute, BORDURE_ROUTE, voie, debutPente } from '../engine/Buildings.js';
-import { surfaceMaterial, compacter } from '../engine/shared.js';
+import { surfaceMaterial, compacter, parSecteurs } from '../engine/shared.js';
 import { rueDe } from '../engine/Quartiers.js';
 import { TROTTOIR as BORDURE } from './quartiers/commun.js';
 import { ruesTraversee } from './quartiers/villes_plan.js';
@@ -227,9 +227,9 @@ export function creerRaccords(e, monde) {
     for (const [o, g] of [[mesh, R], [sols, S]]) {
       for (let i = 0; i < g.N.length; i += 9) if (g.N[i + 1] < -1e-9) { for (let j = 0; j < 3; j++) { const p = i + 3 + j, q = i + 6 + j, x = g.P[p]; g.P[p] = g.P[q]; g.P[q] = x; } for (let j = 0; j < 9; j++) g.N[i + j] = -g.N[i + j]; } // (tout regarde vers le haut)
       for (let i = 0; i < g.N.length; i += 3) { g.N[i] = g.N[i + 2] = 0; g.N[i + 1] = 1; } // (une pente douce garde la lumière et les dalles du sol à plat)
-      o.geometry.dispose(); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(g.C, 3)); o.geometry = compacter(b);
+      o.geometry.dispose(); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(g.C, 3)); o.geometry = compacter(b); parSecteurs(o);
     }
     lisiere.geometry.dispose(); const l = lisiere.geometry = new THREE.BufferGeometry(), haut = new Float32Array(H.P.length); for (let i = 1; i < haut.length; i += 3) haut[i] = 1;
-    for (const [nom, a, n] of [['position', H.P, 3], ['normal', haut, 3], ['color', H.K, 4], ['aSoil', H.T, 1]]) l.setAttribute(nom, new THREE.Float32BufferAttribute(a, n)); l.setIndex(H.I);
+    for (const [nom, a, n] of [['position', H.P, 3], ['normal', haut, 3], ['color', H.K, 4], ['aSoil', H.T, 1]]) l.setAttribute(nom, new THREE.Float32BufferAttribute(a, n)); l.setIndex(H.I); parSecteurs(lisiere);
   } };
 }

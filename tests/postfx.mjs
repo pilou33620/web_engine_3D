@@ -2,7 +2,7 @@
 // sans MSAA ni profondeur), l'ombre calculée au plus une fois par image et pas à chaque image quand
 // rien ne tourne, l'éclairage d'environnement recuit dans la même cible ; en Basse, pas de cibles pour le halo coupé.
 // Passes regroupées (une passe normales + profondeur pour l'occlusion et les arêtes, flou + rayons, sortie + finition), pixels plafonnés,
-// végétation de loin (herbes cachées, arbres en forme simple).
+// rayons à demi-taille, grands décors par secteurs, lots sans tri, végétation de loin (herbes cachées, arbres en forme simple).
 //   node tests/postfx.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -36,6 +36,19 @@ const R = await p.evaluate(async () => {
   r.passes = co.passes.map(x => x.constructor.name).join();
   r.gbuffer = [P.ao._renderGBuffer, P.ao.normalRenderTarget === undefined, P.ao.depthTexture === co.passes[1].rt.depthTexture, P.edge.gb === co.passes[1]];
   r.pixels = R.domElement.width * R.domElement.height <= 3840 * 2160;
+  r.rayons = [P.fx.rayons.width, R.domElement.width >> 1];
+  // terrain : ses morceaux par secteur redonnent exactement ses triangles, et de près on n'en dessine qu'une partie
+  const tri = (g, a, n) => { const P = g.attributes.position.array, o = []; for (let k = a; k < a + n; k += 3) o.push([0, 1, 2].flatMap(j => { const i = g.index ? g.index.array[k + j] : k + j; return [P[3 * i], P[3 * i + 1], P[3 * i + 2]]; }).join()); return o; };
+  const { parSecteurs, lotRapide } = await import('/src/engine/shared.js');
+  const T = parSecteurs(new e.terrain.mesh.constructor(e.terrain.mesh.geometry, e.terrain.mesh.material), 4), tout = tri(T.geometry, 0, T.geometry.attributes.position.count).sort(), bouts = T.children.flatMap(o => tri(o.geometry, o.geometry.drawRange.start, o.geometry.drawRange.count)).sort();
+  r.secteurs = [T.children.length > 4, tout.length === bouts.length && tout.every((x, i) => x === bouts[i]), !T.layers.test(e.camera.layers)];
+  // lot : une place rendue sert à la pose suivante, sans trier ; deux passes de la même caméra gardent la même liste
+  const L = lotRapide(new e.buildings.lots.body.mesh.constructor(8, 300, 0, e.buildings.bodyMat)), G = new M.Geo(); G.box(1, 1, 1, 0xffffff); const cube = L.addGeometry(G.build());
+  const pos = (id, x) => L.setMatrixAt(id, e.camera.matrixWorld.clone().identity().setPosition(x, 0, 0)), ids = [0, 1, 2, 3, 4].map(x => { const id = L.addInstance(cube); pos(id, x); return id; });
+  L.deleteInstance(ids[3]); L.deleteInstance(ids[1]); const neufs = [L.addInstance(cube), L.addInstance(cube)]; neufs.forEach(id => pos(id, 0));
+  const cam = e.camera.clone(), n = () => (L._updateDrawParameters(cam, L.geometry, L.material), L._multiDrawCount), v = () => L._indirectTexture.version;
+  cam.position.set(0, 0, 9); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); const n1 = n(), v1 = v(), n2 = n(), v2 = v(); L.setVisibleAt(ids[0], false); const n3 = n(); cam.lookAt(0, 0, 99); cam.updateMatrixWorld();
+  r.lot = [neufs.sort().join(), n1, n2, v1 === v2, n3, n()];
   // végétation : de près tout est là, de loin les herbes sont cachées et les arbres ronds simplifiés
   const V = e.vegetation, S = Object.values(V.secteurs), herbes = S.filter(m => m.k.herbe && m.crown.count), ronds = S.filter(m => m.k.lo && m.crown.count);
   const vue = (d) => { e.camera.position.set(0, d, d); V.update(); return [herbes.every(m => m.crown.visible), ronds.every(m => m.crown.geometry === m.k.crown)]; };
@@ -58,7 +71,10 @@ const R = await p.evaluate(async () => {
 await b.close(); srv.close();
 const tests = [
   ['aucune erreur', !erreurs.length, erreurs.join(' | ')],
-  ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,GBufferPass,HexaAOPass,EdgePass,ShaderPass,UnrealBloomPass,FinishPass', R.passes],
+  ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,GBufferPass,HexaAOPass,EdgePass,FxPass,UnrealBloomPass,FinishPass', R.passes],
+  ['rayons de soleil calculés à demi-taille', R.rayons[0] === R.rayons[1], R.rayons.join()],
+  ['terrain découpé par secteurs : les mêmes triangles', R.secteurs.join() === 'true,true,true', R.secteurs.join()],
+  ['lot : places réutilisées, liste gardée tant que rien ne bouge, juste sinon', R.lot.join() === '1,3,5,5,true,4,0', R.lot.join()],
   ['occlusion et arêtes lisent la même passe normales + profondeur', R.gbuffer.join() === 'false,true,true,true', R.gbuffer.join()],
   ['pixels plafonnés à ceux d\'un écran 4K', R.pixels],
   ['nuit sans flou : la passe flou + rayons n\'est pas dessinée', R.nuit === false],

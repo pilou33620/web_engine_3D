@@ -6,7 +6,7 @@ import { CORNERS, DIRS, SQRT3, hexToWorld } from './hex.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { BIOMES } from './biomes.js';
 import { makeRng, smoothstep } from './noise.js';
-import { U, surfaceMaterial, NOISE_GLSL, ATMOS_PARS, atmosGLSL, EAU_GLSL, compacter } from './shared.js';
+import { U, surfaceMaterial, NOISE_GLSL, ATMOS_PARS, atmosGLSL, EAU_GLSL, compacter, parSecteurs } from './shared.js';
 import { textures } from './Textures.js';
 
 const BOTTOM = -3.2;   // base des piliers en bordure de carte
@@ -223,7 +223,7 @@ export class Terrain {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.name = 'pillars';
-    this.group.add(this.mesh);
+    this.group.add(parSecteurs(this.mesh));
   }
 
   /** Flanc de falaise des terrasses, de o0-o1 jusqu'à yb : strates de roche (bandes de STRATE à hauteur fixe, donc alignées d'une case à l'autre),

@@ -17,7 +17,7 @@ import { CATALOG, axeDuPont, terne } from '../engine/Buildings.js';
 import { mursAveugles } from './murs.js';
 import { hexDistance } from '../engine/hex.js';
 import { makeRng } from '../engine/noise.js';
-import { U, SAISON, patchSurface, compacter } from '../engine/shared.js';
+import { U, SAISON, patchSurface, compacter, lotRapide } from '../engine/shared.js';
 import { createCatalogue } from './quartiers/catalogue.js';
 import { createTreeLibrary, CATALOG as ARBRES } from './arbres/arbres_forets.js';
 import { CHOIX, DUOS } from './choix.js';
@@ -141,7 +141,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   function lot(mat) {
     let b = lots.get(mat);
     if (!b) {
-      b = new THREE.BatchedMesh(256, 1 << 16, 0, mat); b.frustumCulled = false; ombre(b, mat); monde.add(b);
+      b = lotRapide(new THREE.BatchedMesh(256, 1 << 16, 0, mat)); b.frustumCulled = false; ombre(b, mat); monde.add(b);
       if (mat === B.winMat || mat === B.neonMat) b.castShadow = false;
       if (mat.name === 'Mat_Herbe') b.castShadow = false; // (des millions de brins : leur ombre ne se voit pas)
       b.userData.petit = PETITS.has(mat.name); lots.set(mat, b);
