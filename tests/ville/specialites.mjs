@@ -7,11 +7,11 @@ const cles = (o, ok, ou) => { for (const k of Object.keys(o || {})) if (!ok.incl
 const res = (o, ou) => { for (const [k, v] of Object.entries(o || {})) { if (!RES[k]) err.push(`${ou} : ressource inconnue ${k}`); if (typeof v !== 'number') err.push(`${ou}.${k} n'est pas un nombre`); } };
 for (const f of voulues) for (const b of FAMILLES[f]) {
   const liste = specialitesDe(b), n = liste.filter(s => s.id !== 'digue').length; // (la digue, commune, en plus des 3 ou 4)
-  if (n < 3 || n > (b === 'residentiel' || b === 'agricole' ? 5 : b === 'energie' ? 7 : 4)) err.push(`${f}/${b} : ${n} spécialités (3 ou 4 voulues, 5 pour le résidentiel avec l’école et l’agricole avec les silos, 7 pour l’énergie avec la fusion, la géothermie et les batteries)`);
+  if (n < 3 || n > (b === 'residentiel' || b === 'agricole' ? 5 : b === 'energie' ? 10 : 4)) err.push(`${f}/${b} : ${n} spécialités (3 ou 4 voulues, 5 pour le résidentiel avec l’école et l’agricole avec les silos, 10 pour l’énergie avec les anciennes centrales et les nouvelles technologies)`);
   if (!TYPES[b]) err.push(`${f} : base inconnue ${b}`);
   for (const s of liste) {
     const ou = `${f}/${s.base}~${s.id}`;
-    cles(s, ['base', 'id', 'nom', 'icone', 'cout', 'entretien', 'tech', 'plus', 'moins', 'effets', 'mult', 'voisinage', 'sensibilite', 'bonus', 'profils', 'bord', 'volcan', 'pointe', 'r', 'p', 'd', 'dessin'], ou);
+    cles(s, ['base', 'id', 'nom', 'icone', 'cout', 'entretien', 'tech', 'plus', 'moins', 'effets', 'mult', 'voisinage', 'sensibilite', 'bonus', 'profils', 'bord', 'volcan', 'vie', 'pointe', 'r', 'p', 'd', 'dessin'], ou);
     for (const [k, v] of Object.entries(s.sensibilite || {})) { if (!VOISINAGE[k]) err.push(`${ou} : sensibilité inconnue ${k}`); if (typeof v !== 'number') err.push(`${ou}.sensibilite.${k} n'est pas un nombre`); }
     for (const k of ['nom', 'icone', 'plus', 'moins']) if (typeof s[k] !== 'string' || !s[k]) err.push(`${ou} : ${k} manque`);
     if (!(s.cout > 0) || !(s.entretien >= 0)) err.push(`${ou} : cout / entretien`);
