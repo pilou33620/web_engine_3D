@@ -11,7 +11,7 @@ p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resourc
 await p.goto(`${new URL('../index.html', import.meta.url)}?carte=ile&forme=plaine&epoque=moderne&contenu=quartiers`, { timeout: 180000 });
 await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 180000 });
 // une image figée : temps arrêté, caméra posée sur la ville
-await p.evaluate(() => { const e = hexa, c = e.grid.cells.find(c => c.building); e.timeScale = 0; e.rig.focus(c.x, c.z, 8); });
+await p.evaluate(() => { const e = hexa, c = e.grid.cells.find(c => c.building); e.timeScale = 0; e.setReglages({ taa: false }); e.rig.focus(c.x, c.z, 8); }); // (taa : chaque image garde un peu des précédentes, donc jamais la même au pixel près ; tests/postfx.mjs)
 const image = async (t, nom) => {
   const r = await p.evaluate((t) => { const e = hexa; e.q.textures = t; e.emit('quality', e.qualityId); return { size: e.tex.size, ms: Math.round(e.tex.ms) }; }, t);
   await p.waitForTimeout(1500);

@@ -35,7 +35,8 @@ const R = await p.evaluate(async () => {
   const co = P.composer, r = {};
   r.passes = co.passes.map(x => x.constructor.name).join();
   r.gbuffer = [P.ao._renderGBuffer, P.ao.normalRenderTarget === undefined, P.ao.depthTexture === co.passes[1].rt.depthTexture, P.edge.gb === co.passes[1]];
-  { const E = e.camera.projectionMatrix.elements; let dedans = 0; const f = P.taa.render; P.taa.render = function (...a) { dedans = E[8]; f.apply(this, a); }; P.render(0.016, 1); P.taa.render = f; r.taa = [dedans !== 0, E[8] === 0 && E[9] === 0, !e.camera.userData.fixe]; }
+  { const E = e.camera.projectionMatrix.elements; let dedans = 0; P.taa.repos = 0; const f = P.taa.render; P.taa.render = function (...a) { dedans = E[8]; f.apply(this, a); }; P.render(0.016, 1); P.taa.render = f; r.taa = [dedans !== 0, E[8] === 0 && E[9] === 0, !e.camera.userData.fixe];
+    const vu = []; for (let i = 0; i < 45; i++) { P.taa.decaler(); vu.push(E[8] !== 0); P.taa.remettre(); } r.repos = vu.at(-1) === false && vu[0]; e.camera.position.x += 1; e.camera.updateMatrixWorld(); P.taa.decaler(); r.repos = r.repos && E[8] !== 0; P.taa.remettre(); e.camera.position.x -= 1; e.camera.updateMatrixWorld(); }
   { const A = e.ambiance, S = (await import('/src/engine/shared.js')).SAISON, v = S.v, h = A.hour, bleu = (x) => { A.hour = x; A.update(9); return A.s.saison.z / A.s.saison.x; }; S.v = 0; r.soir = [bleu(12), bleu(18), bleu(0)]; S.v = v; A.hour = h; A.update(9); }
   r.pixels = R.domElement.width * R.domElement.height <= 3840 * 2160;
   r.rayons = [P.fx.rayons.width, R.domElement.width >> 1];
@@ -75,6 +76,7 @@ const tests = [
   ['aucune erreur', !erreurs.length, erreurs.join(' | ')],
   ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,GBufferPass,HexaAOPass,EdgePass,TAAPass,FxPass,UnrealBloomPass,FinishPass', R.passes],
   ['anticrénelage dans le temps : la caméra n\'est décalée que pendant le rendu', R.taa.join() === 'true,true,true', R.taa.join()],
+  ['anticrénelage dans le temps : le décalage s\'éteint quand la vue est immobile, et revient dès qu\'elle bouge', R.repos === true],
   ['l\'hiver bleuit midi et la nuit, pas le coucher du soleil', R.soir[0] > 1.15 && R.soir[2] > 1.15 && R.soir[1] < 1.05, R.soir.map(x => x.toFixed(2)).join()],
   ['rayons de soleil calculés à demi-taille', R.rayons[0] === R.rayons[1], R.rayons.join()],
   ['terrain découpé par secteurs : les mêmes triangles', R.secteurs.join() === 'true,true,true', R.secteurs.join()],

@@ -11,11 +11,13 @@ import { MODELS, STYLE } from '../src/engine/models.js';
 import '../src/engine/Quartiers.js';
 import '../src/engine/Specialites.js';
 import { makeRng } from '../src/engine/noise.js';
+import { ombrager } from '../src/engine/ombrage.js';
 
-const EMPREINTE = { triangles: 9590316, somme: 28397.249 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les armes dans les camps d’époque refaits
+const EMPREINTE = { triangles: 10197451, somme: 29233.666 }; // { triangles, somme } : à remesurer (node tests/details.mjs reference) quand des modèles changent exprès ; ici, après les merveilles, les rues d’entrée et les cours d’attelage
 const nTri = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const neuf = (t, v) => MODELS[t](makeRng(t + v), v); // (un modèle affiché a vidé ses tableaux : Buildings._ensure)
 const tri = m => ['body', 'win', 'neon'].reduce((n, k) => n + m[k].pos.length / 9, 0) + m.parts.reduce((n, p) => n + nTri(p.geo), 0);
+const coupes = m => { const g = m.body.build(), n = nTri(g); ombrager([g]); return nTri(g) - n; }; // (les triangles de sol coupés pour y dessiner l'ombre : ombrage.js)
 const erreurs = [];
 
 // ── 1. Les modèles
@@ -45,9 +47,10 @@ const carte = (details, types = ['residentiel', 'commerce', 'industrie', 'centre
   const voir = (c, d) => { e.camera.position.set(c.x + d * 0.5, d * 0.6, c.z + d * 0.6); e.camera.lookAt(c.x, 0, c.z); e.camera.updateMatrixWorld(); B.update(0.016, e.time += 0.016); return { tri: visibles(B), proches: B.proches.size, liste: [...B.proches] }; };
   return { B, poses, voir };
 };
-const base = carte(0), c0 = base.poses[0].cell, attendu = base.poses.reduce((n, it) => n + tri(base.B.model(it.type, it.variant)), 0);
+const base = carte(0), c0 = base.poses[0].cell, ajout = base.poses.reduce((n, it) => n + coupes(base.B.model(it.type, it.variant)), 0), attendu = base.poses.reduce((n, it) => n + tri(base.B.model(it.type, it.variant)), 0) + ajout;
 const p0 = base.voir(c0, 3), l0 = base.voir(c0, 60);
 if (p0.tri !== attendu || l0.tri !== attendu) erreurs.push(`details 0 : ${p0.tri} triangles de près, ${l0.tri} de loin, au lieu de ${attendu} (ceux des modèles)`);
+if (!ajout || ajout > 0.03 * attendu) erreurs.push(`ombrage : ${ajout} triangles de sol en plus sur ${attendu} (attendu : quelques-uns, 3 % au plus)`);
 const det = carte(2), p2 = det.voir(c0, 3), l2 = det.voir(c0, 60), plus = p2.liste.reduce((n, it) => { const m = neuf(it.type, it.variant); return n + [m.d1, m.d2].reduce((k, d) => k + (d ? (d.body.pos.length + d.win.pos.length) / 9 : 0), 0); }, 0);
 if (!p2.liste.includes(det.poses[0]) || p2.tri !== attendu + plus || !plus) erreurs.push(`details 2 de près : ${p2.tri} triangles, ${p2.proches} cases détaillées (attendu ${attendu} + ${plus}, dont le quartier visé)`);
 if (l2.tri !== attendu || l2.proches) erreurs.push(`details 2 de loin : ${l2.tri} triangles au lieu de ${attendu}, ${l2.proches} cases détaillées`);

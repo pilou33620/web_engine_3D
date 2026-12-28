@@ -13,6 +13,7 @@ const attendre = (ms) => p.evaluate((ms) => new Promise(r => setTimeout(r, ms)),
 // image figée : temps arrêté, midi, temps clair, caméra au bord de l'eau
 await p.evaluate(() => {
   const e = hexa, g = e.grid, c = g.cells.find(c => c.h >= 0 && c.building && c.n.some(n => n && n.h < 0)), w = c.n.find(n => n && n.h < 0);
+  e.setReglages({ taa: false }); // (il mêle chaque image aux précédentes : tests/postfx.mjs)
   e.timeScale = 0; e.ambiance.setHour(13); e.ambiance.speed = 0; e.weather.set('clair'); Object.assign(e.weather.s, { ...e.weathers.clair, name: undefined });
   e.rig.focus(c.x, c.z, 14); e.rig.yaw = e.rig.goalYaw = Math.atan2(w.x - c.x, w.z - c.z); e.rig.tilt = e.rig.goalTilt = -0.3; e.rig.apply(true);
   e.q.eau = 0; e.q.ciel = 0;
