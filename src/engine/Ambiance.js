@@ -4,7 +4,7 @@
 //  L'état interpolé (this.s) est lu par l'eau, les nuages, les fumées et le post-traitement.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { U, CHALEUR } from './shared.js';
+import { U, CHALEUR, FINESSE } from './shared.js';
 import { clamp, lerp, smoothstep } from './noise.js';
 
 const K = (h, o) => ({ h, ...o });
@@ -176,7 +176,7 @@ export class Ambiance {
   }
 
   setHour(h) { this.hour = ((h % 24) + 24) % 24; }
-  setShadowSize(n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+  setShadowSize(n) { FINESSE.ombre = n; this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
 
   /** Nom de l'ambiance la plus proche (pour l'affichage). */
   label() {

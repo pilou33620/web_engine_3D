@@ -19,26 +19,75 @@ export function compacter(g, couleurs = true) {
   o.setIndex(g.index); return o;
 }
 
+/** La finesse utile du moment : k, en pixels, la taille sous laquelle une pièce de quartier n'est pas dessinée ; h, la hauteur de l'image ; ombre, le côté de la carte d'ombres. */
+export const FINESSE = { k: 0.5, normales: 1, h: 1024, ombre: 2048 };
+const TAILLES = [0.004, 0.007, 0.012, 0.018, 0.025, 0.035, 0.05, 0.07, 0.1, 0.14, 0.2]; // (les paliers où la liste d'un modèle peut s'arrêter)
+/** Range les triangles de g (sans index) de la plus grande pièce à la plus petite : de loin, un lot n'en dessine que le début (lotRapide), sans rien garder de plus
+ *  en mémoire. Une pièce : des triangles qui se suivent et dont les boîtes se touchent. plat : des vitres, petites boîtes dont les chants disparaissent avant la face.
+ *  g.userData.paliers[k] : combien de sommets appartiennent à des pièces d'au moins TAILLES[k]. */
+export function classer(g, plat = false) {
+  const P = g.attributes.position.array, nt = P.length / 9, N = TAILLES.length, rang = new Uint8Array(nt), E = 1e-4;
+  let a = 0, x0, x1, y0, y1, z0, z1;
+  const palier = (d) => { let k = N; while (k && d < TAILLES[k - 1]) k--; return k; };
+  const finir = (b) => {
+    const k = palier(Math.hypot(x1 - x0, y1 - y0, z1 - z0));
+    for (let t = a; t < b; t++) {
+      if (!plat || k === N) { rang[t] = k; continue; }
+      const p = 9 * t, ux = P[p + 3] - P[p], uy = P[p + 4] - P[p + 1], uz = P[p + 5] - P[p + 2], vx = P[p + 6] - P[p], vy = P[p + 7] - P[p + 1], vz = P[p + 8] - P[p + 2];
+      const l = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)); // (la hauteur du triangle : la largeur de sa face)
+      rang[t] = Math.min(k, palier(Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / (l || 1)));
+    }
+    a = b;
+  };
+  for (let t = 0; t < nt; t++) {
+    const p = 9 * t, X0 = Math.min(P[p], P[p + 3], P[p + 6]), X1 = Math.max(P[p], P[p + 3], P[p + 6]), Y0 = Math.min(P[p + 1], P[p + 4], P[p + 7]), Y1 = Math.max(P[p + 1], P[p + 4], P[p + 7]), Z0 = Math.min(P[p + 2], P[p + 5], P[p + 8]), Z1 = Math.max(P[p + 2], P[p + 5], P[p + 8]);
+    if (t && X0 <= x1 + E && X1 >= x0 - E && Y0 <= y1 + E && Y1 >= y0 - E && Z0 <= z1 + E && Z1 >= z0 - E) { x0 = Math.min(x0, X0); x1 = Math.max(x1, X1); y0 = Math.min(y0, Y0); y1 = Math.max(y1, Y1); z0 = Math.min(z0, Z0); z1 = Math.max(z1, Z1); }
+    else { if (t) finir(t); x0 = X0; x1 = X1; y0 = Y0; y1 = Y1; z0 = Z0; z1 = Z1; }
+  }
+  if (nt) finir(nt);
+  const nb = new Uint32Array(N + 1), ou = new Uint32Array(N + 1); for (const k of rang) nb[k]++;
+  for (let k = N - 1; k >= 0; k--) ou[k] = ou[k + 1] + nb[k + 1];
+  g.userData.paliers = Uint32Array.from(TAILLES, (_, k) => 3 * ou[k]); // (au moins TAILLES[k] : les rangs au-dessus de k)
+  const place = Uint32Array.from(rang, k => ou[k]++);
+  for (const n in g.attributes) { const at = g.attributes[n], s = at.array, L = 3 * at.itemSize, d = new s.constructor(s.length); for (let t = 0; t < nt; t++) for (let j = 0, i = t * L, o = place[t] * L; j < L; j++) d[o + j] = s[i + j]; at.array = d; }
+  return g;
+}
+
 /** Un lot (THREE.BatchedMesh) sans ses deux travaux cachés :
  *  - addInstance retriait toutes les places libres à chaque pose : des milliers de poses au changement de saison figeaient l'image plus de 2 s ;
  *  - chaque passe d'une image (ombres, image, normales) refaisait la liste des pièces dans le champ : la même pour une caméra tant que rien n'a bougé (ni matrice :
  *    la version de la texture des matrices ; ni visibilité, instance ou géométrie : _visibilityChanged). On la garde par caméra.
+ *  Et de loin, chaque pose s'arrête aux pièces d'au moins FINESSE.k pixel (classer).
  *  Opaque, il n'est pas trié de l'avant vers l'arrière : à chaque passe, cela coûtait plus (1 ms et 300 Ko par image) que cela ne gagnait. */
 export function lotRapide(m) {
   m.sortObjects = m.material.transparent; m._availableInstanceIds.sort = function () { return this; };
-  const maj = m._updateDrawParameters, memo = new WeakMap(), M = new THREE.Matrix4(); let vis = 0, dernier = null;
+  const maj = m._updateDrawParameters, memos = [new WeakMap(), new WeakMap()], M = new THREE.Matrix4(), paliers = [], pose = m.setGeometryAt; let vis = 0, dernier = null;
+  m.setGeometryAt = function (g, geo) { paliers[g] = geo.userData.paliers; return pose.call(this, g, geo); };
+  const alleger = (cam, k) => { // (k : la taille d'un pixel, à une unité de la caméra ; pour l'ombre, celle d'un point de la carte d'ombres)
+    const D = m._matricesTexture.image.data, I = m._indirectTexture.image.data, A = m._multiDrawStarts, C = m._multiDrawCounts, { x, y, z } = cam.position, ortho = cam.isOrthographicCamera;
+    let v = 0; // (une pose dont il ne reste rien quitte la liste)
+    for (let i = 0; i < m._multiDrawCount; i++) {
+      const o = I[i] * 16, g = m._instanceInfo[I[i]].geometryIndex, P = paliers[g]; I[v] = I[i]; A[v] = A[i]; C[v++] = C[i]; if (!P) continue;
+      const s = Math.hypot(D[o], D[o + 1], D[o + 2]) || 1, B = m._geometryInfo[g].boundingSphere, r = B ? B.radius + B.center.length() : 1; // (r : autour de l'origine du modèle)
+      const t = ortho ? k / s : k * Math.max(0, Math.hypot(D[o + 12] - x, D[o + 13] - y, D[o + 14] - z) / s - r);
+      let n = -1; while (n + 1 < TAILLES.length && TAILLES[n + 1] <= t) n++;
+      if (n >= 0 && !(C[v - 1] = P[n])) v--;
+    }
+    m._multiDrawCount = v;
+  };
   m._updateDrawParameters = function (cam, geo, mat) {
     if (this._visibilityChanged) vis++;
     M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const ind = this._indirectTexture, ver = this._matricesTexture.version, w = mat.wireframe; let c = memo.get(cam);
-    if (c && c.ver === ver && c.vis === vis && c.w === w && c.M.equals(M)) {
+    const ind = this._indirectTexture, ver = this._matricesTexture.version, w = mat.wireframe, E = cam.projectionMatrix.elements, ortho = cam.isOrthographicCamera, nor = !!mat.isMeshNormalMaterial;
+    const memo = memos[+nor], f = FINESSE.k * (nor ? FINESSE.normales : 1) * 2 / (ortho ? E[0] * FINESSE.ombre : E[5] * FINESSE.h); let c = memo.get(cam);
+    if (c && c.ver === ver && c.vis === vis && c.w === w && c.f === f && c.M.equals(M)) {
       if (c === dernier) return; // (la passe d'avant, avec la même caméra : la carte graphique a déjà cette liste)
       this._multiDrawStarts.set(c.s.subarray(0, c.n)); this._multiDrawCounts.set(c.c.subarray(0, c.n)); ind.image.data.set(c.i.subarray(0, c.n)); this._multiDrawCount = c.n; ind.needsUpdate = true; dernier = c; return;
     }
-    maj.call(this, cam, geo, mat);
+    maj.call(this, cam, geo, mat); if (f > 0 && !w) alleger(cam, f);
     const n = this._multiDrawCount;
     if (!c || c.s.length < n) memo.set(cam, c = { M: new THREE.Matrix4(), s: new Int32Array(this._multiDrawStarts.length), c: new Int32Array(this._multiDrawStarts.length), i: new Uint32Array(this._multiDrawStarts.length) });
-    Object.assign(c, { ver, vis, w, n }).M.copy(M); dernier = c;
+    Object.assign(c, { ver, vis, w, f, n }).M.copy(M); dernier = c;
     c.s.set(this._multiDrawStarts.subarray(0, n)); c.c.set(this._multiDrawCounts.subarray(0, n)); c.i.set(ind.image.data.subarray(0, n));
   };
   return m;
