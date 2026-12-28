@@ -36,6 +36,7 @@ const R = await p.evaluate(async () => {
   r.passes = co.passes.map(x => x.constructor.name).join();
   r.gbuffer = [P.ao._renderGBuffer, P.ao.normalRenderTarget === undefined, P.ao.depthTexture === co.passes[1].rt.depthTexture, P.edge.gb === co.passes[1]];
   { const E = e.camera.projectionMatrix.elements; let dedans = 0; const f = P.taa.render; P.taa.render = function (...a) { dedans = E[8]; f.apply(this, a); }; P.render(0.016, 1); P.taa.render = f; r.taa = [dedans !== 0, E[8] === 0 && E[9] === 0, !e.camera.userData.fixe]; }
+  { const A = e.ambiance, S = (await import('/src/engine/shared.js')).SAISON, v = S.v, h = A.hour, bleu = (x) => { A.hour = x; A.update(9); return A.s.saison.z / A.s.saison.x; }; S.v = 0; r.soir = [bleu(12), bleu(18), bleu(0)]; S.v = v; A.hour = h; A.update(9); }
   r.pixels = R.domElement.width * R.domElement.height <= 3840 * 2160;
   r.rayons = [P.fx.rayons.width, R.domElement.width >> 1];
   // terrain : ses morceaux par secteur redonnent exactement ses triangles, et de près on n'en dessine qu'une partie
@@ -74,6 +75,7 @@ const tests = [
   ['aucune erreur', !erreurs.length, erreurs.join(' | ')],
   ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,GBufferPass,HexaAOPass,EdgePass,TAAPass,FxPass,UnrealBloomPass,FinishPass', R.passes],
   ['anticrénelage dans le temps : la caméra n\'est décalée que pendant le rendu', R.taa.join() === 'true,true,true', R.taa.join()],
+  ['l\'hiver bleuit midi et la nuit, pas le coucher du soleil', R.soir[0] > 1.15 && R.soir[2] > 1.15 && R.soir[1] < 1.05, R.soir.map(x => x.toFixed(2)).join()],
   ['rayons de soleil calculés à demi-taille', R.rayons[0] === R.rayons[1], R.rayons.join()],
   ['terrain découpé par secteurs : les mêmes triangles', R.secteurs.join() === 'true,true,true', R.secteurs.join()],
   ['lot : places réutilisées, liste gardée tant que rien ne bouge, juste sinon', R.lot.join() === '1,3,5,5,true,4,0', R.lot.join()],
