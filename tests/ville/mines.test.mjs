@@ -44,7 +44,10 @@ const rien = () => {}, elec = (j, q) => j._t.V.get(q).prod.elec || 0;
   j.smog = 1; j.freins = ['charbon']; S.calculer(m, j); const t = j.quartiers.find(q => q.type === 'thermique'); assert.equal(elec(j, t), 0, 'l’air pollué : la centrale éteinte'); assert.equal(S.besoinsMines(j).thermique, 0); assert.equal(S.boucleDe(t), 'chaleur');
 }
 // Le choix des autres îles suit le temps : du soleil l'été, du vent l'hiver
-{ const ile = (solaire, eolien) => ({ _courant: { places: 400, brut: 0 }, _t: { conso: { elec: 100 } }, _meteo: { solaire, eolien } }); assert.equal(S.choixElec(ile(1.2, 0.8), () => true, true), 'solaire'); assert.equal(S.choixElec(ile(0.7, 1), () => true, true), 'eolien'); }
+{ const ile = (solaire, eolien, plus) => ({ _courant: { places: 400, brut: 0 }, _t: { conso: { elec: 100 } }, _meteo: { solaire, eolien }, _houle: 0, quartiers: [], ...plus }), choix = (i, ...T) => S.choixElec(i, (t) => T.includes(t), true);
+  assert.equal(choix(ile(1.2, 0.8), 'solaire', 'eolien'), 'solaire'); assert.equal(choix(ile(0.7, 1), 'solaire', 'eolien'), 'eolien');
+  assert.equal(choix(ile(1, 1, { _houle: 2 }), 'solaire', 'vagues'), 'vagues'); assert.equal(choix(ile(1, 1), 'solaire', 'vagues'), 'solaire'); assert.equal(choix(ile(1, 1, { _volcan: true }), 'solaire', 'geothermie'), 'geothermie');
+  assert.equal(choix(ile(1.2, 1, { quartiers: [{ type: 'solaire' }] }), 'solaire', 'geothermie'), 'geothermie', 'jamais tout sur la même sorte'); }
 { // les rues : l'usure, la rue fermée, la nuit deux fois plus vite mais le bruit
   const { m, j, q } = ville(['residentiel', 'commerce']), log = q('residentiel'), rue = C[log.c].v.find(c => j.routes.includes(c)); j.usures = Object.fromEntries(j.routes.map(c => [c, 0.2])); const plein = j._t.transport; assert.match(S.refusRue(j, rue), /bon état/); j.usures[rue] = 1; S.calculer(m, j); assert.equal(Math.round(plein - j._t.transport), 175); const calme = log.recu.bruit || 0;
   assert.equal(S.reglerVoirie(m, j, 'main'), ''); Rue.mois(m, j, rien); assert.ok(!j.chantiers, 'à la main : la ville attend le joueur'); assert.equal(S.refaireRue(m, j, rue, true), ''); assert.equal(j.chantiers[rue], 1); assert.equal(log.recu.bruit, calme + 3, 'les voisins réveillés'); assert.equal(Math.round(plein - j._t.transport), 350); assert.ok(j._t.serv.has(log.c), 'personne n’est coupé de la ville');
@@ -57,6 +60,6 @@ const rien = () => {}, elec = (j, q) => j._t.V.get(q).prod.elec || 0;
 { // sans l'option : rien de tout cela ; avec, une partie d'avant l'adopte, et une sauvegarde se recharge à l'identique
   const { m, j } = ville(['energie'], 0, false); assert.ok(!m.sousSol); assert.equal(S.peutConstruire(m, j, 'solaire', j.routes[0]), 'Inconnu'); assert.ok(S.choixSpecialites(m, j, j.quartiers[1].c).some(x => x.s.id === 'thermique') && !S.choixSpecialites(m, j, j.quartiers[1].c).some(x => x.s.id === 'supra'));
   const n = S.charger(S.sauver(m), carte, { vie: true }); assert.ok(Object.keys(n.sousSol).length > 40 && Object.keys(n.sousSol).every(c => !S.quartierEn(n, +c)?.q)); const p = S.creerMonde(carte, null, 5, { vie: true, stades: true }); for (let k = 0; k < 90; k++) S.avancer(p); assert.equal(S.sauver(S.charger(S.sauver(p), carte)), S.sauver(p));
-  const types = new Set(p.iles.flatMap(i => i.quartiers.map(q => q.type))); assert.ok(['thermique', 'mine'].every(t => types.has(t)), 'les îles ont des centrales et des mines');
+  const types = new Set(p.iles.flatMap(i => i.quartiers.map(q => q.type))); assert.ok(['thermique', 'mine', 'vagues', 'geothermie'].every(t => types.has(t)), 'les îles ont toutes les sortes de centrales, et des mines');
 }
 console.log('mines, électricité, vagues, rues en travaux, métiers : ok');
