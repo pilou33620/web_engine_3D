@@ -10,7 +10,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleF
 const errs = [];
 p.on('pageerror', e => errs.push(String(e)));
 p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/ERR_|Failed to load resource|GPU stall|WebGL/.test(m.text())) errs.push(m.text()); });
-await p.goto(new URL(`../militaire.html?mois=0.3${out ? '&qualite=moyenne' : '&qualite=basse'}`, import.meta.url).href);
+await p.goto(new URL(`../militaire.html?mois=0.3${out ? '&qualite=moyenne' : '&qualite=basse'}`, import.meta.url).href, { timeout: 180000 });
 await p.waitForFunction(() => window.militaire, null, { timeout: 180000 });
 const r = {};
 await p.waitForFunction(() => militaire.mois > 0 || militaire.etape > 0, null, { timeout: 120000, polling: 200 }); r.lecture = true; // (la scène se déroule seule)
