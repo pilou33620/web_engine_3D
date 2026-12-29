@@ -44,7 +44,7 @@ const BATI = 0, VEG = 1, PETIT = 2; // toujours là ; de près et à mi-distance
 const SECT = 32; // le secteur de végétation du moteur (Vegetation.js : SECTEUR) : de près, ses arbres cèdent la place aux modèles
 const PROCHE = 26, MOYEN = 62; // (au bord du secteur) tout ; arbres sans herbes ni petits objets ; au-delà la végétation du moteur
 const PETITS = new Set(['Mat_Herbe', 'Mat_Fleur', 'Mat_Fleurs', 'Mat_Petales']); // (le tapis des forêts : de près seulement)
-const ANIMES = new Set(['rotor', 'roue', 'radar', 'helice', 'mobile', 'grue']);
+const ANIMES = new Set(['rotor', 'roue', 'radar', 'helice', 'mobile', 'grue', 'avion']);
 const VARIANTES = 4, VARIANTES_Q = 3, VARIANTES_F = 2; // (la nature, les modèles, les fusions)
 const LOIN_ANIMES = 48; // (bus, trams, hélicoptères des quartiers redessinés : plus petits)
 const LOIN_MOBILES = 90; // (bateaux, bouées, rotors : cachés au-delà ; montgolfières un peu plus loin)
@@ -103,6 +103,10 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     /** Les n plus beaux murs aveugles du quartier de la case, pour y peindre : [{ x, y, z, a (l'angle de la façade), l, h }] ; cle change quand il est redessiné. Null : pas encore dessiné. */
     /** Les toits plats du quartier de la case, et leurs places libres (toits.js). Null : pas encore dessiné. */
     toits(cell) { const q = quartiers.get(cell.i); return q ? toitsPlats(cell, q.p.parts, vitre) : null; },
+    /** partis : Set des aéroports (index de cases) d'où partent de vrais vols : l'avion garé sur leur piste s'efface. */
+    partis: null,
+    /** Les deux bouts de la piste de l'aéroport posé là (null : pas encore dessiné, ou pas d'aéroport). */
+    piste(cell) { const p = quartiers.get(cell.i)?.p, L = p?.t?.src.userData.piste; return L ? L.map(q => new THREE.Vector3(...q).applyMatrix4(p.m)) : null; },
     murs(cell, n) { const q = quartiers.get(cell.i); return q ? { cle: q.p, L: mursAveugles(cell, q.p.parts, n, vitre) } : null; }, cleMurs: (cell) => quartiers.get(cell.i)?.p,
     /** Tous les quartiers de ce type et de cette variante sont-ils dessinés ici ? (le moteur n'assemble alors pas les siens) */
     dessine: (type, v) => (CATALOG[type]?.quartier === 'centre' ? v <= 2 && CATALOG[type].epoque === 'moderne' && villes.length > 0 && villes.every(x => IDS.has(idVille(x.nom))) : !!modeleDe({ type, variant: v })), station: (it) => !!tour(it)?.station, gare: (it) => !!tour(it)?.gare,
@@ -315,7 +319,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       if (q?.cle === cle) { q.it = it; continue; }
       if (!neuve && assembles > 0) { sale = true; continue; } // (en cours de partie : un nouveau dessin par image, pour ne pas figer ; au chargement, tous d'un coup)
       if (q) retirer(q.p);
-      const nT = types.size; let p = poserQuartier(id, it); if (types.size > nT) assembles++; if (seTourner(it, p.t)) { retirer(p); p = poserQuartier(id, it); } quartiers.set(i, { cle: cleDe(), p, it, fumees: p.fumees }); if (usures.has(i) || it.eteint || it.sec || it.blanc) teinter(p, usures.get(i) || 0, it); if (e.time - it.born < POUSSE) { pousses.set(p, it.born); pousser(p, 0.02); }
+      const nT = types.size; let p = poserQuartier(id, it); if (types.size > nT) assembles++; if (seTourner(it, p.t)) { retirer(p); p = poserQuartier(id, it); } quartiers.set(i, { cle: cleDe(), p, it, fumees: p.fumees }); for (const o of p.anim) o.userData.c = i; if (usures.has(i) || it.eteint || it.sec || it.blanc) teinter(p, usures.get(i) || 0, it); if (e.time - it.born < POUSSE) { pousses.set(p, it.born); pousser(p, 0.02); }
     }
     for (const [i, q] of quartiers) if (!vus.has(i)) { retirer(q.p); quartiers.delete(i); }
     if (mer.size !== casesMer.size || [...mer].some(c => !casesMer.has(c))) { for (const c of casesMer) c.mer = false; casesMer = mer; for (const c of mer) c.mer = true; rivage = true; } // (la mer entre dans ces cases : le terrain est à refaire, seulement quand on en pose ou en retire une)
@@ -465,7 +469,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       // les objets mobiles et les pièces animées, petits : seulement de près (comme la nature)
       const C = e.camera.position, pres = (o, d) => { o.visible = (o.position.x - C.x) ** 2 + (o.position.y - C.y) ** 2 + (o.position.z - C.z) ** 2 < d * d; };
       for (const b of bateaux) pres(b.o, LOIN_MOBILES); for (const b of bouchons) pres(b.o, LOIN_MOBILES);
-      for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
+      for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') if (o.name === 'avion' && e.modeles.partis?.has(o.userData.c)) o.visible = false; else pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
       for (const f of sauts) {
         const u = (t * 0.55 + f.ph) % 2.6;
         f.o.visible = u < 1;
