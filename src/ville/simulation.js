@@ -817,7 +817,7 @@ export function ligne(m, ile) {
  *  [{ id, ok, x : où il en est, but : ce qu'il faut, grave : il finira à l'abandon }] : la règle de moisIle elle-même, que la fiche affiche. */
 export function conditions(ile, q, t = ile._t, r = ile.ratio) {
   const T = TYPES[q.type], n = q.niveau, L = [], C = (id, ok, x, but, grave = false) => L.push({ id, ok, x, but, grave: !ok && grave });
-  if (T.merveille || T.sauvage) return L; const noir = ile.rayons != null && q.etat !== 'friche'; // (option « vie » : seuls les quartiers coupés manquent de courant)
+  if (T.merveille || T.sauvage || q.partie) return L; const noir = ile.rayons != null && q.etat !== 'friche'; // (option « vie » : seuls les quartiers coupés manquent de courant)
   if (q.type === 'centre') { const but = q.rang ? St.STADES[ile.stade]?.pop : [0, 2500, 8000][n]; if (but != null) C('etape', q.rang ? ile.pop >= but : ile.pop > but, ile.pop, but); return L; }
   C('route', t.serv.has(q.c), 0, 0, true); if (q.inonde) C('mer', false, 0, 0); if (!T.croit) { if (q.eteint) C('elec', false, r.elec, 1); return L; }
   const haut = n >= 3 || q.etat === 'friche', habitat = T.genre === 'habitat', plein = haut ? 0.6 : 1, cadre = haut ? -14 : habitat && n >= 2 ? 2 : -6, joie = haut ? 30 : habitat ? 40 + 12 * n : 35 + 10 * n;
@@ -900,7 +900,7 @@ function moisIle(m, ile) {
     if (grandit) { if (++q.bon >= 2 && alea(m) < 0.5) { Vie.rajeunir(q); q.niveau++; q.bon = 0; q.etat = 'chantier'; q.mois = 1; q.apres = 'actif'; } } else q.bon = 0;
     if (q.type !== 'centre' && alea(m) < 0.003 * (ile.pop < 3000 ? 0.3 : 1) / (1 + (recu.securite || 0))) { q.etat = 'ruine'; m.evenements.push({ type: 'incendie', ile: ile.id, c: q.c }); noter(m, `Incendie : ${Tq.nom} en ruine${recu.securite ? '' : ' (aucune caserne à proximité)'}`, 'mal', ile.id); }
     const risque = t.V.get(q).voisinage.risque?.[0] || 0;
-    if (risque && q.etat === 'actif' && alea(m) < 0.002 * risque / (1 + (recu.securite || 0))) { q.etat = 'ruine'; m.evenements.push({ type: 'accident', ile: ile.id, c: q.c }); ile.bonheur -= 8; noter(m, `Accident industriel : ${Tq.nom} détruit`, 'mal', ile.id); }
+    if (risque && q.etat === 'actif' && alea(m) < 0.002 * risque / (1 + (recu.securite || 0))) { q.etat = 'ruine'; m.evenements.push({ type: 'accident', ile: ile.id, c: q.c }); ile.bonheur = Math.max(0, ile.bonheur - 8); noter(m, `Accident industriel : ${Tq.nom} détruit`, 'mal', ile.id); }
   }
   Sec.secourir(m, ile, (texte, genre, i) => noter(m, texte, genre, i)); // (incendies et accidents)
   changer(m); calculer(m, ile); // (l'IA décide sur l'état de fin de mois)

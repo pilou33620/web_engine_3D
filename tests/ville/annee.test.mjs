@@ -50,4 +50,8 @@ function ville(types, monde = {}) {
   const m = S.creerMonde(carte, 0, 5, { vie: true, stades: true }), j = m.iles[0]; for (let k = 0; k < 40; k++) S.avancer(m); assert.equal(j.annees.length, 3); assert.equal(S.sauver(S.charger(S.sauver(m), carte)), S.sauver(m)); assert.ok(m.iles.some(i => i.poisson < 1), 'les IA pêchent');
   const n = S.creerMonde(carte, 0, 5, {}); for (let k = 0; k < 14; k++) S.avancer(n); assert.ok(!n.iles[0].annees && !n.iles[0].debutAn && n.iles.every(i => i.poisson == null));
 }
+{ // une mine démolie dans l'année : le journal la juge encore (il se souvient de ce qu'elle sortait), et un relevé d'avant cette règle ne bloque pas le mois
+  const { m, j, q } = ville(['residentiel', 'industrie', 'mine']), x = q('mine'); Object.assign(x, { res: 'fer', reste: 60, garde: 0 }); j.routes = C.filter(k => k.sol && k.ile === 0 && !j.quartiers.some(q => q.c === k.i)).map(k => k.i); S.changer(m); S.calculer(m, j); const A = An.releve(m, j); assert.equal(S.demolir(m, j, x.c), '');
+  const lu = (R) => An.juger(m, j, An.decisions(R, j)).find(d => d.type === 'mine'); assert.ok(lu(A).argent < 0, 'elle rapportait'); delete A.quartiers.find(q => q.type === 'mine').res; assert.equal(lu(A), undefined);
+}
 console.log('pêche, sécheresse, caractère, espace, journal : ok');

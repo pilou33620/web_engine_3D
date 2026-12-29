@@ -63,6 +63,7 @@ export class Prevoyance {
     if (!L.length) return null; const m = new THREE.InstancedMesh(this.geos[nom] ||= FAIRE[nom](), this.mat, L.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = nom !== 'gerbe'; L.forEach(([x, y, z, a, s = 1], i) => { O.position.set(x, y, z); O.rotation.set(0, a, 0); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); if (teinte) m.setColorAt(i, C.setHex(teinte(i))); }); this.group.add(m); return m;
   }
   set(etat = {}) {
+    this.etat = etat; this.rues = this.e.roads?.traces;
     const E = Object.fromEntries(CLES.map(k => [k, etat[k] || []])), vu = JSON.stringify(E); if (vu === this.vu) return; this.vu = vu; const G = this.e.grid; for (const o of [...this.group.children]) { this.group.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); }
     this.eau = this.flots = this.ecume = this.convoi = null; if (!G) return; const B = this.e.buildings, rng = makeRng('prevoyance'), K = (L) => L.map(i => G.cells[i]).filter(Boolean), angle = (c, k) => this.e.littoral.angle(c, k); this.mat = B.bodyMat.userData.plain || B.bodyMat;
     const cote = (c, k, d) => { const a = angle(c, k); return [c.x + Math.cos(a) * d, c.h + 0.02, c.z + Math.sin(a) * d, -a]; }, coin = (c, k, d) => { const a = k * PI3 + PI3 / 2; return [c.x + Math.cos(a) * d, c.h + 0.022, c.z + Math.sin(a) * d, PI / 2 - a]; };
@@ -92,6 +93,7 @@ export class Prevoyance {
     this.update(0, this.e.time || 0);
   }
   update(dt, t) {
+    if (this.etat && this.rues !== this.e.roads?.traces) { this.vu = ''; this.set(this.etat); return; } // (rues redessinées : les levées s'ouvrent pour elles, le convoi les suit)
     if (!(this.group.visible = this.group.children.length > 0 && (!this.e.rig || this.e.rig.dist < 90))) return; if (this.eau) this.eau.position.y = 0.004 + Math.sin(t * 0.8) * 0.002;
     for (const [L, m, s] of this.flots || []) { L.forEach(([x, y, z, a], i) => { O.position.set(x + Math.cos(t * 0.11 + i * 2) * 0.05, y + Math.sin(t * 1.2 + i) * 0.003, z + Math.sin(t * 0.13 + i * 3) * 0.05); O.rotation.set(Math.sin(t + i) * 0.06, a + t * 0.05, Math.cos(t * 0.9 + i) * 0.06); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.instanceMatrix.needsUpdate = true; }
     if (this.ecume) { const { T, m } = this.ecume; T.forEach(([x, y, z, a, , p], i) => { const u = (t * 0.55 + p) % 1, h = Math.sin(Math.min(1, u * 1.6) * PI); O.position.set(x, y - 0.03 + h * 0.03, z); O.rotation.set(0, a, 0); O.scale.set(1 + u * 1.4, Math.max(0.001, h * (1.7 + 0.7 * Math.sin(p * 3))), 1.3 + u * 1.2); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.instanceMatrix.needsUpdate = true; }
