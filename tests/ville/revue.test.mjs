@@ -75,4 +75,8 @@ function ville(types, plus = {}) {
 { // les machines à vagues : jamais au fond d'une baie
   let baies = 0; for (const n of [0, 1, 8]) { const m = S.creerMonde(carte, n, 3, { vie: true }), j = m.iles[n]; j.tresor = 1e6; for (const c of C) if (S.auLarge(m, j, c.i) && c.v.filter(i => C[i].mer).length < 3) { baies++; assert.match(S.peutConstruire(m, j, 'vagues', c.i), /./); } } assert.ok(baies);
 }
+{ // un blocus ferme le port aux ventes, comme la tempête
+  const { m, j } = ville(['port', 'industrie', 'industrie'], { militaire: true, vie: false }), ventes = () => { m.mois--; m.alea = 5; S.avancer(m); return j.finances.ventes; }, copie = S.sauver(m), libre = ventes(); assert.ok(libre > 0);
+  const n = S.charger(copie, carte), i = n.iles[0]; n.missions.push({ id: 'b', camp: 1, type: 'blocus', cible: 0, unites: [], de: 0, vers: i.quartiers[1].c, phase: 'combat', tenu: true, t: 0, ecoule: 0, duree: { aller: 0, combat: 9, retour: 1 } }); assert.ok(S.coupee(n, i)); n.mois--; n.alea = 5; S.avancer(n); assert.ok(i.finances.ventes < libre, `${i.finances.ventes} ${libre}`);
+}
 console.log('revue des règles : ok');
