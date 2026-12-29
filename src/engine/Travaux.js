@@ -37,13 +37,13 @@ export class Travaux {
   /** Le dessin nom sur chacune des branches L, courbé le long de la rue. */
   long(nom, faire, L, mat = this.mat) {
     const G = this.geos[nom] ||= faire(), pos = G.attributes.position, nor = G.attributes.normal, m = new THREE.Mesh(mergeGeometries(L.map(b => {
-      const g = G.clone(), P = g.attributes.position, N = g.attributes.normal;
-      for (let i = 0; i < P.count; i++) { const x = pos.getX(i), q = b.axe.at(pos.getZ(i)); P.setXYZ(i, q.x + q.tz * x, q.y + Y + pos.getY(i), q.z - q.tx * x); if (N) { const u = nor.getX(i), w = nor.getZ(i); N.setXYZ(i, q.tz * u + q.tx * w, nor.getY(i), q.tz * w - q.tx * u); } } return g;
+      const e = Math.min(1, b.axe.demi / 0.06), g = G.clone(), P = g.attributes.position, N = g.attributes.normal;
+      for (let i = 0; i < P.count; i++) { const x = pos.getX(i) * e, q = b.axe.at(pos.getZ(i)); P.setXYZ(i, q.x + q.tz * x, q.y + Y + pos.getY(i), q.z - q.tx * x); if (N) { const u = nor.getX(i), w = nor.getZ(i); N.setXYZ(i, q.tz * u + q.tx * w, nor.getY(i), q.tz * w - q.tx * u); } } return g;
     })), mat); m.castShadow = m.receiveShadow = mat === this.mat && nom !== 'trous'; this.group.add(m); return m;
   }
   engins(nom, faire, n) { const m = new THREE.InstancedMesh(this.geos[nom] ||= faire(), this.mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); return m; }
   /** Pose O sur la branche b, à (x, z) de son milieu. */
-  sur(b, x = 0, z = 0, ry = 0) { const q = b.axe.at(z); O.position.set(q.x + q.tz * x, q.y + Y, q.z - q.tx * x); O.rotation.set(0, Math.atan2(q.tx, q.tz) + ry, 0); O.updateMatrix(); return O.matrix; }
+  sur(b, x = 0, z = 0, ry = 0) { const q = b.axe.at(z); x *= Math.min(1, b.axe.demi / 0.06); O.position.set(q.x + q.tz * x, q.y + Y, q.z - q.tx * x); O.rotation.set(0, Math.atan2(q.tx, q.tz) + ry, 0); O.updateMatrix(); return O.matrix; }
   set(quoi = {}) {
     const vu = JSON.stringify([quoi.usees, quoi.chantiers]); if (vu === this.vu) return; this.vu = vu; this.quoi = quoi; this.poser();
   }

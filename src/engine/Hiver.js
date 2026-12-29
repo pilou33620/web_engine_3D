@@ -39,8 +39,8 @@ export class Hiver {
   update(dt, t) {
     if (!(this.group.visible = this.group.children.length > 0 && (!this.e.rig || this.e.rig.dist < 90)) || !this.engins) return; const { P, m, f } = this.engins, R = this.e.roads; if (this.traces !== R.traces) { this.traces = R.traces; for (const b of P) b.axe = null; }
     P.forEach((b, n) => { // (d'une rue à la voisine, sur la voie de droite ; au bout, demi-tour)
-      const s = (t * 0.09 + b.p) % 2, va = s < 1, A = b.axe ||= axeVers(R, b.c, b.v), { x, y, z, tx, tz } = A.at((va ? s : 2 - s) * (A.L - 1)), k = va ? 1 : -1; // (− 1 : le bout droit ajouté par axeVers)
-      O.position.set(x - tz * 0.06 * k, y + 0.034, z + tx * 0.06 * k); O.rotation.set(0, Math.atan2(tx * k, tz * k), 0); O.scale.setScalar(1); O.updateMatrix(); m.setMatrixAt(n, O.matrix); O.scale.setScalar((t * 2 + n * 0.37) % 1 < 0.55 ? 1 : 0.001); O.updateMatrix(); f.setMatrixAt(n, O.matrix);
+      const s = (t * 0.09 + b.p) % 2, va = s < 1, A = b.axe ||= axeVers(R, b.c, b.v), { x, y, z, tx, tz } = A.at((va ? s : 2 - s) * (A.L - 1)), k = va ? 1 : -1, file = A.demi < 0.06 ? A.demi / 2 : 0.06; // (− 1 : le bout droit ajouté par axeVers)
+      O.position.set(x - tz * file * k, y + 0.034, z + tx * file * k); O.rotation.set(0, Math.atan2(tx * k, tz * k), 0); O.scale.setScalar(1); O.updateMatrix(); m.setMatrixAt(n, O.matrix); O.scale.setScalar((t * 2 + n * 0.37) % 1 < 0.55 ? 1 : 0.001); O.updateMatrix(); f.setMatrixAt(n, O.matrix);
     });
     m.instanceMatrix.needsUpdate = f.instanceMatrix.needsUpdate = true;
   }
