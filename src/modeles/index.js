@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CATALOG, axeDuPont, terne, quartierVoisin } from '../engine/Buildings.js';
 import { mursAveugles } from './murs.js';
+import { toitsPlats } from './toits.js';
 import { hexDistance } from '../engine/hex.js';
 import { makeRng } from '../engine/noise.js';
 import { ombrager } from '../engine/ombrage.js';
@@ -88,6 +89,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   const etapeDe = (it) => CATALOG[it.type].quartier === 'centre' && villes.find(v => v.cell === it.cell)?.etape || 0; // (la ville grandit, 1 à 7 ; 0 : entière)
   const TOURS = { 0.706: ruesAnneau(0.706), 0.765: ruesAnneau(0.765) }, centre = (type) => villes.length > 0 && CATALOG[type].quartier === 'centre';
   const tour = (it) => { const id = modeleDe(it), f = id && cat.builders[id], t = it.cell && quartiers.get(it.cell.i)?.p.t; return id ? { r: f.anneau ? 0.706 : 0.765, station: f.station, bus: f.bus, gare: f.gare, ronde: !t?.arc && t?.ronde, fin: t?.fin } : null; };
+  const vitre = (b) => b.material === B.winMat || b.material === B.neonMat || b.material.transparent || /Verre|Fenetre/.test(b.material.name);
   e.modeles = {
     modeleDe, ...creerVoies(tour), monde,
     /** Tout est-il dessiné ? (en cours de partie, le travail s'étale sur plusieurs images) */
@@ -99,7 +101,9 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     /** Le quartier de la case n'a plus de courant ou plus d'eau, ou en a de nouveau (it.eteint, it.sec), ou ses toits changent de couleur (it.blanc). */
     eteindre(cell) { const q = quartiers.get(cell.i); if (q) teinter(q.p, usures.get(cell.i) || 0, q.it); },
     /** Les n plus beaux murs aveugles du quartier de la case, pour y peindre : [{ x, y, z, a (l'angle de la façade), l, h }] ; cle change quand il est redessiné. Null : pas encore dessiné. */
-    murs(cell, n) { const q = quartiers.get(cell.i); return q ? { cle: q.p, L: mursAveugles(cell, q.p.parts, n, b => b.material === B.winMat || b.material === B.neonMat || b.material.transparent || /Verre|Fenetre/.test(b.material.name)) } : null; }, cleMurs: (cell) => quartiers.get(cell.i)?.p,
+    /** Les toits plats du quartier de la case, et leurs places libres (toits.js). Null : pas encore dessiné. */
+    toits(cell) { const q = quartiers.get(cell.i); return q ? toitsPlats(cell, q.p.parts, vitre) : null; },
+    murs(cell, n) { const q = quartiers.get(cell.i); return q ? { cle: q.p, L: mursAveugles(cell, q.p.parts, n, vitre) } : null; }, cleMurs: (cell) => quartiers.get(cell.i)?.p,
     /** Tous les quartiers de ce type et de cette variante sont-ils dessinés ici ? (le moteur n'assemble alors pas les siens) */
     dessine: (type, v) => (CATALOG[type]?.quartier === 'centre' ? v <= 2 && CATALOG[type].epoque === 'moderne' && villes.length > 0 && villes.every(x => IDS.has(idVille(x.nom))) : !!modeleDe({ type, variant: v })), station: (it) => !!tour(it)?.station, gare: (it) => !!tour(it)?.gare,
     rotation: (type) => (DROITS.test(type) || centre(type) || (CATALOG[type].merveille && CATALOG[type].rule !== 'coast') ? 0 : null),

@@ -209,6 +209,8 @@ au milieu ; elle se resserre vers une rue simple. `ville.cyclable(cell, oui)` y 
 
 Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
 `e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R au bord de la case).
+`e.carrefours.set(cases)` (`Carrefours.js` : des feux à chaque entrée du carrefour, où les voitures s'arrêtent en file), `e.avions.set([[iA, iB, { genre, piste }]])` (`Avions.js` : un avion par vol,
+qui se pose en B s'il y a une piste), `e.toits.set([[case, 'potager' | 'terrasse']])` (`ToitsVivants.js`, sur les toits plats que trouve `e.modeles.toits(cell)`).
 La ville la nuit et la nature : `e.nocturne.set(cases)` (`Nocturne.js` : enseignes, guirlandes et tables autour de la place ; allumées, avec des passants, la nuit seulement),
 `e.especes.set([{ espece, c }])` (`Especes.js` : loutre, cigogne, dauphin, aigle ou lynx sur la case c).
 
