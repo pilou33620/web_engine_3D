@@ -205,7 +205,7 @@ La chaussée passe par le milieu des cases (`src/engine/Avenues.js`, d'après la
 passe (`e.trams`), une rue plus étroite ailleurs, ronds-points, ponts, rampes, une rue vers chaque quartier voisin. Un train sur les mêmes cases roule de
 l'autre côté ; là où il croise une route, un passage à niveau (`e.roads.passages`) arrête voitures et trams. Rien à appeler quand une ligne change : les
 routes se redessinent à l'image suivante. Une case élargie par le jeu (`ville.avenue(cell, oui)`, soit `cell.avenue`) devient une avenue sans tram, des arbres
-au milieu ; elle se resserre vers une rue simple. `node tests/avenues.mjs`.
+au milieu ; elle se resserre vers une rue simple. `ville.cyclable(cell, oui)` y ajoute une piste cyclable de chaque côté, ses vélos garés et ses cyclistes. `node tests/avenues.mjs`.
 
 Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
 `e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R au bord de la case).
