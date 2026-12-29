@@ -243,6 +243,13 @@ export function trottoirs(roads) {
   return out;
 }
 
+/** Le milieu de la chaussée, du milieu de la case de route c jusque dans sa voisine v : { L, at(d) → x, z, y, tx, tz } (Travaux). */
+export function axeVers(roads, c, v) {
+  const demi = (o, k) => { const S = roads.traces.get(o); if (!S) return null; const i = S.axe ? S.axe.indexOf(k) : -1; if (i < 0) return S.sorties?.get(k)?.P; const M = S.main.P; return (i ? retour(M) : M).slice(0, (M.length >> 1) + 1); }; // (du bord vers le milieu)
+  const A = demi(c, cote(c, v)), B = v.road && demi(v, cote(v, c)), P = A ? retour(A) : [[c.x, c.z, c.h], [(c.x + v.x) / 2, (c.z + v.z) / 2, c.h]]; if (B) P.push(...B.slice(1));
+  const a = P.at(-2), b = P.at(-1), l = long(a, b) || 1; P.push([b[0] + (b[0] - a[0]) / l, b[1] + (b[1] - a[1]) / l, b[2]]); return polyligne(P); // (vers un quartier, sa rue continue tout droit)
+}
+
 /** Le chemin d'une voiture dans la case de route c, de sa voisine a (null : elle part de là) à sa voisine b, dans la file de droite : { P : [x, z, y]…, s, L }. */
 export function trajet(roads, c, a, b) {
   const S = roads.traces.get(c); if (!S) return null; const ka = a ? cote(c, a) : -1, kb = cote(c, b), cle = ka + ',' + kb; if (S.cache.has(cle)) return S.cache.get(cle);
