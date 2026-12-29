@@ -23,6 +23,9 @@ import { Especes } from '../engine/Especes.js';
 import { Littoral } from '../engine/Littoral.js';
 import { Hiver } from '../engine/Hiver.js';
 import { Reseaux } from '../engine/Reseaux.js';
+import { Gisements } from '../engine/Gisements.js';
+import { Houlomoteur } from '../engine/Houlomoteur.js';
+import { Travaux } from '../engine/Travaux.js';
 import { Ambiances } from '../engine/Ambiances.js';
 import { Horizon } from '../engine/Horizon.js';
 import { Ambient } from '../engine/Ambient.js';
@@ -66,7 +69,7 @@ e.vehicles = e.add(new Vehicles(e, e.buildings.bodyMat, e.buildings.winMat));
 e.particles = e.add(new Particles(e));
 e.catastrophes = e.add(new Catastrophes(e)); // éruption, tornade, vague (les jeux les déclenchent)
 e.secours = e.add(new Secours(e)); // hélicoptère, sirène, feux de forêt
-e.nocturne = e.add(new Nocturne(e)); e.ambiances = e.add(new Ambiances(e)); e.especes = e.add(new Especes(e)); e.littoral = e.add(new Littoral(e)); e.hiver = e.add(new Hiver(e)); e.reseaux = e.add(new Reseaux(e)); // quartiers ouverts la nuit, animaux revenus
+e.nocturne = e.add(new Nocturne(e)); e.ambiances = e.add(new Ambiances(e)); e.especes = e.add(new Especes(e)); e.littoral = e.add(new Littoral(e)); e.hiver = e.add(new Hiver(e)); e.gisements = e.add(new Gisements(e)); e.houlomoteur = e.add(new Houlomoteur(e)); e.travaux = e.add(new Travaux(e)); e.reseaux = e.add(new Reseaux(e)); // quartiers ouverts la nuit, animaux revenus
 e.clouds = e.add(new Clouds(e));
 e.props = new THREE.Group(); e.scene.add(e.props);
 e.labels = e.add(new Labels(e, $('#tags')));
