@@ -60,6 +60,6 @@ const rien = () => {}, elec = (j, q) => j._t.V.get(q).prod.elec || 0;
 { // sans l'option : rien de tout cela ; avec, une partie d'avant l'adopte, et une sauvegarde se recharge à l'identique
   const { m, j } = ville(['energie'], 0, false); assert.ok(!m.sousSol); assert.equal(S.peutConstruire(m, j, 'solaire', j.routes[0]), 'Inconnu'); assert.ok(S.choixSpecialites(m, j, j.quartiers[1].c).some(x => x.s.id === 'thermique') && !S.choixSpecialites(m, j, j.quartiers[1].c).some(x => x.s.id === 'supra'));
   const n = S.charger(S.sauver(m), carte, { vie: true }); assert.ok(Object.keys(n.sousSol).length > 40 && Object.keys(n.sousSol).every(c => !S.quartierEn(n, +c)?.q)); const p = S.creerMonde(carte, null, 5, { vie: true, stades: true }); for (let k = 0; k < 90; k++) S.avancer(p); assert.equal(S.sauver(S.charger(S.sauver(p), carte)), S.sauver(p));
-  const types = new Set(p.iles.flatMap(i => i.quartiers.map(q => q.type))); assert.ok(['thermique', 'mine', 'vagues', 'geothermie'].every(t => types.has(t)), 'les îles ont toutes les sortes de centrales, et des mines');
+  const types = new Set(p.iles.flatMap(i => i.quartiers.map(q => q.type))); assert.ok(['thermique', 'mine', 'vagues', 'geothermie'].every(t => types.has(t)), 'les îles ont toutes les sortes de centrales, et des mines'); assert.ok(p.iles.flatMap(i => i.quartiers).filter(q => q.type === 'vagues').every(q => carte.cases[q.c].v.filter(v => carte.cases[v].mer).length >= 3), 'les machines à vagues en mer ouverte');
 }
 console.log('mines, électricité, vagues, rues en travaux, métiers : ok');
