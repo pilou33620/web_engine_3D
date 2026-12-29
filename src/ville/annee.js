@@ -18,7 +18,7 @@ import { MARQUES } from './historique.js';
 import { calculer, changer, charger, attendu, sauver } from './simulation.js';
 
 export const ANNEE = { pages: 20, faits: 6, decisions: 30, seuil: 0.5 };
-const GARDE = ['type', 'c', 'niveau', 'etat', 'specs', 'arret', 'nuit', 'relais', 'bateaux', 'usine', 'digue', 'sureleve', 'caractere', 'inonde', 'blanc', 'robots', 'mine', 'rats', 'boucle'];
+const GARDE = ['type', 'c', 'niveau', 'etat', 'specs', 'arret', 'nuit', 'relais', 'bateaux', 'usine', 'digue', 'sureleve', 'caractere', 'inonde', 'blanc', 'robots', 'mine', 'rats', 'boucle', 'rabais', 'moderne'];
 /** Ce qu'on retient de la ville au 1er janvier. */
 export const releve = (m, ile) => JSON.parse(JSON.stringify({ mois: m.mois, pop: ile.pop, bonheur: ile.bonheur, tresor: ile.tresor, taux: ile.taux, budget: ile.budget, stade: ile.stade, lois: ile.lois, techs: ile.techs, especes: ile.especes || [], trains: ile.trains.length,
   suites: (ile.suites || []).map(s => s.id), pietonnes: ile.pietonnes || [], filets: ile.filets, merveilles: (m.merveilles || []).filter(x => x.ile === ile.id).map(x => x.type), quartiers: ile.quartiers.map(q => Object.fromEntries(GARDE.filter(k => q[k] != null).map(k => [k, q[k]]))) }));
@@ -34,6 +34,7 @@ export function decisions(A, ile) {
     for (const s of q.specs || []) if (!(a.specs || []).includes(s)) dire('✨', `${nom} : ajouter « ${specialite(q.type, s)?.nom || s} »`, i => { en(i, q.c).specs = q.specs.filter(x => x !== s); }, q.c, q.type);
     if (q.nuit && !a.nuit) dire('🌃', `${nom} : l’ouvrir la nuit`, i => { delete en(i, q.c).nuit; }, q.c, q.type);
     if (q.robots && !a.robots) dire('🤖', `${nom} : la confier aux robots`, i => { delete en(i, q.c).robots; }, q.c, q.type);
+    if (q.rabais && !a.rabais) dire('💶', 'Baisser les impôts d’une usine qui voulait partir', i => { delete en(i, q.c).rabais; }, q.c, q.type); if (q.moderne && !a.moderne) dire('🏭', 'Moderniser une usine avec elle', i => { delete en(i, q.c).moderne; }, q.c, q.type);
     if (q.mine && !a.mine) dire('🌊', 'Ouvrir une mine sous la mer', i => { delete en(i, q.c).mine; }, q.c, 'port');
     if (q.boucle && !a.boucle && boucleDe(q)) dire(BOUCLES[boucleDe(q)].icone, `${nom} : ${BOUCLES[boucleDe(q)].nom.toLowerCase()}`, i => { delete en(i, q.c).boucle; }, q.c, q.type);
     if ((q.bateaux || 0) !== (a.bateaux || 0)) dire('🎣', `La pêche : passer de ${a.bateaux || 0} à ${q.bateaux || 0} bateaux`, i => { en(i, q.c).bateaux = a.bateaux || 0; }, q.c, 'port');
