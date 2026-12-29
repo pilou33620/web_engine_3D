@@ -84,7 +84,7 @@ export { FROID, DENEIGER, gele, equipes as equipesNeige } from './froid.js';
 export { SMOG, FREINS } from './smog.js';
 export { BOUCLE, BOUCLES, boucleDe, servis as servisBoucle, refus as refusBoucle, tuyaux } from './boucles.js';
 export { COURSE, EFFORTS, DECOUVERTES, course as courseScience, profite as profiteDecouverte, refusLicence, recette as recetteLicences } from './decouvertes.js';
-export { COURANT, CENTRALES, estCentrale, houle, posteProche, coutLigne, auLarge, lignesElec, deplacee as centraleAPart } from './centrales.js';
+export { COURANT, CENTRALES, estCentrale, houle, posteProche, coutLigne, auLarge, lignesElec, choixElec, deplacee as centraleAPart } from './centrales.js';
 export { GISEMENT, MATIERES, gisementEn, prixMetal, tendanceMetal, enMarche as mineTourne, extraction, moisRestants, vente as venteMine, besoinsMines, stock as stockMine, compteMines, refusFonderie, refusFin, surcout as surcoutSpec } from './gisements.js';
 export { VOIRIE, EQUIPES, voirie, usee as rueUsee, enTravaux, chantiersMax, coutRue, ruesUsees, refusRue } from './chantiers.js';
 export { METIERS, FORMATION, effectifs, promotion } from './metiers.js';
@@ -427,7 +427,7 @@ export function specialiser(m, ile, c, id) {
 export function despecialiser(m, ile, c, id) { const q = ile.quartiers.find(x => x.c === c); if (!q?.specs.includes(id)) return 'Absente'; q.specs = q.specs.filter(x => x !== id); calculer(m, ile); return ''; }
 export function demolir(m, ile, c) {
   const k = ile.quartiers.findIndex(x => x.c === c);
-  if (k === 0) return 'On ne démolit pas le centre-ville'; if (TYPES[ile.quartiers[k]?.type]?.sauvage) return 'La mer a repris ce terrain';
+  if (k === 0) return 'On ne démolit pas le centre-ville'; if (TYPES[ile.quartiers[k]?.type]?.sauvage) return ile.quartiers[k].type === 'lac' ? 'On garde le lac' : 'La mer a repris ce terrain';
   if (k < 0 && ile.armee && Mil.retirerDefense(ile, c)) { changer(m); calculer(m, ile); return ''; } // militaire (une défense)
   if (k > 0) { Env.polluerSol(m, ile.quartiers.splice(k, 1)[0]); ile.trains = ile.trains.filter(l => l.a !== c && l.b !== c); } else if (ile.routes.includes(c)) { ile.routes = ile.routes.filter(x => x !== c); ile.avenues = Tr.avenues(ile); } else return 'Rien à démolir'; // (une gare démolie : ses lignes ferment)
   changer(m); calculer(m, ile); return '';
