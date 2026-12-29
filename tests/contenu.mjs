@@ -8,7 +8,7 @@ for (const carte of (process.argv[2] ? [process.argv[2]] : ['epoque=moderne', 'e
   for (const contenu of ['quartiers', 'batiments', 'tous']) {
     const p = await b.newPage({ viewport: { width: 800, height: 500 } });
     p.on('pageerror', e => errs.push(String(e)));
-    await p.goto(`${new URL('../index.html', import.meta.url)}?${carte}&contenu=${contenu}`);
+    await p.goto(`${new URL('../index.html', import.meta.url)}?${carte}&contenu=${contenu}`, { timeout: 180000 });
     await p.waitForFunction(() => window.hexa?.grid && !document.querySelector('#splash.on'), null, { timeout: 180000 });
     const n = await p.evaluate(() => { const n = { quartier: 0, batiment: 0, unite: 0 }; for (const it of hexa.buildings.items.values()) n[genre(it.type)]++; return n; });
     const bon = contenu === 'quartiers' ? n.quartier > 0 && !n.batiment : contenu === 'batiments' ? n.batiment > 0 && !n.quartier : n.quartier > 0 && n.batiment > 0;

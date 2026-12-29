@@ -11,6 +11,12 @@ import * as Choix from '../../src/ville/choix.js';
 import * as Tr from '../../src/ville/transports.js';
 import * as Rue from '../../src/ville/chantiers.js';
 import * as Env from '../../src/ville/environnement.js';
+import * as Mil from '../../src/ville/militaire.js';
+import { revenuNet } from '../../src/ville/ia/dirigeants.js';
+import { notesCases } from '../../src/ville/ia/urbaniste.js';
+
+import { TYPES } from '../../src/ville/donnees.js';
+import { specialitesDe } from '../../src/ville/specialites.js';
 const grid = carteArchipel(), fl = new Set(grid.chains.flat()), carte = S.carteDepuisGrille(grid, ILES, c => fl.has(c.i)), C = carte.cases, rien = () => {};
 /** Une ville posée à la main autour du centre ; tout le reste de l'île est en routes. */
 function ville(types, plus = {}) {
@@ -46,5 +52,27 @@ function ville(types, plus = {}) {
 }
 { // un quartier au voisinage invivable ne rouvre pas tant que le voisinage n'a pas changé
   const { m, j, q } = ville(['residentiel', ...Array(5).fill(['dechets', { niveau: 3 }]), ['energie', { niveau: 3 }], ['aqueduc', { niveau: 3 }]]), x = q('residentiel'), vu = []; for (let k = 0; k < 14; k++) { j.bonheur = 60; j.tresor = 1e6; S.avancer(m); vu.push(x.etat[0]); } assert.match(vu.join(''), /^a+f+$/);
+}
+{ // une matière première qui manque se voit au bilan : elle s'achète
+  const sp = Object.keys(TYPES).flatMap(t => specialitesDe(t).map(s => [t, s])).find(([, s]) => s.effets?.besoin?.chimie), { j } = ville([[sp[0], { specs: [sp[1].id] }], 'residentiel'], { vie: false }); assert.equal(j.bilan.chimie.prod, 0); assert.ok(j.bilan.chimie.solde < 0);
+}
+{ // l'ennemi tient le quartier : on ne le rase ni ne l'agrandit ; en ruine, il ne paie plus
+  const { m, j, q } = ville(['industrie', 'residentiel', 'energie'], { militaire: true }), x = q('industrie'); x.occupe = { par: 1 }; for (const r of [S.demolir(m, j, x.c), S.ameliorer(m, j, x.c)]) assert.match(r, /ennemi/); assert.ok(S.choixSpecialites(m, j, x.c).every(s => s.raison));
+}
+{ // les îles voisines : pas de logements où l'on vit trop mal ; le tribut compte dans leurs prévisions
+  const libre = (L) => { const { m, j, q } = ville(['residentiel', ...L]), c = q('residentiel').c; j.quartiers.splice(1, 1); j.routes = j.routes.filter(r => S.dist(C[r], C[c]) > 2); S.changer(m); S.calculer(m, j); return notesCases(m, j, 'residentiel').some(x => x.c === c); }; assert.ok(libre([])); assert.ok(!libre([...Array(5).fill(['dechets', { niveau: 3 }]), ['energie', { niveau: 3 }], ['aqueduc', { niveau: 3 }]]));
+  assert.equal(revenuNet({ finances: { impots: 100 }, tributAvant: -30 }), 70); assert.equal(revenuNet({ finances: { impots: 100, tribut: -20 }, tributAvant: -30 }), 80);
+}
+{ // la conquête : il faut des troupes debout pour tenir le quartier, et le premier arrivé le garde
+  const { m, j } = ville(['militaire', 'port'], { militaire: true }), B = m.iles[1], but = B.quartiers.push({ type: 'commerce', c: C[B.quartiers[0].c].v.find(n => C[n].sol && C[n].ile === 1), niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }) && B.quartiers.at(-1); S.changer(m); S.calculer(m, B); assert.equal(S.declarerGuerre(m, j, 1), '');
+  let prises = 0; for (let g = 1; g < 60; g++) {
+    delete but.occupe; m.missions = []; m.alea = g * 7919; B.armee.defenses = [{ id: 'd', c: but.c, type: 'antiinfanterie', niveau: 1 }]; B.armee.unites = []; j.armee.unites = [['fantassin', 1], ['chasseur', 6]].map(([modele, n], k) => ({ id: 'u' + k, type: S.UNITES[modele].type, modele, n, ou: 'mission', mission: 'x' }));
+    const mission = () => m.missions.push({ id: 'x', camp: 0, type: 'conquete', cible: 1, unites: ['u0', 'u1'], de: j.quartiers[1].c, vers: but.c, phase: 'combat', t: 0, ecoule: -1, duree: { aller: 0, combat: 1, retour: 1 } }), mois = () => Mil.mois(m, { A: () => S.alea(m), N: rien, modRel: rien, relation: () => 0, calculer: rien, libre: () => false, caseDefense: () => null }); mission(); mois();
+    if (but.occupe) { prises++; assert.ok(j.armee.unites.some(u => u.type === 'infanterie'), `graine ${g}`); }
+    if (g === 1) { but.occupe = { par: 2 }; m.missions = []; j.armee.unites = [{ id: 'u0', type: 'infanterie', modele: 'fantassin', n: 90, ou: 'mission', mission: 'x' }]; mission(); mois(); assert.equal(but.occupe.par, 2); }
+  } assert.ok(prises > 5, `${prises} prises`);
+}
+{ // les machines à vagues : jamais au fond d'une baie
+  let baies = 0; for (const n of [0, 1, 8]) { const m = S.creerMonde(carte, n, 3, { vie: true }), j = m.iles[n]; j.tresor = 1e6; for (const c of C) if (S.auLarge(m, j, c.i) && c.v.filter(i => C[i].mer).length < 3) { baies++; assert.match(S.peutConstruire(m, j, 'vagues', c.i), /./); } } assert.ok(baies);
 }
 console.log('revue des règles : ok');
