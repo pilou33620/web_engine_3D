@@ -385,7 +385,7 @@ défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les import
 - `specialites.js` : `specialitesDe(base)`, `specialite(base, id)`, `nouvelleSpecialite(base, id, def)` — la liste des spécialités est celle du
   moteur : chacune y est déclarée **une seule fois, règles et dessin ensemble** (`src/engine/specialites/<famille>.js`, mode d'emploi :
   `src/engine/specialites/LISEZMOI.md`) ;
-- `simulation.js` : `creerMonde`, `calculer`, `moisIle`, `avancer`, `sauver` / `charger`, les actions (`construire`, `ameliorer`, `specialiser`…),
+- `simulation.js` : `creerMonde`, `calculer`, `moisIle`, `avancer` (et `moisParEtapes`, le même mois en morceaux, à étaler sur plusieurs images), `sauver` / `charger`, les actions (`construire`, `ameliorer`, `specialiser`…),
   l'IA, le commerce, les ferries, les trains ; il réexporte ce que le jeu appelle de `gestion.js` (budget, emprunts, `saison`, `soleil`,
   `lumiere`, effets de la météo, événements, `normaliser`, `DIFFICULTES`) et d'`environnement.js` (air, eau, sols : `ENV`, `REJETS`, `CO2`,
   `SOL`) ; `catastrophes.js` : éruption, raz-de-marée, crue, séisme, tornade ; `secours.js` (équipes, évacuation,

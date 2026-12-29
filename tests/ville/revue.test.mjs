@@ -79,4 +79,18 @@ function ville(types, plus = {}) {
   const { m, j } = ville(['port', 'industrie', 'industrie'], { militaire: true, vie: false }), ventes = () => { m.mois--; m.alea = 5; S.avancer(m); return j.finances.ventes; }, copie = S.sauver(m), libre = ventes(); assert.ok(libre > 0);
   const n = S.charger(copie, carte), i = n.iles[0]; n.missions.push({ id: 'b', camp: 1, type: 'blocus', cible: 0, unites: [], de: 0, vers: i.quartiers[1].c, phase: 'combat', tenu: true, t: 0, ecoule: 0, duree: { aller: 0, combat: 9, retour: 1 } }); assert.ok(S.coupee(n, i)); n.mois--; n.alea = 5; S.avancer(n); assert.ok(i.finances.ventes < libre, `${i.finances.ventes} ${libre}`);
 }
+{ // un quartier occupé par l'ennemi refuse tous les travaux, le même une fois libéré les accepte
+  const { m, j, q } = ville(['commerce', 'industrie', ['mine', { res: 'fer', reste: 50 }], 'residentiel', ['thermique', { niveau: 3 }]], { militaire: true }), occupe = (x, f) => { x.occupe = { par: 1 }; const r = f(); delete x.occupe; return r; }; j.techs.push('automatisation');
+  const cote = { type: 'commerce', c: carte.iles[0].cases.find(c => C[c].sol && C[c].cote && j.routes.includes(c)), niveau: 1, etat: 'actif', specs: [], bon: 0, malus: 0 }; j.routes = j.routes.filter(c => c !== cote.c); j.quartiers.push(cote); S.changer(m); S.calculer(m, j);
+  for (const [nom, x, f] of [['blanchir', q('residentiel'), S.blanchir], ['ouvrirNuit', q('commerce'), S.ouvrirNuit], ['robotiser', q('industrie'), S.robotiser], ['fondre', q('mine'), S.fondre], ['ouvrirBoucle', q('thermique'), S.ouvrirBoucle], ['surelever', cote, S.surelever]]) { assert.match(occupe(x, () => f(m, j, x.c)), /Occupé/, nom); assert.equal(f(m, j, x.c), '', nom); }
+  const mine = q('mine'); mine.vide = true; assert.match(occupe(mine, () => S.finirMine(m, j, mine.c, 'lac')), /Occupé/);
+}
+{ // la sauvegarde ne garde pas le voisinage reçu (charger le refait), et un mois joué en morceaux est le même mois
+  const { m, j } = ville(['residentiel', 'industrie', 'commerce', 'reserve', 'residentiel']), recu = (w) => w.iles.map(i => i.quartiers.map(q => q.recu)), texte = S.sauver(m), a = S.charger(texte, carte), b = S.charger(texte, carte); assert.ok(!texte.includes('"recu"') && Object.keys(j.quartiers[1].recu).length);
+  for (const i of m.iles) S.calculer(m, i); assert.deepEqual(recu(a), recu(m)); let n = 0; for (let k = 0; k < 6; k++) { S.avancer(a); for (const _ of S.moisParEtapes(b)) n++; } assert.ok(n > 6 * 3 * m.iles.length); assert.equal(S.sauver(a), S.sauver(b)); assert.deepEqual(recu(a), recu(b));
+}
+{ // les lignes de bus gardées d'un calcul à l'autre suivent les rues : une rue démolie, le trajet change comme pour une ville neuve
+  const { m, j } = ville(['residentiel', 'commerce', 'industrie', 'residentiel', 'commerce', 'residentiel', 'commerce', 'industrie']), Q = [...j.quartiers].sort((a, b) => a.c - b.c); Q[1].arret = Q.at(-1).arret = 'bus'; S.calculer(m, j); const avant = j._t.bus; assert.equal(avant.length, 1);
+  const rue = avant[0].cases.find(c => j.routes.includes(c)) ?? j.routes[0]; assert.equal(S.demolir(m, j, rue), ''); const neuve = S.charger(S.sauver(m), carte); assert.deepEqual(j._t.bus, neuve.iles[0]._t.bus); assert.ok(!j._t.bus[0]?.cases.includes(rue));
+}
 console.log('revue des règles : ok');
