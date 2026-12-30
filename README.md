@@ -396,6 +396,7 @@ défaut**, celui de Cités de l'archipel (web_game/web_cites). Un jeu les import
 - `merveilles.js` : les merveilles (une par île, en quatre étapes ; les uniques en course). En ajouter une : une ligne dans `MERVEILLES`, une
   autre dans `JEU` (`src/modeles/merveilles_jeu.js` : le dessin de `merveilles.js`, coupé à la hauteur de l'étape) ; 11 dessins attendent. L'emplacement de chacune
   (rivière, eau, montagne, centre) : les champs de `MERVEILLES`. Un viaduc (`viaduc`, et `pont` au catalogue) relie les routes des deux rives.
+- `bords.js` : `rogner(grid, marge)`, avant `carteDepuisGrille`, retire la mer du bord à plus de `marge` cases des terres ; `charger` convertit seul une partie d'avant (`renumeroter`). `compteQuartier(m, ile, q)` : ce qu'un quartier produit, consomme, rapporte et coûte vraiment ce mois-ci, et ce qui l'écarte de son maximum.
 - L'archipel vivant (option `vie`) : `climat.js` (le CO₂ de toutes les îles réchauffe l'archipel : `degres`, `bilanClimat`), `conseil.js` (une règle commune votée chaque
   année : `REGLES`, `avis`, `voterRegle`, `convaincre`), `choix.js` (cartes à 2 ou 3 réponses et leurs suites : `CHOIX`, `choisir`, `suitesDe` ; une carte de plus : une entrée dans
   `CHOIX`), `nuit.js` (`ouvrirNuit`, `fermerNuit`, `nuitEn`), `faune.js` (`ESPECES`, `suiviFaune`, `animauxVus`) et `etudiants.js` (`raisonsEtudiants`) ; `node tests/ville/archipel.test.mjs`.
