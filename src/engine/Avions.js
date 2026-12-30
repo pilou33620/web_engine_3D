@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { geoDe } from './models.js';
+import { Y0 } from './Quartiers.js';
 
 const PI = Math.PI, BLANC = 0xd3d8dc, GRIS = 0xaab2bb, VITRE = 0x2f4258, ACIER = 0x8d969f, TEINTES = { vacances: [0xf2803a, 0xffc83d], affaires: [0x2f5fa8, 0x8fc3e8] };
 const HAUT = 4.6, TOUR = 1.7, ESCALE = 4, LENT = 0.35, VITE = 2.6, GRAND = 1.7, PETIT = 0.55; // (l'altitude ; le tour d'une île sans piste ; secondes au sol ; unités par seconde au sol et en vol ; sa taille en vol et sur la piste)
@@ -40,11 +41,11 @@ export class Avions {
       const [a, b, { genre = 'affaires', piste = false } = {}] = JSON.parse(cle), A = G?.cells[a], B = G?.cells[b]; if (!A || !B) continue; const geo = this.geos[genre] ||= avionGeo(TEINTES[genre]), g = new THREE.Group(), parts = [new THREE.Mesh(geo.body, mat), new THREE.Mesh(geo.roues, mat), new THREE.Mesh(geo.feux, this.matFeux), new THREE.Mesh(this.trace, this.matTrace)];
       parts[0].castShadow = true; g.rotation.order = 'YXZ'; g.add(...parts); this.group.add(g); const C = { A, B, piste, cles: null }, n = this.liste.length; const x = { cle, g, parts, ...C, d: 0, attente: 0 }; this.tracer(x); x.d = x.L * ((n * 0.37) % 1); this.liste.push(x);
     }
-    if (this.e.modeles) this.e.modeles.partis = new Set(this.liste.flatMap(x => (x.piste ? [x.A.i, x.B.i] : [x.A.i])));
+    this.e.vols = new Set( /* (les aéroports d'où partent de vrais vols : l'avion de décor quitte leur piste) */ this.liste.flatMap(x => (x.piste ? [x.A.i, x.B.i] : [x.A.i])));
     this.update(0, 0);
   }
-  /** La piste de l'aéroport c : ses deux bouts dans le sens du décollage (sans modèle posé : le long de x). */
-  piste(c) { const L = this.e.modeles?.piste?.(c); if (L) return L.map(p => p.setY(p.y + YSOL)); const r = c.building?.rot || 0, co = Math.cos(r), si = Math.sin(r), p = (x) => new THREE.Vector3(c.x + x * co + 0.34 * si, c.h + YSOL, c.z - x * si + 0.34 * co); return [p(-0.55), p(0.55)]; }
+  /** La piste de l'aéroport c : ses deux bouts dans le sens du décollage (sans modèle posé, celle de specialites/transports.js : le long de x, à 0,3 du centre). */
+  piste(c) { const L = this.e.modeles?.piste?.(c); if (L) return L.map(p => p.setY(p.y + YSOL)); const r = c.building?.rot || 0, co = Math.cos(r), si = Math.sin(r), p = (x) => new THREE.Vector3(c.x + x * co + 0.3 * si, c.h + Y0 + 0.006 + YSOL, c.z - x * si + 0.3 * co); return [p(-0.55), p(0.55)]; }
   /** Aller et retour en une boucle : { P (points espacés également), L, sols : les distances où il s'arrête }. */
   route(A, B, piste) {
     const [a0, a1] = this.piste(A), va = _a.copy(a1).sub(a0).normalize().clone(), pts = [a0, a0.clone().lerp(a1, 0.5), a1], monter = (p, v, d, y) => p.clone().addScaledVector(v, d).setY(y), ouest = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize(), cote = new THREE.Vector3(-ouest.z, 0, ouest.x), D = Math.hypot(B.x - A.x, B.z - A.z), y1 = Math.min(HAUT, 1.4 + D * 0.12);
@@ -56,7 +57,7 @@ export class Avions {
     const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal'), L = curve.getLength(), n = Math.ceil(L / 0.08), P = curve.getSpacedPoints(n), pres = (q) => P.reduce((m, p, i) => (p.distanceToSquared(q) < P[m].distanceToSquared(q) ? i : m), 0) * L / n; return { P, L, sols: [0, ...(escale != null ? [pres(pts[escale])] : [])] };
   }
   /** Trace la route de x, ou la refait si un aéroport a été redessiné (il s'est tourné vers sa rue, il a grandi) : l'avion garde sa place. */
-  tracer(x) { const k = [x.A, x.B].map(c => this.e.modeles?.cleMurs(c)); if (x.cles?.every((q, i) => q === k[i])) return; const f = x.L ? x.d / x.L : 0; Object.assign(x, this.route(x.A, x.B, x.piste), { cles: k }); x.d = f * x.L; }
+  tracer(x) { const k = [x.A, x.B].map(c => this.e.modeles?.cleMurs(c) ?? c.building?.rot); if (x.cles?.every((q, i) => q === k[i])) return; const f = x.L ? x.d / x.L : 0; Object.assign(x, this.route(x.A, x.B, x.piste), { cles: k }); x.d = f * x.L; }
   ou(x, d, v) { const n = x.P.length - 1, u = (((d % x.L) + x.L) % x.L) / x.L * n, i = Math.min(n - 1, Math.floor(u)); return v.lerpVectors(x.P[i], x.P[i + 1], u - i); }
   update(dt, t) {
     if (!this.liste.length) return; for (const x of this.liste) {

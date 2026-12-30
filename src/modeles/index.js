@@ -103,9 +103,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     /** Les n plus beaux murs aveugles du quartier de la case, pour y peindre : [{ x, y, z, a (l'angle de la façade), l, h }] ; cle change quand il est redessiné. Null : pas encore dessiné. */
     /** Les toits plats du quartier de la case, et leurs places libres (toits.js). Null : pas encore dessiné. */
     toits(cell) { const q = quartiers.get(cell.i); return q ? toitsPlats(cell, q.p.parts, vitre) : null; },
-    /** partis : Set des aéroports (index de cases) d'où partent de vrais vols : l'avion garé sur leur piste s'efface. */
-    partis: null,
-    /** Les deux bouts de la piste de l'aéroport posé là (null : pas encore dessiné, ou pas d'aéroport). */
+    /** Les deux bouts de la piste de l'aéroport posé là (null : dessiné par le moteur, ou pas encore). */
     piste(cell) { const p = quartiers.get(cell.i)?.p, L = p?.t?.src.userData.piste; return L ? L.map(q => new THREE.Vector3(...q).applyMatrix4(p.m)) : null; },
     murs(cell, n) { const q = quartiers.get(cell.i); return q ? { cle: q.p, L: mursAveugles(cell, q.p.parts, n, vitre) } : null; }, cleMurs: (cell) => quartiers.get(cell.i)?.p,
     /** Tous les quartiers de ce type et de cette variante sont-ils dessinés ici ? (le moteur n'assemble alors pas les siens) */
@@ -469,7 +467,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       // les objets mobiles et les pièces animées, petits : seulement de près (comme la nature)
       const C = e.camera.position, pres = (o, d) => { o.visible = (o.position.x - C.x) ** 2 + (o.position.y - C.y) ** 2 + (o.position.z - C.z) ** 2 < d * d; };
       for (const b of bateaux) pres(b.o, LOIN_MOBILES); for (const b of bouchons) pres(b.o, LOIN_MOBILES);
-      for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') if (o.name === 'avion' && e.modeles.partis?.has(o.userData.c)) o.visible = false; else pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
+      for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') if (o.name === 'avion' && e.vols?.has(o.userData.c)) o.visible = false; else pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
       for (const f of sauts) {
         const u = (t * 0.55 + f.ph) % 2.6;
         f.o.visible = u < 1;
