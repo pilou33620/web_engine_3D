@@ -26,10 +26,8 @@ const r = await p.evaluate(async () => {
   await attendre(1500); const apres = c.building.variant;
   hexa.liaisons.bonus = true; hexa.liaisons.dirty = true; hexa.liaisons.attente = 0; hexa.liaisons.update(); // (attente : sans laisser passer d'images)
   hexa.ambiance.setHour(8); B.update(0, hexa.time); const pointe = B.affluence; hexa.ambiance.setHour(3); B.update(0, hexa.time); const nuit = B.affluence;
-  Q.actifs.length = 0; Q.jour = 5; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
-  const samedi = Q.actifs.filter(x => x.type === 'marche').length; // le marché revient tout seul le samedi à 8 h
-  Q.actifs.length = 0; Q.jour = 2; hexa.ambiance.setHour(7.9); Q.update(0, hexa.time); hexa.ambiance.setHour(8.1); Q.update(0, hexa.time);
-  const mercredi = Q.actifs.filter(x => x.type === 'marche').length;
+  const marches = (h) => { hexa.ambiance.setHour(h); Q.vuMarche = 0; Q.update(0, hexa.time + 0.01); return Q.actifs.filter(x => x.type === 'marche').length; };
+  Q.actifs.length = 0; hexa.rig.focus(place.x, place.z, 8); hexa.rig.update?.(1); hexa.camera.position.set(place.x, 6, place.z + 6); const matin = marches(8.1), soir = marches(14); // le marché revient tout seul chaque matin, et remballe à 13 h
   // croissance : un quartier de niveau 1 passe par un chantier avant le niveau 2 ; la bulle d'information le dit
   const c2 = Q.quartiers().find(it => it.cell !== c).cell; Q.etat(c2, 'niveau1'); Q.croissance = () => 3; Q.update(0, hexa.time); Q.croissance = 0;
   const pousse = [c2.building.variant, c2.building.apres], info = Q.infos(c2);
@@ -75,7 +73,7 @@ const r = await p.evaluate(async () => {
   A.set([{ c: R[0].cell.i, id: 'robots' }, { c: R[1].cell.i, id: 'rats' }]); an.cour = A.group.children.length === 2; A.set([]);
   Li.set({ mines: [plage.i] }); an.mine = Li.group.children.length === 1 && Li.forages[0].h < 0 && !Li.forages[0].building; Li.set(); an.fermee = !Li.group.children.length;
   const champ = hexa.grid.cells.find(x => x.h > 0 && x.h < 1 && !x.building && !x.road && !x.river && !x.rail); Q.batir(champ, 'moderne_q_spatioport', { duree: 0.01 }); Q.etat(champ, 'niveau1'); const pas = champ.building; an.rate = Q.evenement('lancement', pas.cell, { rate: true }) && pas.rate === true; Q.evenement('lancement', pas.cell); an.reussi = pas.rate === false; hexa.rig.dist = d1; catas.annee = an;
-  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, samedi, mercredi, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
+  return { pousse, info: !!info?.nom && info.etat === 'chantier' && info.chantier > 0 && Array.isArray(info.bonus), masque, voitures: hexa.vehicles.cars.length, matin, soir, ev, fetes, n1, n2, ruine, friche, chantier, apres, bonus: hexa.liaisons.n.bonus, banlieues: hexa.liaisons.n.banlieues, carte: Q.carte.children.length, pointe, nuit, catas };
 });
 await p.close();
 p = await ouvrir('epoque=moderne&contenu=quartiers');
@@ -95,7 +93,7 @@ const { autos, ecart } = await p.evaluate(async () => {
 });
 await b.close();
 const ok = !errs.length && r.ev.every(Boolean) && r.fetes.every(Boolean) && r.n1 === 0 && r.n2 === 1 && r.ruine === 4 && r.friche === 5 && r.chantier === 3 && r.apres === 1
-  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.samedi > 0 && r.mercredi === 0
+  && r.bonus > 0 && r.banlieues > 0 && r.carte > 0 && r.pointe > r.nuit && autos > 0 && ecart < 0.05 && r.matin > 0 && r.soir === 0
   && r.pousse[0] === 3 && r.pousse[1] === 1 && r.info && r.masque && r.voitures > 0
   && r.catas.volcan && r.catas.bouge && r.catas.visible && r.catas.reste === 1 && r.catas.nettoye
   && r.catas.secours.sur && r.catas.secours.fini && r.catas.secours.noires === 2
