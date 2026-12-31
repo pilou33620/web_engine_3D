@@ -33,6 +33,7 @@ const R = await p.evaluate(() => {
   const dSeg = (x, z, [x0, z0], [x1, z1]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
   let autos = 0, horsRoute = 0, tropLarge = 0; const W = 0.025;
   for (const car of e.vehicles.cars) {
+    if (car.vu === 0) continue; // (cachée à cette heure, comme un camion-poubelle le jour : jamais dessinée ni mise à l'échelle)
     const c = G.at(car.g.position.x, car.g.position.z), T = c && Rd.traces.get(c); if (!T || !c.road) continue;
     autos++; const d = Math.min(...T.pieces.flatMap(pts => pts.slice(1).map((q, k) => dSeg(car.g.position.x, car.g.position.z, pts[k], q))));
     if (d > W * 0.75) horsRoute++;
