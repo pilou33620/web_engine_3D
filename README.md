@@ -138,6 +138,11 @@ modernes et la nature de près. Un jeu qui ne l'importe pas garde les dessins de
 - **Archipel :** `tracerEaux(grille)` avant `creerVille` (fleuves déviés à travers les villes, marches adoucies à 0,044), `raccorderEaux(e)` après (`src/archipel/fleuves.js`).
 - **Les gens :** `gens.js` : dans chaque quartier, à moins de 15 de la caméra, des habitants marchent, travaillent, portent, jouent, nagent… selon le métier du quartier (`METIERS`), son niveau, l'heure et la pluie ; ils vont là où le dessin laisse de la place (`solDe`). Deux appels de dessin en tout.
 - **Prise du moteur :** `e.modeles` (`modeleDe`, `rotation`, `retoucher`, `parRue`, `parGare`), lu par `Buildings.js` ; absent, rien ne change.
+- **Quartiers des réseaux** (`services.js`, pour web_power) : `e.ville.poser(case, id, { etat: 'niveau1' à 'niveau3', specialites })` avec, en plus de `solaire`, `eolien`, `thermique`, `nucleaire`, `fusion`
+  et `barrage` : `fil`, `tac`, `gaz`, `biomasse`, `smr`, `batterie`, `offshore` (case `mer`), `poste`, `frontiere` ; `source`, `forage`, `forageP`, `prise`, `potab`, `chateau`, `reservoir`, `pompage`, `lagunage`, `step`, `dessal` ;
+  `garage`, `quai`, `decharge`, `decheterie`, `compost`, `tri`, `incin`, `dangereux`, `metha`. Jusqu'à deux spécialités (`ANNEXES`), une annexe chacune : `filtres`, `lownox`, `desodo`, `sechage`, `casiers`, `biogaz`, `fumees`,
+  `secours`, `ferme`, `batteries`, `atelier`, `panneaux`. `fil` et `barrage` laissent entrer la rivière (`e.rivers.portes.add(case)`, puis `e.rivers.build`). Test : `tests/services.mjs`.
+- **Une autre carte sur la même grille :** changer les cases, refaire terrain, rivières et végétation, puis `e.modeles.recommencer()` ; `e.modeles.apercu(type, niveau)` donne le dessin d'un quartier avant sa pose.
 - **Pour tous les jeux :** à l'époque moderne, le liseré des quartiers est un trottoir gris neutre (plus de couleur par quartier), et leurs rues ont la couleur des routes.
 
 ### Quartiers denses (`STYLE.quartiers = 'dense'`)

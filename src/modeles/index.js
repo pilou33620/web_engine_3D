@@ -38,6 +38,7 @@ import { creerCentrales } from './centrales.js';
 import { creerMines } from './mines.js';
 import { creerEntrepot } from './entrepot.js';
 import { creerBassin } from './bassin.js';
+import { annexes, AVEC_ANNEXES, creerServices } from './services.js';
 export { lignesDeBus, lignesDeTram } from './voies.js';
 
 const BLANC = new THREE.Vector4(1, 1, 1, 1);
@@ -64,7 +65,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   const g = e.grid, B = e.buildings;
   const cat = createCatalogue(THREE), lib = createTreeLibrary(THREE), IDS = new Set(cat.CATALOG.map(it => it.id));
   Object.assign(cat.builders, creerMerveilles(cat)); // (les merveilles : à toutes les étapes de leur chantier)
-  const usines = { ...creerUsines(cat), ...creerCentrales(cat), ...creerMines(cat), ...creerEntrepot(cat), ...creerBassin(cat) }; Object.assign(cat.builders, usines); for (const id in usines) IDS.add(id); // (les vieilles usines transformées, le marais, les centrales, les mines, l'entrepôt et le bassin)
+  const usines = { ...creerUsines(cat), ...creerCentrales(cat), ...creerMines(cat), ...creerEntrepot(cat), ...creerBassin(cat), ...creerServices(cat) }; Object.assign(cat.builders, usines); for (const id in usines) IDS.add(id); // (les vieilles usines transformées, le marais, les centrales, les mines, l'entrepôt et le bassin, les quartiers des réseaux)
   for (const id of DUOS) cat.builders[id] = {}; for (const id in cat.builders) if (id.includes('+')) IDS.add(id); // (deux spécialités ensemble : par fusion.js, ou un modèle à part)
   const rng = makeRng('modeles:' + graine);
   const monde = new THREE.Group(); monde.name = 'modeles'; e.scene.add(monde);
@@ -80,6 +81,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     const d = CATALOG[it.type]; if (d?.merveille) return it.variant === 4 ? null : d.quartier;
     if (d?.cat !== 'quartiers' || d.epoque !== 'moderne' || !(it.variant <= 2)) return null; // (chantier, ruine, friche : le modèle du moteur)
     if (d.quartier === 'centre') { const v = iles.find(v => v.cell === it.cell), id = v && idVille(v.nom); return IDS.has(id) ? id : null; }
+    if (AVEC_ANNEXES.has(d.quartier)) return `${d.quartier}_n${it.variant + 1}`; // (ses spécialités : des annexes, à chaque niveau)
     const [s1, s2] = d.specialites || [], duo = s2 && [`${d.quartier}_${s1}+${s2}`, `${d.quartier}_${s2}+${s1}`].find(id => IDS.has(id)); if (duo) return duo;
     for (const s of d.specialites || []) if (IDS.has(`${d.quartier}_${s}`)) return `${d.quartier}_${s}`;
     const b = d.quartier;
@@ -92,6 +94,14 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   const tour = (it) => { const id = modeleDe(it), f = id && cat.builders[id], t = it.cell && quartiers.get(it.cell.i)?.p.t; return id ? { r: f.anneau ? 0.706 : 0.765, station: f.station, bus: f.bus, gare: f.gare, ronde: !t?.arc && t?.ronde, fin: t?.fin } : null; };
   const vitre = (b) => b.material === B.winMat || b.material === B.neonMat || b.material.transparent || /Verre|Fenetre/.test(b.material.name);
   e.modeles = {
+    /** Un dessin à part du quartier de ce type (niveau 1 à 3), pour l'aperçu avant la pose : un groupe, à libérer par le jeu ; null : le moteur le dessine. */
+    apercu(type, niveau = 1) { const id = modeleDe({ type, variant: niveau - 1 }); return id && cat.createById(id, 7, { includeBase: false, mer: false, ...(cat.builders[id].riviere && { cotes: [3, 0] }), ...(cat.builders[id].parNiveau && { niveau }) }); },
+    /** La carte a changé sur la même grille (une nouvelle partie) : la nature et la vie de l'eau repartent de zéro ; les quartiers se reposent à l'image suivante. */
+    recommencer() {
+      for (const S of secteurs.values()) for (const p of [...S.poses]) retirer(p); for (const ps of parCase.values()) for (const p of [...ps]) retirer(p); for (const q of quartiers.values()) retirer(q.p);
+      for (const m of [alignes, parCase, quartiers, pousses, degages, usures, ages]) m.clear(); for (const L of [bouchons, bateaux, ballons, sauts]) { for (const x of L) { x.o.removeFromParent(); x.r?.removeFromParent?.(); } L.length = 0; }
+      for (const o of animes) { let p = o; while (p.parent) p = p.parent; if (p !== e.scene) animes.delete(o); } iProp = iSeul = 0; semerTout(); vieDeLEau(); bords = null; sale = true;
+    },
     modeleDe, ...creerVoies(tour), monde,
     /** Tout est-il dessiné ? (en cours de partie, le travail s'étale sur plusieurs images) */
     get pret() { return !sale && !bords; },
@@ -113,7 +123,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     murs(cell, n) { const q = quartiers.get(cell.i); return q ? { cle: q.p, L: mursAveugles(cell, q.p.parts, n, vitre) } : null; }, cleMurs: (cell) => quartiers.get(cell.i)?.p,
     /** Tous les quartiers de ce type et de cette variante sont-ils dessinés ici ? (le moteur n'assemble alors pas les siens) */
     dessine: (type, v) => (CATALOG[type]?.quartier === 'centre' ? v <= 2 && CATALOG[type].epoque === 'moderne' && villes.length > 0 && villes.every(x => IDS.has(idVille(x.nom))) : !!modeleDe({ type, variant: v })), station: (it) => !!tour(it)?.station, gare: (it) => !!tour(it)?.gare,
-    rotation: (type) => (DROITS.test(type) || centre(type) || (CATALOG[type].merveille && CATALOG[type].rule !== 'coast') ? 0 : null),
+    rotation: (type) => (CATALOG[type].quartier === 'fil' || DROITS.test(type) || centre(type) || (CATALOG[type].merveille && CATALOG[type].rule !== 'coast') ? 0 : null),
     retoucher(type, v, mod) { retoucher(type, v, mod); const f = v <= 2 && CATALOG[type]?.traverse && (centre(type) ? { r: 0.765 } : tour({ type, variant: v })); if (f) mod.rues = TOURS[f.r]; },
     /** Un quartier où l'on ne roule d'un côté à l'autre que par la rue autour de sa place (place : 0) ; sinon, on y entre, et on fait demi-tour. */
     /** Les arbres plantés le long des rues des quartiers : [{ nom, x, y, z… }]. */
@@ -263,6 +273,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   // ── Les quartiers : synchronisés avec ceux du moteur
   /** Ce qu'une merveille posée sur sa rivière doit savoir de sa case, dans son repère : le cours de l'eau, la hauteur du sol à ses deux bouts (un viaduc : tourné vers ses routes). */
   const surPlace = ({ cell: c, rot }) => { const co = Math.cos(rot), si = Math.sin(rot), k = CATALOG[c.building.type].pont ? axeDuPont(c) : -1; return { cours: e.rivers.lits.get(c.i)?.map(([x, z, y, w]) => [(x - c.x) * co - (z - c.z) * si, (x - c.x) * si + (z - c.z) * co, y - HAUT(c), w]), bouts: k < 0 ? null : [c.n[k].h - c.h, c.n[k + 3].h - c.h] }; };
+  /** Les deux côtés de la case par où passe la rivière, d'amont en aval, dans le repère du quartier (0 à 5, 0 : l'est) ; sans rivière, d'ouest en est. */
+  const cotesDe = ({ cell: c, rot }) => { const ch = (g.chains || []).find((l) => l.includes(c.i)), k = ch?.indexOf(c.i), r = Math.round(rot / PI3); if (!ch) return [3, 0]; const cote = (i) => c.n.findIndex((n) => n && n.i === ch[i]), a = cote(k - 1), b = cote(k + 1); return [a < 0 ? (b + 3) % 6 : a, b < 0 ? (a + 3) % 6 : b].map((x) => (x + r + 6) % 6); };
   const fumeesDe = (t, m) => (t.src.userData.fumees || []).map(f => ({ type: f.type, rate: f.rate, acc: rng(), masque: t.masque?.(f.x, f.z), pos: new THREE.Vector3(f.x, f.y, f.z).applyMatrix4(m) }));
   const poserQuartier = (id, it) => {
     utilises.add(id);
@@ -274,7 +286,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       return p;
     }
     const etape = etapeDe(it);
-    const v = it.cell.i % VARIANTES_Q, niveau = cat.builders[id].parNiveau ? it.variant + 1 : 0, nu = cat.builders[id].nu, t = type(`quartier_${id}_${niveau || etape || ''}_${nu ? `${it.cell.i}_${it.rot}` : v}`, () => cat.createById(id, 7 + v * 131, { includeBase: false, mer: false, ...(niveau && { niveau }), ...(etape && { etape }), ...(nu && surPlace(it)) }), CATALOG[it.type].rule === 'coast'), m = matrice(it.cell.x, HAUT(it.cell), it.cell.z, it.rot), p = poser(t, m);
+    const d = CATALOG[it.type], S = AVEC_ANNEXES.has(d.quartier) && d.specialites || [], cotes = cat.builders[id].riviere && cotesDe(it);
+    const v = it.cell.i % VARIANTES_Q, niveau = cat.builders[id].parNiveau ? it.variant + 1 : 0, nu = cat.builders[id].nu, t = type(`quartier_${id}_${niveau || etape || ''}_${nu ? `${it.cell.i}_${it.rot}` : v}_${S}${cotes ? '_' + cotes : ''}`, () => cat.createById(id, 7 + v * 131, { includeBase: false, mer: false, ...(S.length && { annexes: annexes(d.quartier, S) }), ...(cotes && { cotes }), ...(niveau && { niveau }), ...(etape && { etape }), ...(nu && surPlace(it)) }), CATALOG[it.type].rule === 'coast'), m = matrice(it.cell.x, HAUT(it.cell), it.cell.z, it.rot), p = poser(t, m);
     p.fumees = fumeesDe(t, m); p.t = t; const F = t.src.userData.fleuves; if (F?.length) for (const o of t.fleuve ||= e.rivers.traverser(it.cell, F)) { m.decompose(o.position, o.quaternion, o.scale); monde.add(o); p.anim.push(o); } // (une ville, une case : jamais deux fois le même modèle)
     return p;
   };
@@ -391,8 +404,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     utilises.add('fumee_volcan').add('braises'); s.volcanPose = true;
     for (const n of s.n) if (n && n.h >= 0 && !n.river && !occupee(n)) { foret('volcan', n); fumerolles.push({ c: n, acc: rng(), pos: new THREE.Vector3(n.x, HAUT(n) + 0.55, n.z) }); objet('sapin_calcine', n, n.x + 0.28, HAUT(n), n.z - 0.18, 0.88, VEG); n.volcanPose = true; }
   }
-  for (const c of g.cells) if (c.h >= 0 && !c.volcanPose) { if (occupee(c)) degages.add(c.i); else semer(c); }
-  debut = false;
+  const semerTout = () => { debut = true; for (const c of g.cells) if (c.h >= 0 && !c.volcanPose) { if (occupee(c)) degages.add(c.i); else semer(c); } debut = false; };
+  semerTout();
   const libre = (c) => c && c.h >= 0 && c.h <= 0.5 && !occupee(c) && !c.river && !c.mont && !c.lava && c.biome !== 'marsh';
   // la maquette : chaque autre modèle de quartier une fois, à l'écart des villes (hameaux, installations, ports de pêche…)
   if (tousLesModeles) {
@@ -417,6 +430,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     const queue = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.15, 4), f); queue.position.z = -0.19; queue.rotation.x = -Math.PI / 2; queue.scale.set(0.28, 1, 1);
     o.add(corps, queue); return o;
   };
+  function vieDeLEau() {
   // (à la taille du fleuve : des nénuphars le long d'une rive calme, un petit poisson de loin en loin)
   for (const lit of e.rivers.lits.values()) if (rng() < 0.3) { const k = 3 + Math.floor(rng() * (lit.length - 6)), [x, z, y, w] = lit[k], [a, b] = lit[k + 1], l = Math.hypot(a - x, b - z) || 1, s = rng() < 0.5 ? -1 : 1; if (w > 0.12) for (let i = 0; i < 2 + rng() * 3; i++) { const o = s * w * (0.5 + rng() * 0.3), t = (rng() - 0.5) * 0.3; arbre('nenuphar', null, x - (b - z) / l * o + (a - x) / l * t, y + 0.001, z + (a - x) / l * o + (b - z) / l * t, 0.09 + rng() * 0.07, PETIT); } }
   [...e.rivers.lits.values()].flat().forEach(([x, z, y, w], k) => {
@@ -437,6 +451,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     for (let k = 0; k < 2; k++) bateaux.push({ o: mobile(figer(lib.createById('voilier', i * 2 + k + 3)), v.x, EAU, v.z, 0, 1.1), x: v.x, z: v.z, r: v.rad * 1.35 + 2 + rng() * 3, a: rng() * 6.28, v: (0.04 + rng() * 0.04) * (k ? 1 : -1) });
     if (i % 2 === 0) ballons.push({ o: mobile(figer(lib.createById('montgolfiere', i * 13 + 5)), v.x, 4, v.z, 0, 1.2), x: v.cell.x, z: v.cell.z, r: 2 + rng() * 2.4, y: 4 + rng() * 1.5, a: rng() * 6.28, v: 0.12 + rng() * 0.08 });
   });
+  }
+  vieDeLEau();
   // ── Le niveau de détail : par secteur, selon la distance de la caméra ; les arbres du moteur cachés là où ceux des modèles sont montrés
   function lod() {
     for (const S of secteurs.values()) {
