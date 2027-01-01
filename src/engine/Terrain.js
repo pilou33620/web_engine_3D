@@ -331,7 +331,7 @@ export class Terrain {
     const size = this.grid.extent * 2 + 900;
     const geo = new THREE.PlaneGeometry(size, size, 1, 1);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0, transparent: true, depthWrite: false });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0, transparent: true }); // (elle écrit sa profondeur : l'occlusion et les arêtes dessineraient sinon les marches du fond)
     mat.defines.EAU = this.eau;
     const wu = this.waterUniforms;
     mat.onBeforeCompile = (sh) => {
@@ -439,7 +439,6 @@ export class Terrain {
     this.water = new THREE.Mesh(geo, mat);
     this.water.receiveShadow = true;
     this.water.renderOrder = 2;
-    this.water.userData.ao = true;
     this.water.name = 'water';
     this.group.add(this.water);
 
