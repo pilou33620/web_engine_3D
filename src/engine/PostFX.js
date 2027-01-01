@@ -202,6 +202,9 @@ const DISTANCE = `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float u
     float flou(float z){ float e = 1.0 - uFocus / z; return sign(e) * uAmt * smoothstep(0.06, 0.8, abs(e)) * uRes.y * 0.017; }
     vec2 tour(){ float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return vec2(cos(a), sin(a)); } // le motif tourne d'un pixel à l'autre : pas de contours répétés
     vec2 spirale(float i, float n, vec2 t){ float a = i * 2.39996; return sqrt((i + 0.5) / n) * vec2(cos(a) * t.x - sin(a) * t.y, sin(a) * t.x + cos(a) * t.y); }`;
+/** Le flou d'un pixel, les contours de ce qui est flou devant élargis de deux pixels : la couleur (lissée, balancée par le vent) y déborde de la profondeur,
+ *  et restait en liseré net autour des objets flous. */
+const BORD = `float bord(vec2 p){ vec2 o = 2.0 / uRes; float z = dist(p), c = flou(min(z, min(min(dist(p + o), dist(p - o)), min(dist(p + vec2(o.x, -o.y)), dist(p + vec2(-o.x, o.y)))))); return c < -1.0 ? c : flou(z); }`;
 /** Jusqu'où déborde le flou de ce qui est devant (au huitième de la taille) : un objet net y est en partie couvert. */
 const DEVANT = `${DISTANCE}
     void main(){ float R = uAmt * uRes.y * 0.017, m = 0.0; vec2 t = tour();
@@ -209,18 +212,18 @@ const DEVANT = `${DISTANCE}
       gl_FragColor = vec4(m, 0.0, 0.0, 1.0); }`;
 /** L'image floue (à demi-taille), en deux couches : ce qui est derrière le point visé, puis ce qui est devant, par-dessus selon la place qu'il y prend. Un point
  *  ne déborde que de son propre flou : le net ne bave pas dans le flou, ni le fond flou sur le net. Couleur multipliée par l'alpha, nul où tout est net. */
-const MELANGE = `${DISTANCE}
+const MELANGE = `${DISTANCE}${BORD}
     uniform sampler2D tDevant; uniform float uPoints;
     void main(){
-      float z = dist(vUv), c = flou(z), R = max(abs(c), texture2D(tDevant, vUv).r); gl_FragColor = vec4(0.0); if (R < 0.6) return;
+      float z = dist(vUv), c = bord(vUv), R = max(abs(c), texture2D(tDevant, vUv).r); gl_FragColor = vec4(0.0); if (R < 0.6) return;
       vec4 loin = c < 0.0 ? vec4(0.0) : vec4(texture2D(tDiffuse, vUv).rgb, 1.0), pres = vec4(0.0); vec2 t = tour();
       for (int i = 0; i < 160; i++) { // (uPoints : 32 en jeu, plus pour un film)
         if (float(i) >= uPoints) break; vec2 o = spirale(float(i), uPoints, t) * R, uv = vUv + o / uRes; float d = dist(uv), k = flou(d), r = length(o); vec3 s = texture2D(tDiffuse, uv).rgb;
         if (k < 0.0) pres += vec4(s, 1.0) * clamp(1.0 - k - r, 0.0, 1.0) * R * R / max(k * k, 1.0); // (étalé sur un disque de rayon k)
         else loin += vec4(s, 1.0) * (clamp(1.0 + (d > z ? min(k, max(c, 0.0)) : k) - r, 0.0, 1.0) + 0.001);
       }
-      float a = loin.a > 0.0 ? min(pres.a / uPoints, 1.0) : 1.0; vec3 col = mix(loin.rgb / max(loin.a, 1e-4), pres.rgb / max(pres.a, 1e-4), pres.a > 0.0 ? a : 0.0);
-      a = max(a, min(abs(c), 1.0)); gl_FragColor = vec4(col * a, a); }`;
+      float a = pres.a > 0.0 ? (loin.a > 0.0 ? min(pres.a / uPoints, 1.0) : 1.0) : 0.0, l = (1.0 - a) * min(abs(c), 1.0); // (un point net ne prend que ce qui le couvre)
+      gl_FragColor = vec4(pres.rgb / max(pres.a, 1e-4) * a + loin.rgb / max(loin.a, 1e-4) * l, a + l); }`;
 /** Flou de maquette et rayons de soleil, posés en une passe (une image plein écran de moins à écrire et relire) : l'image floue de FxPass là où le pixel est
  *  flou ou couvert par le flou de ce qui est devant (uAmt 0 : coupé) ; les rayons ajoutés d'après l'image de FxPass (uStrength 0 : coupés). */
 const FxShader = {
@@ -228,13 +231,13 @@ const FxShader = {
     uFocus: { value: 40 }, uAmt: { value: 0 }, uPoints: { value: 32 }, uRes: { value: new THREE.Vector2(1, 1) },
     tRayons: { value: null }, uStrength: { value: 0 }, uColor: { value: new THREE.Color(1, 0.9, 0.7) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `${DISTANCE}
+  fragmentShader: `${DISTANCE}${BORD}
     uniform vec3 uColor; uniform float uStrength; uniform sampler2D tRayons, tDevant, tFlou;
     void main(){
       vec4 base = texture2D(tDiffuse, vUv);
       vec3 col = base.rgb;
       if (uAmt > 0.0) {
-        float k = clamp((abs(flou(dist(vUv))) - 0.5) / 3.0, 0.0, 1.0), d = clamp((texture2D(tDevant, vUv).r - 0.5) / 3.0, 0.0, 1.0);
+        float k = clamp((abs(bord(vUv)) - 0.5) / 3.0, 0.0, 1.0), d = clamp((texture2D(tDevant, vUv).r - 0.5) / 3.0, 0.0, 1.0);
         if (max(k, d) > 0.0) { // quatre lectures entre les pixels de l'image floue : son tramage s'y fond
           vec2 p = 1.5 / uRes; vec4 f = (texture2D(tFlou, vUv + p) + texture2D(tFlou, vUv - p) + texture2D(tFlou, vUv + vec2(p.x, -p.y)) + texture2D(tFlou, vUv + vec2(-p.x, p.y))) * 0.25;
           if (f.a > 0.0) col = mix(col, f.rgb / f.a, max(k, f.a * d));
