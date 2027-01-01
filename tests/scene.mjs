@@ -69,6 +69,9 @@ const R = await p.evaluate(async () => {
   r.fantomes = []; for (const f of [() => e.scene.add(boite), () => { boite.position.x -= 2; }, () => { boite.visible = false; }, () => { boite.visible = true; }, () => e.scene.remove(boite), () => V.retirer(c2), () => V.poser(c2, 'centre', { etat: 'niveau3', animer: false }), () => window.M.setSaison(e, 0)]) { f(); await image(); await image(); r.fantomes.push(ecart()); }
   const plein = carte(); r.ombreLue = plein.some((z, i) => i % 4 === 0 && z !== vide[i]); // (la mesure voit bien les ombres changer)
   for (let k = 0; k < 20; k++) await image(); const n0 = O.n, f0 = O.refaites; for (let k = 0; k < 15; k++) await image(); r.gardee = [O.n - n0, O.refaites - f0];
+  // contexte WebGL perdu puis rendu : three.js refait son calcul d'ombres, Ombres.js doit le reprendre en main
+  const f1 = O.refaites, perte = G.getContext().getExtension('WEBGL_lose_context'), rendu = new Promise(ok => G.domElement.addEventListener('webglcontextrestored', () => setTimeout(ok), { once: true })); perte.loseContext(); setTimeout(() => perte.restoreContext(), 200); await rendu;
+  for (let k = 0; k < 12; k++) await image(); r.reprise = [O.refaites - f1, ecart()];
   return r;
 });
 await p.screenshot({ path: '/tmp/scene.png' });
@@ -90,6 +93,7 @@ const tests = [
   ['route posée et dessinée, remplacée par un quartier', R.route && R.routeRemplacee],
   ['ombre gardée : sans fantôme (ajout, déplacement, caché, montré, retrait, quartier retiré puis posé, hiver)', R.fantomes.every(n => n === 0) && R.ombreLue, R.fantomes.join() + ' points faux, ombres lues : ' + R.ombreLue],
   ['ombre gardée : le décor fixe n\'est pas redessiné quand rien ne change', R.gardee[0] >= 4 && R.gardee[1] === 0, R.gardee.join(' calculs, décor fixe refait ')],
+  ['ombre gardée : reprise après la perte du contexte WebGL', R.reprise[0] > 0 && R.reprise[1] === 0, R.reprise.join(' couches refaites, points faux ')],
   ['quartier retiré', R.retire.join() === 'true,false,0', R.retire.join()],
 ];
 let echecs = 0;

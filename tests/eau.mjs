@@ -21,8 +21,8 @@ await p.evaluate(() => {
 const pixels = async () => { const png = await p.screenshot(); return p.evaluate(async (s) => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.drawImage(im, 0, 0); return Array.from(x.getImageData(0, 0, cv.width, cv.height).data); }, png.toString('base64')); };
 const ecart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 const etat = () => p.evaluate(async () => {
-  const e = hexa, info = e.renderer.info; info.autoReset = false;
-  const appels = await new Promise(fin => { let n = 0, c = 0; info.reset(); const off = e.on('frame', () => { c += info.render.calls; info.reset(); if (++n >= 5) { off(); info.autoReset = true; fin(c / n); } }); });
+  const e = hexa, info = e.renderer.info, sm = e.renderer.shadowMap, ombre = sm.render; info.autoReset = false; sm.render = () => {}; // (appels comptés sans l'ombre : son décor fixe n'est redessiné que de temps en temps)
+  const appels = await new Promise(fin => { let n = 0, c = 0; info.reset(); const off = e.on('frame', () => { c += info.render.calls; info.reset(); if (++n >= 5) { off(); info.autoReset = true; sm.render = ombre; fin(c / n); } }); });
   const T = e.terrain, rt = T.reflet?.getRenderTarget();
   return { appels: Math.round(appels), eau: T.water.material.defines.EAU, ciel: e.ambiance.sky.material.defines.CIEL, nuages: e.clouds.geo.instanceCount, riviere: e.rivers.waterMat.defines.EAU,
     reflet: rt ? [rt.width, rt.height] : null, image: e.renderer.getDrawingBufferSize(new e.THREE.Vector2()).toArray(), rendus: T.reflets || 0, rive: !!T.waterUniforms.uShoreTex.value };

@@ -23,12 +23,16 @@ export class Ombres {
     this.e = engine; this.sun = sun; this.n = 0; this.vus = new WeakMap(); this.L = []; this.nFixes = 0;
     this.carte = null;   // la carte d'ombres dont garde est la copie ; null : la couche fixe est à refaire
     this.garde = null; this.refaites = 0; // (refaites : le numéro de la couche fixe)
-    engine.on?.('contextrestored', () => { this.carte = null; });
-    const sm = engine.renderer.shadowMap, rendre = sm.render; sm.autoUpdate = false;
+    engine.on?.('contextrestored', () => { this.carte = null; this.brancher(); });
+    this.brancher();
+  }
+  /** Prend la main sur le calcul des ombres de three.js, qui en refait un neuf quand le contexte WebGL est restauré. */
+  brancher() {
+    const { e, sun } = this, sm = e.renderer.shadowMap, rendre = sm.render; sm.autoUpdate = false;
     sm.render = (lights, scene, cam) => {
-      if (scene !== engine.scene) return rendre.call(sm, lights, scene, cam);
+      if (scene !== e.scene) return rendre.call(sm, lights, scene, cam);
       // (le reflet de la mer, rendu avant l'image, cache des arbres : l'ombre attend l'image elle-même)
-      if (sm.needsUpdate && (cam === engine.camera || !sun.shadow.map)) this.calculer((l) => { sm.needsUpdate = true; rendre.call(sm, lights, scene, cam); });
+      if (sm.needsUpdate && (cam === e.camera || !sun.shadow.map)) this.calculer(() => { sm.needsUpdate = true; rendre.call(sm, lights, scene, cam); });
     };
   }
 
