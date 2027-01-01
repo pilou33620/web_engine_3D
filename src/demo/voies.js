@@ -16,6 +16,7 @@ import { catenaire, FILS } from '../engine/Buildings.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';
+import { Diagnostic } from '../engine/Diagnostic.js';
 
 const P = new URLSearchParams(location.search), rng = makeRng('voies'), R3 = Math.sqrt(3) / 2, SIX = Math.PI / 3;
 // ── L'île : Bordeaux seule, la mer autour
@@ -46,6 +47,7 @@ at(-1, 3).h = O.h; // (le tram en descend par la rue pavée, de plain-pied)
 for (const c of VOIES) c.reserve = true; // (dessinées ici : ni banlieue ni forêt)
 
 const e = window.hexa = creerVille(document.getElementById('app'), g, { quality: P.get('qualite') || (matchMedia('(pointer: coarse)').matches ? 'moyenne' : 'haute'), graine: 'voies' });
+new Diagnostic(e); // (touche I)
 raccorderEaux(e); e.ambiance.setHour(10); e.ambiance.speed = 0;
 e.systems.splice(e.systems.indexOf(e.ambient), 1); // (pas d'oiseaux devant la caméra)
 for (const c of VOIES) e.vegetation.clearCell(c);

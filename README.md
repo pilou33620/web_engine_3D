@@ -27,7 +27,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 ```
 index.html, css/style.css     interface de la démo
 src/engine/                   le moteur (réutilisable)
-  Engine.js      noyau : rendu, boucle, événements, systèmes, qualité auto
+  Engine.js      noyau : rendu, boucle, événements, systèmes, qualité, résolution qui baisse seule si le jeu rame (réglage `auto`)
   CameraRig.js   caméra maquette (souris, tactile, clavier)
   hex.js         maths hexagonales, grille, A*
   noise.js       hasard et bruit à graine
@@ -38,14 +38,16 @@ src/engine/                   le moteur (réutilisable)
   models.js      modèles low-poly procéduraux (bâtiments, véhicules)
   Buildings.js   catalogue, bâtiments instanciés, routes, rails, lignes HT, ponts
   Ambiance.js    ambiances lumineuses + cycle jour/nuit, éclairage d'environnement (ciel de l'heure cuit en PMREM), ombres cadrées sur la vue
+  Ombres.js      la carte d'ombres en deux couches : le décor fixe, gardé, et ce qui bouge, redessiné par-dessus
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
   Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
-  Clouds.js      nappes de brume et cumulus
+  Clouds.js      nappes de brume et cumulus (en volume au niveau de ciel 2)
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
   PostFX.js      occlusion ambiante (GTAO), arêtes en espace écran, flou de maquette (`e.post.dofEnabled`, `e.post.dofAmount`), rayons de soleil, halo, étalonnage (ombres violettes), voile, grain
+  Diagnostic.js  panneau de mesure (touche I) : images/s, appels, triangles, temps CPU et GPU par passe et par système ; `new Diagnostic(engine)`
   FogOfWar.js    brouillard de guerre (zones inexplorées délavées)
   Lights.js      halos de lumière au sol la nuit
   Horizon.js     îles et villes lointaines dans la brume
@@ -361,24 +363,45 @@ fort ou camp de siège sur un bâtiment ; flotte ou balise à terre ; cargo sur 
 voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests/audit.mjs [graines] [époques] [forme]`.
 
 ## Performances
-- **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 16 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
-- **Végétation de loin :** au-delà de 70 unités (× `vegetation.scale`) d'un secteur, les petites plantes sans ombre ne sont plus dessinées ;
-  au-delà de 45, les arbres ronds prennent une forme simple (80 triangles au lieu de 420 : `lo` de l'espèce). Cités de l'archipel, qualité
-  haute : 7,5 → 5,0 millions de triangles par image de près, 11,4 → 5,6 en vue large, 17,2 → 6,3 sur tout l'archipel.
-- **Passes regroupées (`PostFX.js`) :** une seule passe normales + profondeur (`GBufferPass`) pour l'occlusion ambiante et les arêtes ; flou de
+- **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 32 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
+- **Végétation de loin :** au-delà de 26 unités (× `vegetation.scale`) d'un secteur, les espèces qui pèsent prennent une forme simple (`lo` : un triangle
+  par brin d'herbe, des arbres 2 à 4 fois plus légers) ; de 55 à 85, les petites plantes sans ombre s'éclaircissent une à une puis disparaissent. Démo,
+  qualité haute : 1,96 → 0,89 million de triangles de végétation par image à 18 unités, 1,76 → 0,74 à 60.
+- **Rives et rivières en secteurs (`Rivers.js`) :** galets, roseaux et touffes par secteurs de 16 unités, clairsemés puis cachés entre 22 et 40 ; l'eau et
+  son lit par secteurs de 32 (Paris, de près : 515 000 → 43 000 triangles par image).
+- **Un seul miroir pour la mer et les fleuves (eau 2) :** la réflexion plane (`Terrain.renderReflet`) se met à la hauteur du fleuve le plus proche du point visé
+  (`Rivers.hauteur`), sinon à celle de la mer ; rivières et fleuves y lisent leur ville, ses fenêtres et ses lampes, sans rendu de plus. Ni sous la glace ni dans la boue.
+- **Passes regroupées (`PostFX.js`) :** la scène n'est dessinée qu'une fois ; l'occlusion ambiante, les arêtes, l'anticrénelage
+  dans le temps et le flou lisent sa profondeur, d'où `NormalesPass` déduit les normales (un objet transparent qui doit y figurer, comme la mer,
+  écrit sa profondeur ; le feuillage s'écarte des arêtes par un alpha négatif, `uFeuillage`) ; flou de
   maquette et rayons de soleil dans la même passe (pas dessinée quand ni l'un ni l'autre n'agit) ; sortie (tonemapping, sRGB) et finition
   dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.
+- **Flou de maquette :** d'après la profondeur de la passe principale (le haut d'une tour visée reste net), calculé à demi-taille en deux
+  couches, derrière et devant le point visé ; le motif tourne d'un pixel à l'autre. `e.post.fx.uniforms.uPoints` : 32, plus pour un film.
+- **Ciel 2 (Ultra, Ultra 2K) :** brume de vallée en volume (`BrumePass` : 12 pas à demi-taille jusqu'à la profondeur ; le brouillard des
+  matériaux lui cède 60 % de sa force) et 18 cumulus en volume (`Clouds.volumes` : 10 pas, 30 lectures d'une texture 3D de 32³ au plus).
 - **Pixels plafonnés :** au plus ceux d'un écran 4K (4 millions sur iOS), suréchantillonnage compris : Ultra 2K sur un écran Retina ne rend
   plus 9 fois les pixels de l'écran.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
-- **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes : une passe normales + profondeur de plus, ultra et haute), `ibl` (éclairage
+- **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes, ultra et haute), `ibl` (éclairage
   d'environnement, sauf en basse, qui garde la lumière d'hémisphère entière), `taps` (échantillons du filtrage des ombres : 16, 5 en basse ;
   fixé au chargement). Les motifs procéduraux des bâtiments, du bitume et de l'herbe sont de toutes les qualités.
 - **Réglages (`new Engine(el, { quality, reglages })`, `engine.setReglages`) :** un préréglage de `QUALITY` (basse, moyenne, haute, ultra,
   ultra2k) et des surcharges clé par clé ; `engine.q` est le résultat. En plus des clés ci-dessus : `ssaa` (1, 1,5 ou 2 : le canevas est
   rendu à ssaa × sa taille et réduit par le navigateur), `textures` (0, 1024, 2048), `details`, `eau`, `ciel` (0, 1, 2), `fpsMax` (0 libre,
   30, 60). `setReglages({…})` change en cours de partie les clés de `EN_DIRECT` (dpr, ssaa, fpsMax, ombres, msaa, bloom, ao, rays, dof,
-  edges) ; les autres ne valent qu'au chargement. Test : `node tests/reglages.mjs`.
+  edges, taa, auto) ; les autres ne valent qu'au chargement. Test : `node tests/reglages.mjs`.
+- **Résolution qui s'adapte (`auto`, activé dans tous les préréglages ; `reglages: { auto: false }` pour la figer) :** sous les trois quarts de
+  60 i/s (ou de `fpsMax`) pendant 4 s, le rendu passe à 0,8 puis 0,6 fois sa taille ; il remonte après 15 s fluides, et de moins en moins
+  souvent si la remontée échoue. Une baisse qui n'accélère rien (le processeur peine) est annulée. Un pic isolé, un onglet caché ou le
+  chargement ne comptent pas ; un navigateur piloté (`navigator.webdriver` : tests, captures) et le film ne changent jamais de résolution.
+  `engine.cadence.echelle` : l'échelle du moment.
+- **Ombres en deux couches (`Ombres.js`) :** le cadre de l'ombre a une marge et ne suit la caméra que par bonds ; le décor fixe n'y est
+  redessiné que s'il a changé, ce qui bouge l'est toutes les 5 images par-dessus. Rien à déclarer : tout ce qui porte ombre est relu (matrice,
+  géométrie, instances, visibilité). Seule exception : une forme animée par son shader doit avoir un `customDepthMaterial`, qui la classe
+  avec ce qui bouge. Paris, qualité haute, à 60 : 4 600 000 → 1 830 000 triangles par image en déplacement ; caméra immobile, la pire image
+  passe de 4 760 000 à 1 270 000.
+- **Démarrage :** `start()` monte la scène, compile ses programmes en parallèle sans figer la page (`precompiler`), puis lance la boucle.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.

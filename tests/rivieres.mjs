@@ -27,5 +27,11 @@ for (const [i, sens] of [[2, -1], [nX - 3, 0]]) {
 }
 const pont = g.cells[g.chains[0][5]]; pont.road = true; R.semer(); const m = new THREE.Matrix4(); let n = 0;
 for (const o of R.decor.children) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); n++; assert(g.at(m.elements[12], m.elements[14]) !== pont || Math.hypot(m.elements[12] - pont.x, m.elements[14] - pont.z) > 0.6, 'rien sous le pont'); }
+// galets et roseaux par secteurs : tous là de près, moins nombreux à mi-distance, aucun au loin ; ressemés, rien ne reste des anciens ; l'eau aussi est découpée
+const D = R.decor.children, L0 = R.lits.get(pont.i)[3], ici = new THREE.Vector3(L0[0], L0[2], L0[1]), proche = D.reduce((a, b) => (b.boundingBox.distanceToPoint(ici) < a.boundingBox.distanceToPoint(ici) ? b : a)), total = proche.count, vue = (d) => { e.camera = { position: ici.clone().setY(ici.y + d) }; R.update(); return proche.visible ? proche.count : 0; };
+e.rig = { dist: 10 }; assert(D.length > 30 && D.every((o) => o.frustumCulled && o.boundingSphere.radius < 16)); assert.equal(vue(2), total); assert(D.some((o) => !o.visible), 'les secteurs lointains sont cachés'); assert(vue(31) > 0 && vue(31) < total); assert.equal(vue(60), 0);
+let jetes = 0; for (const o of D) o.addEventListener('dispose', () => jetes++); pont.road = false; R.semer(); assert(jetes === D.length && R.decor.children !== D && R.group.children.filter((o) => o.name === 'rives').length === 1, 'les anciens sont rendus');
+assert(R.group.children.filter((o) => o !== R.decor).every((o) => o.children.length > 4), 'lit et eau par secteurs');
+assert.equal(R.hauteur(L0[0], L0[1], 1).toFixed(2), L0[2].toFixed(2)); assert.equal(R.hauteur(1e4, 0, 30), undefined); // (le miroir de la réflexion plane)
 assert(joints > 150); assert(marche < 0.045, 'pas de marche : ' + marche); assert(large < 0.3); assert(etroit < 0.1, 'resserré aux portes : ' + etroit); assert(R.falls.length > 0); assert(n > 500);
 console.log(`OK  rivières : ${joints} raccords, plus forte pente ${marche.toFixed(3)}, demi-largeur ${large.toFixed(2)} au plus, ${etroit.toFixed(2)} aux portes des villes, ${R.falls.length} chutes, ${n} galets, roseaux et touffes`);

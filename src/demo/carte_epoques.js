@@ -17,6 +17,7 @@ import { ARMES, arme, joindre } from '../engine/Armes.js';
 import { carteArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';
+import { Diagnostic } from '../engine/Diagnostic.js';
 
 const P = new URLSearchParams(location.search), rng = makeRng('epoques'), R3 = Math.sqrt(3) / 2;
 // ── L'île : Bordeaux seule, la mer autour, le pays presque plat (les rues ne montent pas les marches)
@@ -59,6 +60,7 @@ const PASSE = g.cells.filter(c => [at(-6, -4), at(7, 7), at(8, -8), at(0, -13), 
 for (const c of PASSE) c.reserve = true;
 
 const e = window.hexa = creerVille(document.getElementById('app'), g, { quality: P.get('qualite') || (matchMedia('(pointer: coarse)').matches ? 'moyenne' : 'haute'), graine: 'epoques' });
+new Diagnostic(e); // (touche I)
 raccorderEaux(e); e.ambiance.speed = 0;
 e.systems.splice(e.systems.indexOf(e.ambient), 1); // (pas d'oiseaux devant la caméra)
 e.roads.group.visible = e.roads.decor.visible = false;

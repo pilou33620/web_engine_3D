@@ -1,6 +1,6 @@
 // La scène prête à l'emploi et l'API des quartiers (Ville.js) dans Chromium, depuis src/ (three par importmap) : creerVille sur une
 // petite île, puis e.ville pose, change de niveau, d'état et de spécialité, retire un quartier, pose et retire une route, joue un
-// événement ; on vérifie les bâtiments posés (catalogue, variante, instances dessinées) et le feuillage. Échoue à la moindre erreur.
+// événement ; on vérifie les bâtiments posés (catalogue, variante, instances dessinées), le feuillage, et que l'ombre gardée du décor fixe (Ombres.js) n'a pas de fantôme. Échoue à la moindre erreur.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -59,6 +59,25 @@ const R = await p.evaluate(async () => {
   // retirer : plus de bâtiment, le feuillage peut repousser
   V.retirer(a); await image();
   r.retire = [!a.building, B.items.has(a.i), dessines('moderne_q_residentiel')];
+  // panneau de diagnostic : ouvert, il répartit tous les triangles de l'image entre les étapes ; fermé, rien ne reste branché
+  { const D = new M.Diagnostic(e), R0 = e.renderer, f0 = R0.renderBufferDirect, o0 = R0.shadowMap.render; D.basculer(); e.setQuality('haute');
+    for (let n = 0; n < 200 && !(D.mesure?.etapes.ombres?.t && D.mesure.etapes['lissage temporel']); n++) await image(); // (l'ombre n'est pas refaite à chaque image)
+    const m = D.mesure, S = (o) => Object.values(o).reduce((s, x) => s + x.t, 0);
+    r.diag = [S(m.objets) > 1000, Math.abs(S(m.etapes) - m.triangles * m.images) < 1, m.etapes.ombres.t > 0, !!m.etapes.ambiance, m.pire > 0, D.el.textContent.includes('scène'), D.pris.size < 90];
+    D.basculer(); r.diagFerme = [R0.renderBufferDirect === f0, R0.shadowMap.render === o0, R0.info.autoReset, !D.el.isConnected, !Object.hasOwn(e.terrain, 'update'), !Object.hasOwn(e.post.fx, 'render')]; }
+  // l'ombre en deux couches : après chaque changement, la carte gardée est celle d'un calcul entier ; et sans changement, le décor fixe n'est pas redessiné
+  const T = await import('three'), { FullScreenQuad } = await import('three/examples/jsm/postprocessing/Pass.js'), O = e.ambiance.ombres, G = e.renderer, N = 512, rt = new T.WebGLRenderTarget(N, N, { type: T.FloatType });
+  const q = new FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(t, u).x); }' }));
+  const carte = () => { G.shadowMap.needsUpdate = true; e.post.render(0, e.time); G.copyTextureToTexture(e.ambiance.sun.shadow.map.depthTexture, O.garde.depthTexture); O.carte = null; q.material.uniforms.t.value = O.garde.depthTexture; G.setRenderTarget(rt); q.render(G); G.setRenderTarget(null); const P = new Float32Array(N * N * 4); G.readRenderTargetPixels(rt, 0, 0, N, N, P); return P; };
+  const ecart = () => { const x = carte(), y = carte(); let n = 0; for (let i = 0; i < x.length; i += 4) if (x[i] !== y[i]) n++; G.shadowMap.needsUpdate = true; e.post.render(0, e.time); return n; };
+  e.rig.focus(c2.x, c2.z, 12); for (let k = 0; k < 12; k++) await image();
+  const boite = new T.Mesh(new T.BoxGeometry(1, 3, 1), B.bodyMat.userData.plain); boite.castShadow = true; boite.position.set(c2.x + 1, 1, c2.z); let vide = carte();
+  r.fantomes = []; for (const f of [() => e.scene.add(boite), () => { boite.position.x -= 2; }, () => { boite.visible = false; }, () => { boite.visible = true; }, () => e.scene.remove(boite), () => V.retirer(c2), () => V.poser(c2, 'centre', { etat: 'niveau3', animer: false }), () => window.M.setSaison(e, 0)]) { f(); await image(); await image(); r.fantomes.push(ecart()); }
+  const plein = carte(); r.ombreLue = plein.some((z, i) => i % 4 === 0 && z !== vide[i]); // (la mesure voit bien les ombres changer)
+  for (let k = 0; k < 20; k++) await image(); const n0 = O.n, f0 = O.refaites; for (let k = 0; k < 15; k++) await image(); r.gardee = [O.n - n0, O.refaites - f0];
+  // contexte WebGL perdu puis rendu : three.js refait son calcul d'ombres, Ombres.js doit le reprendre en main
+  const f1 = O.refaites, perte = G.getContext().getExtension('WEBGL_lose_context'), rendu = new Promise(ok => G.domElement.addEventListener('webglcontextrestored', () => setTimeout(ok), { once: true })); perte.loseContext(); setTimeout(() => perte.restoreContext(), 200); await rendu;
+  for (let k = 0; k < 12; k++) await image(); r.reprise = [O.refaites - f1, ecart()];
   return r;
 });
 await p.screenshot({ path: '/tmp/scene.png' });
@@ -77,7 +96,12 @@ const tests = [
   ['spécialité sans dessin : le quartier de base', R.inconnue === 'moderne_q_industrie', R.inconnue],
   ['état inconnu refusé', R.refus],
   ['événement (cortège au gouvernement)', R.evenement],
+  ['diagnostic : triangles répartis par étape', R.diag.every(Boolean), R.diag.join()],
+  ['diagnostic fermé : plus rien de branché', R.diagFerme.every(Boolean), R.diagFerme.join()],
   ['route posée et dessinée, remplacée par un quartier', R.route && R.routeRemplacee],
+  ['ombre gardée : sans fantôme (ajout, déplacement, caché, montré, retrait, quartier retiré puis posé, hiver)', R.fantomes.every(n => n === 0) && R.ombreLue, R.fantomes.join() + ' points faux, ombres lues : ' + R.ombreLue],
+  ['ombre gardée : le décor fixe n\'est pas redessiné quand rien ne change', R.gardee[0] >= 4 && R.gardee[1] === 0, R.gardee.join(' calculs, décor fixe refait ')],
+  ['ombre gardée : reprise après la perte du contexte WebGL', R.reprise[0] > 0 && R.reprise[1] === 0, R.reprise.join(' couches refaites, points faux ')],
   ['quartier retiré', R.retire.join() === 'true,false,0', R.retire.join()],
 ];
 let echecs = 0;
