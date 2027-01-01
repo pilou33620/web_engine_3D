@@ -139,6 +139,7 @@ export const U = {
   uVeille: { value: 0 },        // les fenêtres éteintes la nuit : 0 aucune → 1 toutes (l'heure : Ambiance)
   uNight: { value: 0 },         // 0 jour → 1 nuit
   uCreux: { value: new THREE.Vector2(0.9, 0.35) }, // l'ombrage gardé dans les modèles (ombrage.js) : sur la lumière du ciel, sur celle du soleil
+  uFeuillage: { value: 1 },     // l'alpha écrit là où aucune arête ne doit être tracée (négatif pendant la passe principale, PostFX.js) : ce que le vent balance, et les facettes que l'ombrage arrondit ou aplanit (boules, pentes douces du sol)
   uCloudShadow: { value: 0.2 }, // force des ombres de nuages
   uCloudOff: { value: new THREE.Vector2() }, // décalage des ombres (vent)
   uDry: { value: 0 },           // 0 → 1 : sécheresse (canicule)
@@ -398,7 +399,7 @@ export function patchSurface(mat, { snow = true, fenetre = false, sway = 0, sway
           wp4 = instanceMatrix * wp4;
         #endif
         vWP = (modelMatrix * wp4).xyz;`);
-    sh.fragmentShader = `uniform vec2 uCreux;\nuniform float uSnow, uWet, uCloudShadow, uDry, uFrost, uTime, uNight, uFeuilles;
+    sh.fragmentShader = `uniform vec2 uCreux;\nuniform float uSnow, uWet, uCloudShadow, uDry, uFrost, uTime, uNight, uFeuilles, uFeuillage;
       ${flaques ? 'uniform vec2 uFlaque; uniform vec3 uSkyHor, uSkyZen;' : ''}
       uniform vec2 uCloudOff; uniform vec3 uSunDir;
       varying vec3 vWN; varying vec3 vWP;
@@ -456,7 +457,11 @@ export function patchSurface(mat, { snow = true, fenetre = false, sway = 0, sway
         ${snow ? 'roughnessFactor = mix(roughnessFactor, 0.6, frostM * 0.6);' : ''}`)
       .replace('#include <opaque_fragment>', `${flaques ? FLAQUES_REFLET : ''}
         #include <opaque_fragment>`)
-      .replace('#include <fog_fragment>', '#include <fog_fragment>\n' + atmosGLSL('vWP'));
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n' + atmosGLSL('vWP') + `
+#ifdef OPAQUE
+${sway > 0 ? '' : 'if (abs(dot(normalize(cross(dFdx(vWP), dFdy(vWP))), vWN)) < 0.97) '}gl_FragColor.a = uFeuillage;
+#endif
+`);
   };
   mat.customProgramCacheKey = () => `surf17-${fenetre}-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}-${tex}-${feuilles}-${flaques}${choix && TEX.size > 0 ? '-tx' : ''}`;
   return mat;

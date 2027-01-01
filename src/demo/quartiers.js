@@ -16,6 +16,7 @@ import { EPOQUES_CHOIX as EPOQUES, setSaison } from '../engine/Epoques.js';
 import { QUARTIERS, specDe, liaison, MOB } from '../engine/Quartiers.js';
 import { CATALOG } from '../engine/Buildings.js';
 import { STYLE } from '../engine/models.js';
+import { Diagnostic } from '../engine/Diagnostic.js';
 if (new URLSearchParams(location.search).has('dense')) STYLE.quartiers = 'dense'; // (quartiers.html?dense : les quartiers modernes en îlots serrés)
 
 // les routes entre quartiers (inscrites avant la création de Buildings, qui prépare un modèle par type du catalogue)
@@ -43,6 +44,7 @@ for (const ep of EPOQUES) for (const forme in FORMES) { const id = `${ep.id}_lie
 
 const $ = s => document.querySelector(s);
 const e = new Engine($('#app'), { quality: new URLSearchParams(location.search).get('qualite') || 'haute' });
+new Diagnostic(e); // (touche I)
 e.weather = e.add(new Weather(e));
 e.ambiance = e.add(new Ambiance(e));
 e.ambiance.setShadowSize?.(e.q.shadow);
