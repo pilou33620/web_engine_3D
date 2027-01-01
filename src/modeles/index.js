@@ -115,6 +115,8 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     rues: (cell) => raccords.rues(cell), mur: (cell) => raccords.mur(cell), get versionRues() { return raccords.version; },
     /** Le quartier de la case n'a plus de courant ou plus d'eau, ou en a de nouveau (it.eteint, it.sec), ou ses toits changent de couleur (it.blanc). */
     eteindre(cell) { const q = quartiers.get(cell.i); if (q) teinter(q.p, usures.get(cell.i) || 0, q.it); },
+    /** Le quartier de la case s'efface (k de 0, tel quel, à 1, noir) : un jeu met ainsi en avant les autres. */
+    voiler(cell, k = 0) { const it = cell.building; if (!it || (it.voile || 0) === k) return; it.voile = k; this.eteindre(cell); },
     /** Les n plus beaux murs aveugles du quartier de la case, pour y peindre : [{ x, y, z, a (l'angle de la façade), l, h }] ; cle change quand il est redessiné. Null : pas encore dessiné. */
     /** Les toits plats du quartier de la case, et leurs places libres (toits.js). Null : pas encore dessiné. */
     toits(cell) { const q = quartiers.get(cell.i); return q ? toitsPlats(cell, q.p.parts, vitre) : null; },
@@ -292,7 +294,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     return p;
   };
   THREE.ShaderChunk.emissivemap_fragment += '\n#ifdef USE_COLOR_ALPHA\n\ttotalEmissiveRadiance *= clamp( vColor.a, 0.0, 1.0 );\n#endif'; // (l'alpha de la teinte : 0, plus de courant)
-  const usures = new Map(), TERNE = new THREE.Vector4(), NOIR = new THREE.Vector4(0.1, 0.11, 0.14, 0), teinter = (p, u, { eteint: noir, sec, blanc }) => { const f = terne(u); TERNE.set(f.r, f.g, f.b, sec ? 2 : blanc ? 1.35 : 1); for (const [b, id] of p.parts) b.setColorAt(id, noir && (b.material === B.winMat || b.material === B.neonMat || b.material.emissiveIntensity > 0 && b.material.emissive?.getHex()) ? NOIR : TERNE); };
+  const usures = new Map(), TERNE = new THREE.Vector4(), NOIR = new THREE.Vector4(0.1, 0.11, 0.14, 0), teinter = (p, u, { eteint: noir, sec, blanc, voile = 0 }) => { const f = terne(u); TERNE.set(f.r * (1 - voile), f.g * (1 - voile), f.b * (1 - voile), sec ? 2 : blanc ? 1.35 : 1); for (const [b, id] of p.parts) b.setColorAt(id, noir && (b.material === B.winMat || b.material === B.neonMat || b.material.emissiveIntensity > 0 && b.material.emissive?.getHex()) ? NOIR : TERNE); };
   /** Les parkings à l'entrée des zones techniques (raccords.js) : l'enrobé, ses cinq places et quelques voitures. */
   const parkings = new Map(), TEINTES = [0xd8433a, 0xf0f0ec, 0x3a6fd8, 0xf2a03a, 0x2f3446, 0x4a9a5a];
   const garer = () => {
@@ -335,7 +337,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       if (q?.cle === cle) { q.it = it; continue; }
       if (!neuve && assembles > 0) { sale = true; continue; } // (en cours de partie : un nouveau dessin par image, pour ne pas figer ; au chargement, tous d'un coup)
       if (q) retirer(q.p);
-      const nT = types.size; let p = poserQuartier(id, it); if (types.size > nT) assembles++; if (seTourner(it, p.t)) { retirer(p); p = poserQuartier(id, it); } quartiers.set(i, { cle: cleDe(), p, it, fumees: p.fumees }); for (const o of p.anim) o.userData.c = i; if (usures.has(i) || it.eteint || it.sec || it.blanc) teinter(p, usures.get(i) || 0, it); if (e.time - it.born < POUSSE) { pousses.set(p, it.born); pousser(p, 0.02); }
+      const nT = types.size; let p = poserQuartier(id, it); if (types.size > nT) assembles++; if (seTourner(it, p.t)) { retirer(p); p = poserQuartier(id, it); } quartiers.set(i, { cle: cleDe(), p, it, fumees: p.fumees }); for (const o of p.anim) o.userData.c = i; if (usures.has(i) || it.eteint || it.sec || it.blanc || it.voile) teinter(p, usures.get(i) || 0, it); if (e.time - it.born < POUSSE) { pousses.set(p, it.born); pousser(p, 0.02); }
     }
     for (const [i, q] of quartiers) if (!vus.has(i)) { retirer(q.p); quartiers.delete(i); }
     if (mer.size !== casesMer.size || [...mer].some(c => !casesMer.has(c))) { for (const c of casesMer) c.mer = false; casesMer = mer; for (const c of mer) c.mer = true; rivage = true; } // (la mer entre dans ces cases : le terrain est à refaire, seulement quand on en pose ou en retire une)
@@ -475,7 +477,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       if (defriche) { defriche = false; e.vegetation.rebuild(); }
       lod(); gens.update(dt, t);
       for (const [p, ne] of pousses) { const u = (t - ne) / POUSSE, v = u - 1; if (u >= 1 || !p.parts.length) { pousses.delete(p); if (p.parts.length) pousser(p, 1); } else pousser(p, Math.max(0.02, 1 + 2.7 * v ** 3 + 1.7 * v ** 2)); } // (un petit rebond)
-      for (const q of quartiers.values()) for (const f of q.fumees || VIDE) if (!(f.masque & q.p.rues)) { f.acc += dt * f.rate; while (f.acc >= 1) { f.acc -= 1; e.particles?.emit(f.type, f.pos.x, f.pos.y, f.pos.z); } } // (les cheminées des fusions, comme celles du moteur)
+      for (const q of quartiers.values()) if (!q.it.calme) for (const f of q.fumees || VIDE) if (!(f.masque & q.p.rues)) { f.acc += dt * f.rate; while (f.acc >= 1) { f.acc -= 1; e.particles?.emit(f.type, f.pos.x, f.pos.y, f.pos.z); } } // (les cheminées des fusions, comme celles du moteur ; it.calme : une centrale à l'arrêt ne fume pas)
       for (const f of fumerolles) if (!occupee(f.c) && (f.acc += dt * 0.7) >= 1) { f.acc -= 1; e.particles?.emit('smoke', f.pos.x, f.pos.y, f.pos.z); }
       const n = U.uNight.value; cat.kit.nuit(n); lib.nuit(n);
       if (SAISON.v !== saison) { saison = SAISON.v; cat.kit.saison(saison); lib.saison(saison); }

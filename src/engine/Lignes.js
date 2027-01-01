@@ -15,7 +15,7 @@ export const pylone = () => geoDe(g => { // les bras le long de x, les fils part
   for (const [y, l] of [[0.5, 0.15], [0.59, 0.11]]) { g.seg([-l, y, 0], [l, y, 0], 0.006, C); for (const s of [-1, 1]) { g.seg([s * l, y, 0], [0, y + 0.045, 0], 0.0035, C); g.cyl(0.006, 0.006, 0.035, 6, 0x4f7f6a, { x: s * l * 0.95, y: y - 0.037 }); } } g.cone(0.012, 0.05, 4, C, { y: 0.62 });
 });
 /** Le poste, le quartier vers +x : la clôture et son portail, le portique où les fils arrivent, les isolateurs, deux transformateurs, la cabane bleue, le caniveau des câbles. */
-const poste = () => geoDe(g => {
+export const poste = () => geoDe(g => {
   const w = 0.38, d = 0.4, V = [-0.11, -0.037, 0.037, 0.11], rouge = (x, y, z, n) => { for (let j = 0; j < n; j++) g.cyl(0.0068, 0.0068, 0.004, 8, 0xb5583a, { x, y: y + j * 0.009, z }); };
   g.box(w, 0.06, d, 0xc9c4b8, { y: -0.05 }); g.box(w - 0.024, 0.0125, d - 0.024, 0xa9a69e);
   const n = 8, pieu = (x, z) => g.box(0.004, 0.05, 0.004, 0x6f7a83, { x, z, y: 0.008 }); for (let i = 0; i <= n; i++) for (const s of [-1, 1]) pieu((i / n - 0.5) * w * 0.98, s * d * 0.49); for (let i = 1; i < n; i++) { const z = (i / n - 0.5) * d * 0.98; pieu(-w * 0.49, z); if (Math.abs(i / n - 0.5) > 0.12) pieu(w * 0.49, z); }
