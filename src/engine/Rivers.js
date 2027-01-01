@@ -10,7 +10,7 @@
 //  d'équerre (archipel/fleuves.js) ; traverser() y prolonge la même eau, le même lit et les mêmes berges sur le tracé du modèle de la ville.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { U, NOISE_GLSL, ATMOS_PARS, atmosGLSL, surfaceMaterial, EAU_GLSL, SAISON, saisonne } from './shared.js';
+import { U, NOISE_GLSL, ATMOS_PARS, atmosGLSL, surfaceMaterial, EAU_GLSL, SAISON, saisonne, parSecteurs } from './shared.js';
 import { Geo } from './models.js';
 import { makeRng } from './noise.js';
 
@@ -24,6 +24,7 @@ const EAU = new THREE.Color(0x3f8c94), HIVER = new THREE.Color(0xa9d3e4), GEL = 
 const c3 = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, FOND = c3(0x5c6b52), GREVE = c3(0xd6c79a), HUMIDE = c3(0x9c8a62), TERRE = c3(0x93914f), DUNE = c3(0xcdb48c);
 const doux = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const MARCHE = 0.06, PENTE = 0.1, R3 = Math.sqrt(3) / 2; // (Terrain : une marche plus petite est une pente douce ; sur quelle longueur l'eau la descend)
+const RIVE = 16, RIVE_RARE = 22, RIVE_LOIN = 40; // (les galets et roseaux : côté d'un secteur ; distance de la caméra où ils se clairsèment, et où il n'en reste aucun)
 const LEVEE = 0.014; // (de combien l'eau est relevée au bord d'une ville qu'elle traverse : villes_plan.js y mène la sienne)
 /** Le lit et la berge en travers d'un cours, d'une rive à l'autre : [écart au milieu, hauteur au-dessus du sol, couleur, opacité, part de l'eau (1 : suit le niveau de l'eau, 0 : celui du sol)]. */
 function profil(o, g, sable) {
@@ -164,7 +165,7 @@ export class Rivers {
         W.n0 = B.n0 = null;
       });
     }
-    for (const m of this.maillages(W, B)) this.group.add(m); this.decorSale = true;
+    for (const m of this.maillages(W, B)) this.group.add(parSecteurs(m)); this.decorSale = true;
   }
   /** Le lit (dessous) et l'eau (après la mer, où l'embouchure se fond). */
   maillages(W, B) {
@@ -251,8 +252,13 @@ export class Rivers {
       }
     }
     this.decor = new THREE.Group(); this.decor.name = 'rives'; const c = new THREE.Color(), saison = SAISON.v;
-    for (const [genre, l] of Object.entries(L)) { if (!l.length) continue; const M = new THREE.InstancedMesh(F[genre], this.decorMat, l.length); M.receiveShadow = true; M.frustumCulled = false; M.userData.noAO = true;
-      l.forEach(([x, y, z, a, t, col, h], i) => { let k = 1; if (typeof col === 'string') { [col, k] = saisonne(col, { color: col === 'reed' ? 0x86a848 : 0x7fae45, dx: h, dz: x % 1, s: 1 }, saison); } m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(UP, a), new THREE.Vector3(t, t * k * (genre === 'galet' ? 1 : 0.85 + h * 0.35), t)); M.setMatrixAt(i, m); M.setColorAt(i, c.set(col).multiplyScalar(0.88 + h * 0.24)); }); this.decor.add(M); }
+    for (const [genre, tous] of Object.entries(L)) {
+      const S = {}; for (const o of tous) (S[Math.floor(o[0] / RIVE) + ',' + Math.floor(o[2] / RIVE)] ||= []).push(o);
+      for (const l of Object.values(S)) { const M = new THREE.InstancedMesh(F[genre], this.decorMat, l.length); M.receiveShadow = true; M.userData.noAO = true;
+        l.sort((a, b) => a[3] - b[3]); // (mélangés : ce que update retire au loin est pris partout)
+        l.forEach(([x, y, z, a, t, col, h], i) => { let k = 1; if (typeof col === 'string') { [col, k] = saisonne(col, { color: col === 'reed' ? 0x86a848 : 0x7fae45, dx: h, dz: x % 1, s: 1 }, saison); } m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(UP, a), new THREE.Vector3(t, t * k * (genre === 'galet' ? 1 : 0.85 + h * 0.35), t)); M.setMatrixAt(i, m); M.setColorAt(i, c.set(col).multiplyScalar(0.88 + h * 0.24)); });
+        M.computeBoundingBox(); M.computeBoundingSphere(); this.decor.add(M); }
+    }
     this.group.add(this.decor);
   }
 
@@ -260,6 +266,7 @@ export class Rivers {
     const n = this.e.q.eau ?? 0;
     if (n !== this.eau) { this.eau = this.waterMat.defines.EAU = n; this.waterMat.needsUpdate = true; }
     const pres = !(this.e.rig?.dist > 26); if (pres && this.semis?.length && (this.decorSale || this.saison !== SAISON.v)) this.semer(); if (this.decor) this.decor.visible = pres;
+    if (this.decor && pres) for (const M of this.decor.children) M.visible = (M.count = Math.ceil(M.instanceMatrix.count * (1 - doux(RIVE_RARE, RIVE_LOIN, M.boundingBox.distanceToPoint(this.e.camera.position))))) > 0;
   }
 
   /** Les points du tracé des rivières, par case ([x, z]). */
