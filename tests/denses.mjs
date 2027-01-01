@@ -116,6 +116,8 @@ if (!dedans || ecart > demiLargeurRoute()) erreurs.push(`voitures dans les quart
 // voitures instanciées (un maillage par variante) : chaque voiture a son instance à sa matrice (en float32) ; les bus remplacés libèrent la leur ;
 // les modèles d'époque, refaits à chaque voiture, n'en font qu'un maillage par modèle
 const ligne = [X.n[0], X.n[0].n[0]];
+V.setBus([ligne, [...ligne, ligne[1].n[0], ligne[1].n[0].n[0]]], [{}, { modele: 'benne', debut: 0.99 }]); // (un camion-poubelle, parti du bout de sa ligne)
+{ const [bus, benne] = V.cars.filter(c => c.ligne); if (!bus.bus || bus.k !== 1 || benne.bus || benne.k !== 2 || benne.b !== benne.ligne[2] || benne.g.userData.lots[0] !== V.lots.get(V.geos.benne.body)) erreurs.push('lignes de camions : modèle ou départ'); }
 V.setBus([ligne, ligne]); V.setBus([ligne]);
 V.addCars(9, makeRng('epoque'), k => new THREE.BoxGeometry(0.05, 0.04, 0.1 + (k % 3) * 0.02));
 V.update(0.05, 1);

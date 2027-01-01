@@ -107,7 +107,7 @@ plus `graine` (le décor). Puis `e.ville` pose les quartiers sans connaître le 
 | `quartier(cell)` | `{ base, specialites, etat }` ou `null` |
 | `niveau(cell, n)`, `etat(cell, etat)` | niveau 1 à 3 ; état `'niveau1'`…`'niveau3'`, `'chantier'`, `'ruine'`, `'friche'` |
 | `ajouterSpecialite(cell, id)`, `retirerSpecialite(cell, id)` | change le modèle (deux spécialités au plus sont dessinées) |
-| `evenement(type, cell, { delai, duree })` | `'match'`, `'marche'`, `'cortege'`, `'lancement'`, les fêtes `'fete'`, `'noel'`, `'carnaval'`, `'musique'` et l'hôpital de campagne `'epidemie'` (sans case : le premier quartier qui convient) |
+| `evenement(type, cell, { delai, duree, ou })` | `'match'`, `'marche'`, `'cortege'`, `'lancement'`, les fêtes `'fete'`, `'noel'`, `'carnaval'`, `'musique'` et l'hôpital de campagne `'epidemie'` (sans case : le premier quartier qui convient ; `ou` : l'id d'un autre quartier que le sien, `'cortege'` au `'centre'`) |
 | `route(cell, oui = true)` | pose ou retire une route (case défrichée, ou rendue à la nature) |
 | `refaire()` | refait tout de suite le feuillage et les routes changés (sinon fait à l'image suivante) |
 | `rng` | le hasard des arbres qui repoussent (`makeRng`), à remplacer par celui du jeu |
@@ -212,7 +212,7 @@ l'autre côté ; là où il croise une route, un passage à niveau (`e.roads.pas
 routes se redessinent à l'image suivante. Une case élargie par le jeu (`ville.avenue(cell, oui)`, soit `cell.avenue`) devient une avenue sans tram, des arbres
 au milieu ; elle se resserre vers une rue simple. `ville.cyclable(cell, oui)` y ajoute une piste cyclable de chaque côté, ses vélos garés et ses cyclistes. `node tests/avenues.mjs`.
 
-Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver),
+Ce que montre une gestion des transports : `e.vehicles.setBus(lignes, regles)` et `e.ferries.set([[iA, iB, { cle, n, v }]])` (n véhicules, vitesse v, `cle` pour les retrouver ; pour les bus, `debut`, de 0 à 1, place le départ sur la ligne, et `modele: 'benne'` en fait des camions-poubelles),
 `e.vehicles.camions` (Map case → 1 la nuit seulement, 2 jamais : les camions s'y effacent), `e.relais.set(cases)` (`Relais.js` : un petit silo P+R au bord de la case).
 `e.carrefours.set(cases)` (`Carrefours.js` : des feux à chaque entrée du carrefour, où les voitures s'arrêtent en file), `e.avions.set([[iA, iB, { genre, piste }]])` (`Avions.js` : un avion par vol,
 qui se pose en B s'il y a une piste), `e.toits.set([[case, 'potager' | 'terrasse']])` (`ToitsVivants.js`, sur les toits plats que trouve `e.modeles.toits(cell)`).
