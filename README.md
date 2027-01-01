@@ -27,7 +27,7 @@ piliers hexagonaux à flancs blancs, brume, ambiances jour/nuit, 12 météos (pl
 ```
 index.html, css/style.css     interface de la démo
 src/engine/                   le moteur (réutilisable)
-  Engine.js      noyau : rendu, boucle, événements, systèmes, qualité auto
+  Engine.js      noyau : rendu, boucle, événements, systèmes, qualité, résolution qui baisse seule si le jeu rame (réglage `auto`)
   CameraRig.js   caméra maquette (souris, tactile, clavier)
   hex.js         maths hexagonales, grille, A*
   noise.js       hasard et bruit à graine
@@ -38,6 +38,7 @@ src/engine/                   le moteur (réutilisable)
   models.js      modèles low-poly procéduraux (bâtiments, véhicules)
   Buildings.js   catalogue, bâtiments instanciés, routes, rails, lignes HT, ponts
   Ambiance.js    ambiances lumineuses + cycle jour/nuit, éclairage d'environnement (ciel de l'heure cuit en PMREM), ombres cadrées sur la vue
+  Ombres.js      la carte d'ombres en deux couches : le décor fixe, gardé, et ce qui bouge, redessiné par-dessus
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
   Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
@@ -384,7 +385,18 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
   ultra2k) et des surcharges clé par clé ; `engine.q` est le résultat. En plus des clés ci-dessus : `ssaa` (1, 1,5 ou 2 : le canevas est
   rendu à ssaa × sa taille et réduit par le navigateur), `textures` (0, 1024, 2048), `details`, `eau`, `ciel` (0, 1, 2), `fpsMax` (0 libre,
   30, 60). `setReglages({…})` change en cours de partie les clés de `EN_DIRECT` (dpr, ssaa, fpsMax, ombres, msaa, bloom, ao, rays, dof,
-  edges) ; les autres ne valent qu'au chargement. Test : `node tests/reglages.mjs`.
+  edges, taa, auto) ; les autres ne valent qu'au chargement. Test : `node tests/reglages.mjs`.
+- **Résolution qui s'adapte (`auto`, activé dans tous les préréglages ; `reglages: { auto: false }` pour la figer) :** sous les trois quarts de
+  60 i/s (ou de `fpsMax`) pendant 4 s, le rendu passe à 0,8 puis 0,6 fois sa taille ; il remonte après 15 s fluides, et de moins en moins
+  souvent si la remontée échoue. Une baisse qui n'accélère rien (le processeur peine) est annulée. Un pic isolé, un onglet caché ou le
+  chargement ne comptent pas ; un navigateur piloté (`navigator.webdriver` : tests, captures) et le film ne changent jamais de résolution.
+  `engine.cadence.echelle` : l'échelle du moment.
+- **Ombres en deux couches (`Ombres.js`) :** le cadre de l'ombre a une marge et ne suit la caméra que par bonds ; le décor fixe n'y est
+  redessiné que s'il a changé, ce qui bouge l'est toutes les 5 images par-dessus. Rien à déclarer : tout ce qui porte ombre est relu (matrice,
+  géométrie, instances, visibilité). Seule exception : une forme animée par son shader doit avoir un `customDepthMaterial`, qui la classe
+  avec ce qui bouge. Paris, qualité haute, à 60 : 4 600 000 → 1 830 000 triangles par image en déplacement ; caméra immobile, la pire image
+  passe de 4 760 000 à 1 270 000.
+- **Démarrage :** `start()` monte la scène, compile ses programmes en parallèle sans figer la page (`precompiler`), puis lance la boucle.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
 - **Mesurer :** `node tests/perf.mjs` donne, en qualité Ultra, les appels de dessin, les triangles et le temps de calcul par image.

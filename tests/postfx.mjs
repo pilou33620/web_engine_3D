@@ -36,8 +36,8 @@ const R = await p.evaluate(async () => {
   r.passes = co.passes.map(x => x.constructor.name).join();
   r.gbuffer = [P.ao._renderGBuffer, P.ao.normalRenderTarget === undefined, P.ao.depthTexture === co.passes[0].ms.depthTexture, P.edge.gb === co.passes[1], P.taa.profondeur === P.ao.depthTexture];
   { const s0 = R.render; let n = 0; R.render = function (sc, ...a) { if (sc === e.scene) n++; return s0.call(this, sc, ...a); }; P.render(0.016, 1); R.render = s0; r.dessins = n; }
-  { const E = e.camera.projectionMatrix.elements; let dedans = 0; P.taa.repos = 0; const f = P.taa.render; P.taa.render = function (...a) { dedans = E[8]; f.apply(this, a); }; P.render(0.016, 1); P.taa.render = f; r.taa = [dedans !== 0, E[8] === 0 && E[9] === 0, !e.camera.userData.fixe];
-    const vu = []; for (let i = 0; i < 45; i++) { P.taa.decaler(); vu.push(E[8] !== 0); P.taa.remettre(); } r.repos = vu.at(-1) === false && vu[0]; e.camera.position.x += 1; e.camera.updateMatrixWorld(); P.taa.decaler(); r.repos = r.repos && E[8] !== 0; P.taa.remettre(); e.camera.position.x -= 1; e.camera.updateMatrixWorld(); }
+  { const E = e.camera.projectionMatrix.elements; let dedans = 0; P.taa.repos = P.taa.n = 0; /* (n : un des 8 décalages est nul en x) */ const f = P.taa.render; P.taa.render = function (...a) { dedans = E[8]; f.apply(this, a); }; P.render(0.016, 1); P.taa.render = f; r.taa = [dedans !== 0, E[8] === 0 && E[9] === 0, !e.camera.userData.fixe];
+    P.taa.n = 0; const vu = []; for (let i = 0; i < 45; i++) { P.taa.decaler(); vu.push(E[8] !== 0); P.taa.remettre(); } r.repos = vu.at(-1) === false && vu[0]; e.camera.position.x += 1; e.camera.updateMatrixWorld(); P.taa.decaler(); r.repos = r.repos && E[8] !== 0; P.taa.remettre(); e.camera.position.x -= 1; e.camera.updateMatrixWorld(); }
   { const A = e.ambiance, S = (await import('/src/engine/shared.js')).SAISON, v = S.v, h = A.hour, bleu = (x) => { A.hour = x; A.update(9); return A.s.saison.z / A.s.saison.x; }; S.v = 0; r.soir = [bleu(12), bleu(18), bleu(0)]; S.v = v; A.hour = h; A.update(9); }
   r.pixels = R.domElement.width * R.domElement.height <= 3840 * 2160;
   r.rayons = [P.fx.rayons.width, R.domElement.width >> 1];
@@ -58,12 +58,9 @@ const R = await p.evaluate(async () => {
   const vue = (d) => { e.camera.position.set(0, d, d); V.update(); return [herbes.every(m => m.crown.visible), ronds.every(m => m.crown.geometry === m.k.crown)]; };
   r.veg = [herbes.length > 0 && ronds.length > 0, ...vue(3), ...vue(400)]; vue(48); r.rares = [herbes.some(m => m.crown.count > 0 && m.crown.count < m.n), S.filter(m => !m.k.herbe && m.n).every(m => m.crown.count === m.n)]; vue(3); r.rares.push(herbes.every(m => m.crown.count === m.n));
   r.cibles = [co.renderTarget1.samples, co.renderTarget2.samples, co.renderTarget1.depthBuffer, co.passes[0].ms?.samples];
-  // ombres : calculs (l'ombre dessinée) par image, caméra et soleil immobiles
-  let ombres = 0, img = 0; const sm = R.shadowMap.render, I = R.info.render;
-  R.shadowMap.render = function (...a) { const c = I.calls; sm.apply(this, a); if (I.calls > c) ombres++; };
-  const fin = e.on('frame', () => img++);
-  await images(12); fin(); R.shadowMap.render = sm;
-  r.ombres = [ombres, img];
+  // ombres : calculs par image, caméra et soleil immobiles (sans rien qui bouge, un calcul ne dessine rien)
+  let img = 0; const O = e.ambiance.ombres, n0 = O.n, fin = e.on('frame', () => img++);
+  await images(12); fin(); r.ombres = [O.n - n0, img];
   // éclairage d'environnement : recuit (autre heure) dans la même texture
   const A = e.ambiance, t0 = e.scene.environment; A.setHour(A.hour + 3); A.envT = -1e9; A.update(0);
   r.env = [!!t0, e.scene.environment === t0];

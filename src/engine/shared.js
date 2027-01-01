@@ -81,7 +81,7 @@ export function lotRapide(m) {
     m._multiDrawCount = v;
   };
   m._updateDrawParameters = function (cam, geo, mat) {
-    if (this._visibilityChanged) vis++;
+    if (this._visibilityChanged) this.vis = ++vis; // (this.vis : lu par Ombres.js)
     M.multiplyMatrices(cam.userData.fixe || cam.projectionMatrix, cam.matrixWorldInverse); // (fixe : la projection sans le décalage de l'anticrénelage dans le temps, PostFX.js)
     const ind = this._indirectTexture, ver = this._matricesTexture.version, w = mat.wireframe, E = cam.projectionMatrix.elements, ortho = cam.isOrthographicCamera, nor = !!mat.isMeshNormalMaterial;
     const memo = memos[+nor], f = FINESSE.k * 2 / (ortho ? E[0] * FINESSE.ombre : E[5] * FINESSE.h); let c = memo.get(cam);

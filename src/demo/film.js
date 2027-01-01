@@ -33,7 +33,7 @@ const PLANS = [
   { de: 30, cles: [[30, X + 1.2, Z, 0.2, 7, 0.34, 0.1], [34, X + 1.4, Z - 0.3, 0.2, 15, 0.5, 0.35]] },               // la ville, la nuit
 ];
 const R = e.rig, cam = { x: 0, z: 0, y: 0, d: 10, p: 0.5, a: 0 };
-R.update = R.apply = () => {}; R.pitch = () => cam.p; e.q.fpsMax = 0;
+R.update = R.apply = () => {}; R.pitch = () => cam.p; e.q.fpsMax = 0; e.q.auto = false;
 function viser([, x, z, y, d, p, a]) {
   Object.assign(cam, { x, z, y, d, p, a }); R.target.set(x, y, z); R.dist = R.goalDist = d; R.yaw = R.goalYaw = a;
   const c = e.camera; c.position.set(x + Math.sin(a) * Math.cos(p) * d, y + Math.sin(p) * d, z + Math.cos(a) * Math.cos(p) * d); c.near = Math.max(0.1, d * 0.04); c.far = d * 6 + 400; c.lookAt(R.target); c.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -89,4 +89,4 @@ window.image = (t) => {
   // (à 18 s : le tram rejoint le pont avant que la caméra le cherche)
   heure(t); if (t >= 18 && !lisseX) pas(1 / IPS); camera(t); pas(1 / IPS); return e.renderer.domElement;
 };
-window.PLANS = PLANS; window.IPS = IPS; setTimeout(() => { window.pretFilm = true; }, 1500);
+window.PLANS = PLANS; window.IPS = IPS; setTimeout(function pret() { if (file.length) window.pretFilm = true; else setTimeout(pret, 100); }, 1500); // (file : la boucle du moteur attend son image, ses programmes compilés)

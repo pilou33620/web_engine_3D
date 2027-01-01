@@ -94,7 +94,7 @@ export class Diagnostic {
     const g = (v) => this.ext ? (v / n).toFixed(1) : '–', T = { a: 0, t: 0, z: 0, g: 0 }, P = Object.entries(this.P);
     for (const [e, x] of P) for (const k in T) if (k !== 'z' || e !== 'reste') T[k] += x[k];
     this.mesure = { fps: n / duree * 1e3, pire: this.pire, appels: T.a / n, triangles: T.t / n, etapes: this.P, objets: this.O, images: n };
-    L.push(`${this.mesure.fps.toFixed(0)} i/s · pire image ${this.pire.toFixed(0)} ms · ${e.q.name} · ${c.width}×${c.height}`);
+    L.push(`${this.mesure.fps.toFixed(0)} i/s · pire image ${this.pire.toFixed(0)} ms · ${e.q.name} · ${c.width}×${c.height}${e.cadence?.echelle < 1 ? ` (résolution adaptée ×${e.cadence.echelle})` : ''}`);
     L.push(`${I.programs.length} programmes · ${I.memory.geometries} géométries · ${I.memory.textures} textures${performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1e6)} Mo (JS)` : ''}`, '');
     L.push(col('par image', 'appels', 'k tri', 'CPU ms', 'GPU ms'), col('TOTAL', Math.round(T.a / n), Math.round(T.t / n / 1e3), (T.z / n).toFixed(1), g(T.g)));
     // (« reste » compte aussi l'attente entre deux images : son temps n'est pas un coût)

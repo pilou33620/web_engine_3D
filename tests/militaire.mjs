@@ -64,7 +64,9 @@ const R = await p.evaluate(async () => {
   const scene = () => ({ enfants: e.scene.children.length, groupe: e.scene.children.some(o => o.name === 'militaire') });
   // une défense dégage sa case (comme un bâtiment) : ce changement du décor reste après set(null), on le fait d'avance pour comparer
   for (const d of MIL.vueComplete().defenses) e.vegetation.clearCell(e.grid.cells[d.cell]); e.vegetation.rebuild();
-  await attendre(500);
+  // (les appels se comparent ombres posées : le décor fixe, redessiné après un changement, compte une fois)
+  const repos = async () => { const O = e.ambiance.ombres; for (let f = -1; f !== O.refaites;) { f = O.refaites; for (const n = O.n + 8; O.n < n;) await image(); } };
+  await repos();
   r.avant = { ...scene(), ...(await MIL.mesure(10)), actif: M.actif };
   r.vide = [M.set(null), M.set({}), M.set({ bases: [], unites: [] }), M.actif, scene().groupe];
   // la vue complète
@@ -95,7 +97,7 @@ const R = await p.evaluate(async () => {
   for (const et of ['niveau1', 'niveau2', 'niveau3', 'chantier', 'ruine']) { e.ville.poser(B, 'militaire', { etat: et, animer: false }); r.niveaux.push(e.buildings.items.get(B.i)?.type + ':' + e.buildings.items.get(B.i)?.variant); }
   // tout vider : la scène d'avant
   M.set(null); await attendre(300);
-  r.apres = { ...scene(), ...(await MIL.mesure(10)), actif: M.actif, lots: M.lots };
+  await repos(); r.apres = { ...scene(), ...(await MIL.mesure(10)), actif: M.actif, lots: M.lots };
   return r;
 });
 await p.screenshot({ path: '/tmp/militaire.png' });
