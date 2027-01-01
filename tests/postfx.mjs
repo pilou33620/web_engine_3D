@@ -67,7 +67,12 @@ const R = await p.evaluate(async () => {
   const A = e.ambiance, t0 = e.scene.environment; A.setHour(A.hour + 3); A.envT = -1e9; A.update(0);
   r.env = [!!t0, e.scene.environment === t0];
   e.ambiance.setHour(0); P.dofEnabled = false; P.build(); await images(2); r.nuit = P.fx.enabled; // (sans flou ni rayons : pas de passe)
-  e.setQuality('basse'); await images(2);
+  // carte de lumière des lampes : là où il y a un quartier, rien quand le courant est coupé ni le jour ; redessinée seulement quand la vue s'éloigne
+  const { U } = await import('/src/engine/shared.js'), Lu = e.lights, sol = e.grid.cells.filter(c => c.h >= 0.1 && !c.river && !c.building), cq = sol[0], px = new Uint16Array(4); let dessins = 0; const rc = Lu.sceneCarte; rc.onBeforeRender = () => { dessins++; };
+  const clarte = () => { Lu.update(); const [x, z, h] = U.uLum.value; R.readRenderTargetPixels(Lu.rt, Math.floor(((cq.x - x) / h * 0.5 + 0.5) * 1024), Math.floor(((cq.z - z) / h * 0.5 + 0.5) * 1024), 1, 1, px); return px[0] > 0 && px[3] > 0; };
+  e.ville.poser(cq, 'commerce', { animer: false }); e.ville.poser(sol.at(-1), 'commerce', { animer: false }); e.rig.focus(cq.x, cq.z, 12); await images(3); const allumee = clarte(), n0 = dessins; await images(3); const fixe = dessins === n0; e.rig.target.x += 20; Lu.update(); const suit = dessins === n0 + 1; e.rig.target.x -= 20;
+  e.ville.eteindre([cq.i]); const noire = !clarte(); e.ville.eteindre([]); const force = U.uLum.value.w; e.ambiance.setHour(12); e.ambiance.update(0); Lu.update(); r.lampes = [allumee, fixe, suit, noire, force > 0, U.uLum.value.w === 0]; e.ambiance.setHour(0); e.ambiance.update(0);
+  e.setQuality('basse'); await images(2); r.lampesBasse = [U.uLum.value.w === 0, Lu.mesh.visible];
   r.basse = [P.bloom === null, co !== P.composer, P.composer.renderTarget1.depthBuffer, P.composer.passes.some(x => x.constructor.name === 'UnrealBloomPass')];
   return r;
 });
@@ -88,6 +93,8 @@ const tests = [
   ['Ultra : chaîne sans MSAA ni profondeur, une seule cible MSAA (rendu de la scène)', R.cibles.join() === '0,0,false,4', R.cibles.join()],
   ['ombre : au plus une fois par image, pas à chaque image quand rien ne bouge', R.ombres[1] >= 8 && R.ombres[0] <= Math.ceil(R.ombres[1] / 2) && R.ombres[0] >= 1, R.ombres.join(' ombres en ') + ' images'],
   ['éclairage d\'environnement recuit dans la même cible', R.env.join() === 'true,true', R.env.join()],
+  ['lampes : la carte éclaire le quartier, pas le quartier sans courant, rien le jour ; redessinée seulement quand la vue bouge', R.lampes.join() === 'true,true,true,true,true,true', R.lampes.join()],
+  ['Basse : pas de carte de lumière, les halos au sol', R.lampesBasse.join() === 'true,true', R.lampesBasse.join()],
   ['Basse : pas de halo (ni ses cibles), chaîne avec profondeur', R.basse.join() === 'true,true,true,false', R.basse.join()],
 ];
 let echecs = 0;

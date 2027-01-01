@@ -4,6 +4,7 @@
 //   neige / grêle, sol mouillé + flaques, ombres de nuages, sécheresse, givre,
 //   textures de sol procédurales (herbe, sable, terre craquelée, roche, neige, boue),
 //   feuillage « peint » (mouchetures + reflets chauds), brouillard de vallée,
+//   lumière des lampes la nuit,
 //   brouillard de guerre (zones inexplorées délavées) et balancement au vent.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -132,6 +133,8 @@ export const U = {
   uWind: { value: 0.4 },
   uSnow: { value: 0 },          // 0 → 1 : couverture neigeuse (ou de grêle)
   uWet: { value: 0 },           // 0 → 1 : sol mouillé, flaques
+  uLumTex: { value: blankFow }, // la carte de lumière des lampes (Lights.js) : leur couleur, et leur hauteur pondérée par leur clarté
+  uLum: { value: new THREE.Vector4(0, 0, 1, 0) }, // son centre (x, z), sa demi-taille, sa force (0 : le jour, et en Basse, rien à calculer)
   uVeille: { value: 0 },        // les fenêtres éteintes la nuit : 0 aucune → 1 toutes (l'heure : Ambiance)
   uNight: { value: 0 },         // 0 jour → 1 nuit
   uCreux: { value: new THREE.Vector2(0.9, 0.35) }, // l'ombrage gardé dans les modèles (ombrage.js) : sur la lumière du ciel, sur celle du soleil
@@ -209,6 +212,23 @@ export function atmosGLSL(wp, fogK = 1, fowK = 1, washK = 0.42) {
     }
   }`;
 }
+
+/** La part de la carte de lumière au point p (monde) : 1 au milieu, 0 au-delà du bord, où les halos au sol la remplacent (Lights.js). */
+export const LUM_BORD = `uniform vec4 uLum;
+  float lumBord(vec2 p){ vec2 b = abs(p - uLum.xy) / uLum.z; return 1.0 - smoothstep(0.8, 1.0, max(b.x, b.y)); }`;
+/** La lumière des lampes sur une surface de normale n : lue un peu devant et un peu derrière elle, la différence dit de quel côté est la lampe ; elle s'éteint
+ *  au-dessus et loin au-dessous de la lampe. Une lecture par pixel pour le sol, deux pour le reste. */
+const LUM_GLSL = `${LUM_BORD}
+  uniform sampler2D uLumTex;
+  const vec3 LUMA = vec3(0.3, 0.59, 0.11);
+  vec4 lampes(vec2 p){ return textureLod(uLumTex, (p - uLum.xy) / uLum.z * 0.5 + 0.5, 0.0) * lumBord(p); }
+  vec3 eclairement(vec3 p, vec3 n){
+    vec4 a = lampes(p.xz + n.xz * 0.06), b = abs(n.y) > 0.97 ? a : lampes(p.xz - n.xz * 0.06); vec3 c = (a.rgb + b.rgb) * 0.5;
+    float l = dot(c, LUMA); if (l < 1e-4) return vec3(0.0);
+    float h = (a.a + b.a) * 0.5 / l - p.y, e = h < 0.0 ? h : max(h - 0.2, 0.0); // (h : la lampe est plus haut que le point)
+    float face = (1.0 - abs(n.y)) * 0.35 + dot(a.rgb - b.rgb, LUMA) / l * 0.8 + n.y * clamp(h * 8.0, -1.0, 1.0);
+    return c * clamp(face, 0.0, 1.3) * exp(-e * e * 12.0) * uLum.w;
+  }`;
 
 /** Motifs procéduraux sans UV (coordonnées monde) : texPx, la taille d'un pixel en unités monde ; texVis(sz, px), la visibilité d'un motif
  *  de taille sz, nulle quand il tombe sous quelques pixels (sinon il scintille). */
@@ -366,6 +386,7 @@ export function patchSurface(mat, { snow = true, fenetre = false, sway = 0, sway
       ${ATMOS_PARS}
       ${NOISE_GLSL}
       ${soil || tex || feuilles ? TEX_PARS : ''}
+      ${LUM_GLSL}
       ${tx ? TX_PARS : ''}
       ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -401,7 +422,8 @@ export function patchSurface(mat, { snow = true, fenetre = false, sway = 0, sway
         ${soil ? 'totalEmissiveRadiance += soilGlow;' : ''}
         ${rim ? `float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += diffuseColor.rgb * rimF * 0.22 * (1.0 - uNight * 0.6);` : ''}`)
-      .replace('#include <aomap_fragment>', `#ifdef USE_COLOR_ALPHA
+      .replace('#include <aomap_fragment>', `if (uLum.w > 0.0) reflectedLight.indirectDiffuse += mix(vec3(dot(diffuseColor.rgb, LUMA)), diffuseColor.rgb, 0.5) * eclairement(vWP, vWN); // (à demi grisé : sous une lampe orangée, l'herbe n'est pas vert vif)
+        #ifdef USE_COLOR_ALPHA
         reflectedLight.indirectDiffuse *= mix(1.0, clamp(vColor.a, 0.0, 1.0), uCreux.x); reflectedLight.indirectSpecular *= mix(1.0, clamp(vColor.a, 0.0, 1.0), uCreux.x); reflectedLight.directDiffuse *= mix(1.0, clamp(vColor.a, 0.0, 1.0), uCreux.y); // (ombrage.js)
         #endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -410,7 +432,7 @@ export function patchSurface(mat, { snow = true, fenetre = false, sway = 0, sway
         ${snow ? 'roughnessFactor = mix(roughnessFactor, 0.6, frostM * 0.6);' : ''}`)
       .replace('#include <fog_fragment>', '#include <fog_fragment>\n' + atmosGLSL('vWP'));
   };
-  mat.customProgramCacheKey = () => `surf16-${fenetre}-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}-${tex}-${feuilles}${choix && TEX.size > 0 ? '-tx' : ''}`;
+  mat.customProgramCacheKey = () => `surf16b-${fenetre}-${snow}-${sway}-${swayBase}-${soil}-${foliage}-${rim}-${tex}-${feuilles}${choix && TEX.size > 0 ? '-tx' : ''}`;
   return mat;
 }
 
