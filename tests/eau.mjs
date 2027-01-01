@@ -24,7 +24,7 @@ const etat = () => p.evaluate(async () => {
   const e = hexa, info = e.renderer.info; info.autoReset = false;
   const appels = await new Promise(fin => { let n = 0, c = 0; info.reset(); const off = e.on('frame', () => { c += info.render.calls; info.reset(); if (++n >= 5) { off(); info.autoReset = true; fin(c / n); } }); });
   const T = e.terrain, rt = T.reflet?.getRenderTarget();
-  return { appels: Math.round(appels), eau: T.water.material.defines.EAU, ciel: e.ambiance.sky.material.defines.CIEL, nuages: e.clouds.geo.instanceCount, riviere: e.rivers.waterMat.defines.EAU,
+  return { appels: Math.round(appels), eau: T.water.material.defines.EAU, ciel: e.ambiance.sky.material.defines.CIEL, nuages: e.clouds.geo.instanceCount, cumulus: !!e.clouds.volume?.visible, riviere: e.rivers.waterMat.defines.EAU,
     reflet: rt ? [rt.width, rt.height] : null, image: e.renderer.getDrawingBufferSize(new e.THREE.Vector2()).toArray(), rendus: T.reflets || 0, rive: !!T.waterUniforms.uShoreTex.value };
 });
 await attendre(2500);
@@ -42,8 +42,8 @@ await p.evaluate(() => { hexa.rig.yaw = hexa.rig.goalYaw = hexa.rig.yaw - 0.8; h
 await attendre(2500);
 const b0 = await etat(), img1 = await pixels(), d = ecart(img0, img1);
 await b.close();
-const ok = !errs.length && a0.eau === 0 && a0.ciel === 0 && a0.riviere === 0 && !a0.reflet && a0.nuages === 188 // (la texture d’écume, faite une fois, reste : la page démarre en Haute, eau 1)
-  && a2.eau === 2 && a2.ciel === 2 && a2.riviere === 2 && a2.nuages > 188 && a2.reflet?.[0] === Math.round(a2.image[0] / 2) && a2.rive && r2 > r1 && s1 !== s2
+const ok = !errs.length && a0.eau === 0 && a0.ciel === 0 && a0.riviere === 0 && !a0.reflet && a0.nuages === 188 && !a0.cumulus // (la texture d’écume, faite une fois, reste : la page démarre en Haute, eau 1)
+  && a2.eau === 2 && a2.ciel === 2 && a2.riviere === 2 && a2.nuages === 80 && a2.cumulus && !b0.cumulus && b0.nuages === 188 && a2.reflet?.[0] === Math.round(a2.image[0] / 2) && a2.rive && r2 > r1 && s1 !== s2
   && !b0.reflet && b0.eau === 0 && b0.appels === a0.appels && d < 0.05;
 console.log(ok ? 'OK ' : 'ÉCHEC', JSON.stringify({ niveau0: a0, niveau2: a2, retour0: b0, refletRendus: [r1, r2], refletBouge: s1 !== s2, ecartImage0: +d.toFixed(4), erreurs: errs }));
 process.exit(ok ? 0 : 1);

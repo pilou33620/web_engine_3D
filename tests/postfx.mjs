@@ -73,16 +73,18 @@ const R = await p.evaluate(async () => {
     const bord = (o) => { o.updateMatrixWorld(); v.set(0, 0.9, 0).applyMatrix4(o.matrixWorld).project(c); const n = 120, px = new Uint8Array(n * 4); gl.readPixels(Math.round((v.x * 0.5 + 0.5) * W) - n / 2, Math.round((v.y * 0.5 + 0.5) * H), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); let k = 0; for (let i = 1; i < n; i++) k = Math.max(k, Math.abs(px[i * 4 + 1] - px[i * 4 - 3])); return k; };
     { const px = new Uint8Array(4), N = (x, y, z) => { v.set(x, y, z).project(c); R.readRenderTargetPixels(co.passes[1].rt, Math.round((v.x * 0.5 + 0.5) * W), Math.round((v.y * 0.5 + 0.5) * H), 1, 1, px); return new T.Vector3(px[0], px[1], px[2]).divideScalar(127.5).subScalar(1).transformDirection(c.matrixWorld); };
       m[0].rotation.y = 0.5; m[0].updateMatrixWorld(); P.render(0.016, 1); const w = (x, y, z) => m[0].localToWorld(new T.Vector3(x, y, z)).toArray(); r.normales = [N(...w(0, 0.3, 0.25)).z - Math.cos(0.5), N(...w(-0.25, 0.3, 0)).x + Math.cos(0.5), px[3] - 255]; m[0].rotation.y = 0; }
+    { const f = (await import('/src/engine/shared.js')).U.uHFog, h = f.value, H2 = P.brume.rt, px = new Uint16Array(4), lu = (x, y, z) => { v.set(x, y, z).project(c); R.readRenderTargetPixels(H2, Math.round((v.x * 0.5 + 0.5) * H2.width), Math.round((v.y * 0.5 + 0.5) * H2.height), 1, 1, px); return T.DataUtils.fromHalfFloat(px[3]); };
+      f.value = 0.8; c.position.set(300, 6, 9); c.lookAt(300, 0, 0); c.updateMatrixWorld(); m[0].position.set(300, 1.5, 0); m[0].updateMatrixWorld(); P.render(0.016, 1); r.brume = [lu(300, 2.9, 0.25), lu(300, 0.05, 0.3), f.value]; f.value = h; c.position.set(0, 50.5, 9); c.lookAt(0, 50, 0); c.updateMatrixWorld(); m[0].position.set(-1, 50.5, 0); }
     const vue = (a) => { P.dofAmount = a; P.taa.neuf = true; P.taa.repos = 99; P.render(0.016, 1); return m.map(bord); }; const net = vue(0), flou = vue(1); r.flou = flou.map((x, i) => x / net[i]); P.dofAmount = undefined; for (const o of m) e.scene.remove(o); e.rig.target.copy(cible); e.rig.apply(true); }
   e.ambiance.setHour(0); P.dofEnabled = false; P.build(); await images(2); r.nuit = P.fx.enabled; // (sans flou ni rayons : pas de passe)
-  e.setQuality('basse'); await images(2);
+  e.setQuality('haute'); r.haute = P.brume === null; e.setQuality('basse'); await images(2);
   r.basse = [P.bloom === null, co !== P.composer, P.composer.renderTarget1.depthBuffer, P.composer.passes.some(x => x.constructor.name === 'UnrealBloomPass')];
   return r;
 });
 await b.close(); srv.close();
 const tests = [
   ['aucune erreur', !erreurs.length, erreurs.join(' | ')],
-  ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,NormalesPass,HexaAOPass,EdgePass,TAAPass,FxPass,UnrealBloomPass,FinishPass', R.passes],
+  ['Ultra : passes regroupées', R.passes === 'MSAARenderPass,NormalesPass,HexaAOPass,EdgePass,BrumePass,TAAPass,FxPass,UnrealBloomPass,FinishPass', R.passes],
   ['anticrénelage dans le temps : la caméra n\'est décalée que pendant le rendu', R.taa.join() === 'true,true,true', R.taa.join()],
   ['anticrénelage dans le temps : le décalage s\'éteint quand la vue est immobile, et revient dès qu\'elle bouge', R.repos === true],
   ['l\'hiver bleuit midi et la nuit, pas le coucher du soleil', R.soir[0] > 1.15 && R.soir[2] > 1.15 && R.soir[1] < 1.05, R.soir.map(x => x.toFixed(2)).join()],
@@ -91,6 +93,7 @@ const tests = [
   ['lot : places réutilisées, liste gardée tant que rien ne bouge, juste sinon', R.lot.join() === '1,3,5,5,true,4,0', R.lot.join()],
   ['occlusion, arêtes et anticrénelage lisent la profondeur de la passe principale : la scène n\'est dessinée qu\'une fois', R.gbuffer.join() === 'false,true,true,true,true' && R.dessins === 1, R.gbuffer.join() + ' ' + R.dessins],
   ['les normales déduites de la profondeur sont celles des faces', R.normales.every(x => Math.abs(x) < 0.02), R.normales.map(x => x.toFixed(3)).join()],
+  ['brume en volume : le pied d\'une tour y est, pas son sommet ; le brouillard des matériaux est rendu tel quel', R.brume[1] < 0.9 && R.brume[0] > R.brume[1] + 0.05 && R.brume[2] === 0.8, R.brume.join()],
   ['pixels plafonnés à ceux d\'un écran 4K', R.pixels],
   ['flou de maquette : une tour au point de netteté est nette jusqu\'en haut, une tour lointaine est floue', R.flou[0] > 0.85 && R.flou[1] < 0.6, R.flou.map(x => x.toFixed(2)).join()],
   ['nuit sans flou : la passe flou + rayons n\'est pas dessinée', R.nuit === false],
@@ -98,6 +101,7 @@ const tests = [
   ['Ultra : chaîne sans MSAA ni profondeur, une seule cible MSAA (rendu de la scène)', R.cibles.join() === '0,0,false,4', R.cibles.join()],
   ['ombre : au plus une fois par image, pas à chaque image quand rien ne bouge', R.ombres[1] >= 8 && R.ombres[0] <= Math.ceil(R.ombres[1] / 2) && R.ombres[0] >= 1, R.ombres.join(' ombres en ') + ' images'],
   ['éclairage d\'environnement recuit dans la même cible', R.env.join() === 'true,true', R.env.join()],
+  ['Haute (ciel 1) : pas de brume en volume', R.haute],
   ['Basse : pas de halo (ni ses cibles), chaîne avec profondeur', R.basse.join() === 'true,true,true,false', R.basse.join()],
 ];
 let echecs = 0;

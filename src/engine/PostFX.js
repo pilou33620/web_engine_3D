@@ -6,7 +6,7 @@
 //  Passes regroupées : une passe normales + profondeur pour l'occlusion et les arêtes, flou et rayons ensemble, sortie et finition ensemble.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import { U, CHALEUR, FINESSE } from './shared.js';
+import { U, CHALEUR, FINESSE, NOISE_GLSL } from './shared.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -20,7 +20,10 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 class MSAARenderPass extends RenderPass {
   constructor(scene, camera, ms, copie) { super(scene, camera); this.ms = ms; this.copie = copie; ms.depthTexture = new THREE.DepthTexture(1, 1); }
   setSize(w, h) { this.ms.setSize(w, h); }
-  render(renderer, writeBuffer, readBuffer) { U.uFeuillage.value = -4; super.render(renderer, writeBuffer, this.ms); U.uFeuillage.value = 1; this.copie.render(renderer, readBuffer, this.ms); }
+  render(renderer, writeBuffer, readBuffer) {
+    const h = U.uHFog.value; if (this.brume) U.uHFog.value *= 1 - PART; // (le reste est à BrumePass)
+    U.uFeuillage.value = -4; super.render(renderer, writeBuffer, this.ms); U.uFeuillage.value = 1; U.uHFog.value = h;
+    this.copie.render(renderer, readBuffer, this.ms); }
   dispose() { this.ms.depthTexture.dispose(); this.ms.dispose(); super.dispose(); }
 }
 
@@ -99,6 +102,47 @@ class EdgePass extends Pass {
   }
   dispose() { this.q.material.dispose(); this.q.dispose(); }
 }
+/** La distance d'un pixel, lue dans la profondeur de la passe principale (uProf : les plans proche et lointain). */
+const PROFONDEUR = `uniform sampler2D tDepth; uniform vec2 uProf; float dist(vec2 uv){ return uProf.x * uProf.y / (uProf.y - textureLod(tDepth, uv, 0.0).x * (uProf.y - uProf.x)); }
+`;
+/** Brume de vallée en volume (niveau de ciel 2) : 12 pas le long du rayon, dans la couche de brume, jusqu'à l'objet (à demi-taille : 48 bruits calculés par pixel, soit
+ *  12 par pixel de l'image, sans texture, puis 9 lectures pour la poser). Mêmes nappes que le brouillard des matériaux (atmosGLSL), dont elle prend la part PART ; sommets bosselés d'où sortent les
+ *  tours ; le soleil la dore à contre-jour et la perce entre les ombres des nuages. Rend la lumière ajoutée, et en alpha ce qui reste de l'image. */
+const PART = 0.6, BRUME = `varying vec2 vUv; ${PROFONDEUR} uniform vec3 uCam, uSunDir, uSunCol, uFogCol; uniform mat3 uVue; uniform vec2 uCloudOff; uniform float uDense, uHFogTop, uTime, uCloudShadow, uLoin;
+    ${NOISE_GLSL}
+    void main(){
+      vec3 d = uVue * vec3(vUv * 2.0 - 1.0, 1.0); float haut = uHFogTop * 0.65, a = 0.3, b = min(dist(vUv), uLoin), y0 = (-0.15 - uCam.y) / d.y, y1 = (haut - uCam.y) / d.y; // (d : le rayon, pour une profondeur de 1)
+      a = max(a, min(y0, y1)); b = min(b, max(y0, y1)); gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); if (b <= a) return;
+      float pas = (b - a) / 12.0, t = a + pas * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), T = 1.0, l = length(d) * pas * uDense * 1.4; vec3 c = vec3(0.0);
+      float s = pow(max(dot(normalize(d), uSunDir), 0.0), 3.0) * 0.3 + 0.03;
+      for (int i = 0; i < 12; i++) { vec3 p = uCam + d * t; t += pas;
+        float n = 0.3 + 1.1 * smoothstep(0.3, 0.75, vnoise(p.xz * 0.09 + vec2(uTime * 0.02, uTime * 0.013))), h = uHFogTop * (0.12 + 0.53 * vnoise(p.xz * 0.6 + vec2(p.y * 0.7 - uTime * 0.04, uTime * 0.03)));
+        float k = 1.0 - exp(-l * n * (1.0 - smoothstep(0.0, h, p.y))); if (k < 1e-4) continue;
+        c += T * k * (uFogCol * mix(0.92, 1.06, clamp(p.y / h, 0.0, 1.0)) + uSunCol * s * (1.0 - cloudShade(p.xz, uCloudOff, uCloudShadow))); T *= 1.0 - k; }
+      gl_FragColor = vec4(c, T); }`;
+/** La brume, à demi-taille, posée sur l'image : des quatre valeurs voisines, celles de la même distance comptent le plus (le bord d'une tour reste net). */
+const POSER = `varying vec2 vUv; ${PROFONDEUR} uniform sampler2D tBrume;
+    void main(){ vec2 R = vec2(textureSize(tBrume, 0)), q = vUv * R - 0.5, f = fract(q); float z = dist(vUv), S = 0.0; vec4 c = vec4(0.0);
+      for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)), uv = (floor(q) + o + 0.5) / R; float w = (0.05 + abs(1.0 - o.x - f.x)) * (0.05 + abs(1.0 - o.y - f.y)) / (0.01 + abs(dist(uv) - z) / z); c += texture2D(tBrume, uv) * w; S += w; }
+      gl_FragColor = c / S; }`;
+class BrumePass extends Pass {
+  constructor(engine, profondeur) {
+    super(); this.needsSwap = false; this.e = engine; this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    const u = this.u = { ...U, tDepth: { value: profondeur }, uProf: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uVue: { value: new THREE.Matrix3() }, uSunCol: { value: new THREE.Color() }, uFogCol: { value: new THREE.Color() }, uLoin: { value: 100 }, uDense: { value: 0 }, tBrume: { value: this.rt.texture } };
+    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: TAA.vertexShader, fragmentShader: BRUME }));
+    this.p = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: TAA.vertexShader, fragmentShader: POSER, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+  }
+  setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+  render(renderer, writeBuffer, readBuffer) {
+    const c = this.e.camera, A = this.e.ambiance, u = this.u, E = c.projectionMatrix.elements, M = c.matrixWorld.elements, x = 1 / E[0], y = 1 / E[5]; if (!A) return;
+    u.uProf.value.set(c.near, c.far); u.uCam.value.copy(c.position); u.uLoin.value = this.e.rig.dist * 3 + 20; u.uDense.value = U.uHFog.value + 0.3 * Math.max(0, 1 - Math.abs(A.hour - 6.5) / 1.8, this.e.weather?.s.storm || 0); // (à l'aube et sous l'orage, plus épaisse)
+    u.uFogCol.value.copy(A.s.fog); u.uSunCol.value.copy(A.sun.color).multiplyScalar(A.sun.intensity);
+    u.uVue.value.set(M[0] * x, M[4] * y, -M[8], M[1] * x, M[5] * y, -M[9], M[2] * x, M[6] * y, -M[10]);
+    const ac = renderer.autoClear; renderer.setRenderTarget(this.rt); this.q.render(renderer); renderer.autoClear = false; renderer.setRenderTarget(readBuffer); this.p.render(renderer); renderer.autoClear = ac;
+  }
+  dispose() { this.rt.dispose(); for (const q of [this.q, this.p]) { q.material.dispose(); q.dispose(); } }
+}
+
 /** Anticrénelage dans le temps : la caméra est décalée d'une fraction de pixel à chaque image (PostFX.render) et l'image mêlée à la précédente,
  *  relue là où se trouvait chaque point (profondeur de la passe principale). Câbles, clôtures et fenêtres ne scintillent plus quand la caméra bouge. Contre les traînées :
  *  l'ancienne couleur est ramenée parmi celles des 9 pixels voisins ; plus elle en était loin (une voiture, un train), moins elle compte. */
@@ -153,9 +197,8 @@ class TAAPass extends Pass {
   }
   dispose() { for (const t of this.rt) t.dispose(); for (const q of [this.q, this.p]) { q.material.dispose(); q.dispose(); } }
 }
-/** La distance d'un pixel (profondeur de la passe principale) et son flou, en pixels : |1 − mise au point / distance|, négatif devant le point visé. */
-const DISTANCE = `uniform sampler2D tDiffuse, tDepth; uniform vec2 uRes, uProf; uniform float uFocus, uAmt; varying vec2 vUv;
-    float dist(vec2 uv){ return uProf.x * uProf.y / (uProf.y - textureLod(tDepth, uv, 0.0).x * (uProf.y - uProf.x)); }
+/** Le flou d'un pixel, en pixels : |1 − mise au point / distance|, négatif devant le point visé. */
+const DISTANCE = `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFocus, uAmt; varying vec2 vUv; ${PROFONDEUR}
     float flou(float z){ float e = 1.0 - uFocus / z; return sign(e) * uAmt * smoothstep(0.06, 0.8, abs(e)) * uRes.y * 0.017; }
     vec2 tour(){ float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return vec2(cos(a), sin(a)); } // le motif tourne d'un pixel à l'autre : pas de contours répétés
     vec2 spirale(float i, float n, vec2 t){ float a = i * 2.39996; return sqrt((i + 0.5) / n) * vec2(cos(a) * t.x - sin(a) * t.y, sin(a) * t.x + cos(a) * t.y); }`;
@@ -286,7 +329,7 @@ export class PostFX {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     for (const p of this.composer?.passes || []) p.dispose(); // (les cibles de rendu des passes : un changement de réglage les refait)
     this.composer?.dispose?.();
-    const { msaa, ao: occ, edges: ar, taa, dof } = this.q, prof = msaa || occ || ar || taa || dof; // (prof : une cible à part, dont la profondeur se lit)
+    const { msaa, ao: occ, edges: ar, taa, dof } = this.q, prof = msaa || occ || ar || taa || dof || this.q.ciel >= 2; // (prof : une cible à part, dont la profondeur se lit)
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: !prof }));
     const sc = prof ? new MSAARenderPass(scene, camera, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: msaa || 0 }), this.composer.copyPass) : new RenderPass(scene, camera);
     this.composer.addPass(sc);
@@ -304,6 +347,8 @@ export class PostFX {
     }
     this.edge = edges ? new EdgePass(this.e, gb) : null;
     if (this.edge) this.composer.addPass(this.edge);
+    this.brume = this.q.ciel >= 2 ? new BrumePass(this.e, sc.ms.depthTexture) : null;
+    if (this.brume) { this.composer.addPass(this.brume); sc.brume = true; }
     this.taa = this.q.taa ? new TAAPass(this.e, sc.ms.depthTexture) : null;
     if (this.taa) this.composer.addPass(this.taa);
     this.dofOn = !!this.q.dof && this.dofEnabled !== false;

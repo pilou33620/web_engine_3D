@@ -41,7 +41,7 @@ src/engine/                   le moteur (réutilisable)
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
   Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
-  Clouds.js      nappes de brume et cumulus
+  Clouds.js      nappes de brume et cumulus (en volume au niveau de ciel 2)
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
@@ -367,6 +367,8 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
   dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.
 - **Flou de maquette :** d'après la profondeur de la passe principale (le haut d'une tour visée reste net), calculé à demi-taille en deux
   couches, derrière et devant le point visé ; le motif tourne d'un pixel à l'autre. `e.post.fx.uniforms.uPoints` : 32, plus pour un film.
+- **Ciel 2 (Ultra, Ultra 2K) :** brume de vallée en volume (`BrumePass` : 12 pas à demi-taille jusqu'à la profondeur ; le brouillard des
+  matériaux lui cède 60 % de sa force) et 18 cumulus en volume (`Clouds.volumes` : 10 pas, 30 lectures d'une texture 3D de 32³ au plus).
 - **Pixels plafonnés :** au plus ceux d'un écran 4K (4 millions sur iOS), suréchantillonnage compris : Ultra 2K sur un écran Retina ne rend
   plus 9 fois les pixels de l'écran.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
