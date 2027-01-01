@@ -362,6 +362,8 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
   qualité haute : 1,96 → 0,89 million de triangles de végétation par image à 18 unités, 1,76 → 0,74 à 60.
 - **Rives et rivières en secteurs (`Rivers.js`) :** galets, roseaux et touffes par secteurs de 16 unités, clairsemés puis cachés entre 22 et 40 ; l'eau et
   son lit par secteurs de 32 (Paris, de près : 515 000 → 43 000 triangles par image).
+- **Un seul miroir pour la mer et les fleuves (eau 2) :** la réflexion plane (`Terrain.renderReflet`) se met à la hauteur du fleuve le plus proche du point visé
+  (`Rivers.hauteur`), sinon à celle de la mer ; rivières et fleuves y lisent leur ville, ses fenêtres et ses lampes, sans rendu de plus. Ni sous la glace ni dans la boue.
 - **Passes regroupées (`PostFX.js`) :** une seule passe normales + profondeur (`GBufferPass`) pour l'occlusion ambiante et les arêtes ; flou de
   maquette et rayons de soleil dans la même passe (pas dessinée quand ni l'un ni l'autre n'agit) ; sortie (tonemapping, sRGB) et finition
   dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.

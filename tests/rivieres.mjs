@@ -32,5 +32,6 @@ const D = R.decor.children, L0 = R.lits.get(pont.i)[3], ici = new THREE.Vector3(
 e.rig = { dist: 10 }; assert(D.length > 30 && D.every((o) => o.frustumCulled && o.boundingSphere.radius < 16)); assert.equal(vue(2), total); assert(D.some((o) => !o.visible), 'les secteurs lointains sont cachés'); assert(vue(31) > 0 && vue(31) < total); assert.equal(vue(60), 0);
 let jetes = 0; for (const o of D) o.addEventListener('dispose', () => jetes++); pont.road = false; R.semer(); assert(jetes === D.length && R.decor.children !== D && R.group.children.filter((o) => o.name === 'rives').length === 1, 'les anciens sont rendus');
 assert(R.group.children.filter((o) => o !== R.decor).every((o) => o.children.length > 4), 'lit et eau par secteurs');
+assert.equal(R.hauteur(L0[0], L0[1], 1).toFixed(2), L0[2].toFixed(2)); assert.equal(R.hauteur(1e4, 0, 30), undefined); // (le miroir de la réflexion plane)
 assert(joints > 150); assert(marche < 0.045, 'pas de marche : ' + marche); assert(large < 0.3); assert(etroit < 0.1, 'resserré aux portes : ' + etroit); assert(R.falls.length > 0); assert(n > 500);
 console.log(`OK  rivières : ${joints} raccords, plus forte pente ${marche.toFixed(3)}, demi-largeur ${large.toFixed(2)} au plus, ${etroit.toFixed(2)} aux portes des villes, ${R.falls.length} chutes, ${n} galets, roseaux et touffes`);

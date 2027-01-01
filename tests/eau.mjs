@@ -38,12 +38,15 @@ const s1 = await somme(), r1 = (await etat()).rendus;
 await p.evaluate(() => { hexa.rig.yaw = hexa.rig.goalYaw = hexa.rig.yaw + 0.8; hexa.rig.apply(true); });
 await attendre(1500);
 const s2 = await somme(), r2 = (await etat()).rendus;
+// devant un fleuve, le miroir monte à la hauteur de son eau (il y reflète la ville), et revient à celle de la mer
+const miroir = await p.evaluate(async () => { const e = hexa, T = e.rig.target.clone(), d = e.rig.dist, attendre = (n) => new Promise(ok => { const o = e.on('frame', () => { if (!--n) { o(); ok(); } }); }), l = [...e.rivers.lits.values()].map(l => l[l.length >> 1]).filter(Boolean).sort((a, b) => b[2] - a[2])[0];
+  e.rig.focus(l[0], l[1], 10); await attendre(40); const r = [+Math.abs(e.terrain.miroir - l[2]).toFixed(3), e.rivers.waterMat.visible]; e.rig.focus(T.x, T.z, d); return r; });
 await p.evaluate(() => { hexa.rig.yaw = hexa.rig.goalYaw = hexa.rig.yaw - 0.8; hexa.rig.apply(true); hexa.q.eau = 0; hexa.q.ciel = 0; });
 await attendre(2500);
 const b0 = await etat(), img1 = await pixels(), d = ecart(img0, img1);
 await b.close();
 const ok = !errs.length && a0.eau === 0 && a0.ciel === 0 && a0.riviere === 0 && !a0.reflet && a0.nuages === 188 // (la texture d’écume, faite une fois, reste : la page démarre en Haute, eau 1)
-  && a2.eau === 2 && a2.ciel === 2 && a2.riviere === 2 && a2.nuages > 188 && a2.reflet?.[0] === Math.round(a2.image[0] / 2) && a2.rive && r2 > r1 && s1 !== s2
+  && a2.eau === 2 && a2.ciel === 2 && a2.riviere === 2 && a2.nuages > 188 && a2.reflet?.[0] === Math.round(a2.image[0] / 2) && a2.rive && r2 > r1 && s1 !== s2 && miroir[0] < 0.05 && miroir[1]
   && !b0.reflet && b0.eau === 0 && b0.appels === a0.appels && d < 0.05;
-console.log(ok ? 'OK ' : 'ÉCHEC', JSON.stringify({ niveau0: a0, niveau2: a2, retour0: b0, refletRendus: [r1, r2], refletBouge: s1 !== s2, ecartImage0: +d.toFixed(4), erreurs: errs }));
+console.log(ok ? 'OK ' : 'ÉCHEC', JSON.stringify({ niveau0: a0, niveau2: a2, retour0: b0, refletRendus: [r1, r2], refletBouge: s1 !== s2, miroir, ecartImage0: +d.toFixed(4), erreurs: errs }));
 process.exit(ok ? 0 : 1);

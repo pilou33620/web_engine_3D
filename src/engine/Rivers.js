@@ -52,14 +52,14 @@ export class Rivers {
     this.e = engine;
     this.group = new THREE.Group(); this.group.name = 'rivieres';
     engine.scene.add(this.group);
-    this.u = { uIceR: { value: 0 } };
+    this.u = { uIceR: { value: 0 }, uBoueR: { value: 0 } };
     this.bankMat = surfaceMaterial({ snow: true, roughness: 0.95 }); // (sable dans les sommets ; la couleur du matériau, un jeu la règle : crue, vues)
     this.bankMat.transparent = true; this.bankMat.depthWrite = false; // (la berge s'efface dans l'herbe)
     this.bankMat.polygonOffset = true; this.bankMat.polygonOffsetFactor = -1; this.bankMat.polygonOffsetUnits = -1;
     const m = this.waterMat = new THREE.MeshStandardMaterial({ color: EAU, roughness: 0.75, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.eau = m.defines.EAU = 0; // niveau de l'eau (engine.q.eau) : 1 et 2, vaguelettes, ciel reflété et reflet du soleil, comme la mer
+    this.eau = m.defines.EAU = 0; // niveau de l'eau (engine.q.eau) : 1 et 2, vaguelettes, ciel reflété et reflet du soleil, comme la mer ; 2, la ville reflétée (Terrain.renderReflet)
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U, this.u, { uSunCol: this.e.terrain?.waterUniforms.uSunCol ?? { value: new THREE.Color(0) } });
+      const w = this.e.terrain?.waterUniforms; Object.assign(sh.uniforms, U, this.u, { uSunCol: w?.uSunCol ?? { value: new THREE.Color(0) } }, w && { uReflTex: w.uReflTex, uReflMat: w.uReflMat, uReflK: w.uReflK });
       sh.vertexShader = 'attribute vec2 aFlow;\nattribute vec3 aVif;\nvarying vec2 vFlow;\nvarying vec3 vVif;\nvarying vec3 vWPr;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlow = aFlow; vVif = aVif;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n vWPr = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -67,6 +67,7 @@ export class Rivers {
         #if EAU >= 1
           ${EAU_GLSL}
           uniform vec3 uSunDir, uSunCol; uniform vec2 uCloudOff; uniform float uCloudShadow;
+          uniform sampler2D uReflTex; uniform mat4 uReflMat; uniform float uReflK, uBoueR;
         #endif\n` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float run = uTime * (1.0 - uIceR), sauvage = step(0.001, vVif.y), demi = mix(0.12, vVif.y, sauvage), vif = vVif.x * (1.0 - uIceR), pxe = length(fwidth(vWPr.xz));
@@ -95,7 +96,14 @@ export class Rivers {
           #if EAU >= 1
             float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
             vec3 nW = (vec4(normal, 0.0) * viewMatrix).xyz;
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, cielReflet(reflect(normalize(vWPr - cameraPosition), nW), vWPr.xz, uCloudOff, uCloudShadow), (0.08 + 0.92 * fres) * 0.7 * (1.0 - uIceR));
+            vec3 refl = cielReflet(reflect(normalize(vWPr - cameraPosition), nW), vWPr.xz, uCloudOff, uCloudShadow); float rk = (0.08 + 0.92 * fres) * 0.7;
+            #if EAU >= 2
+              // le miroir est à la hauteur du fleuve visé : lu au point même de l'eau, un reflet part toujours du pied de ce qu'il reflète, même d'une case un peu plus haute ou plus basse
+              vec4 rp = uReflMat * vec4(vWPr, 1.0); float part = uReflK * (1.0 - uBoueR);
+              refl = mix(refl, texture2D(uReflTex, rp.xy / rp.w + nW.xz * vec2(0.04, 0.1)).rgb, part); // (étiré en hauteur : des traînées, la nuit)
+              rk = mix(rk, 0.4 + 0.6 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0), part);
+            #endif
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, refl, rk * (1.0 - uIceR));
             vec3 Lv = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
             gl_FragColor.rgb += uSunCol * pow(max(dot(reflect(-normalize(vViewPosition), normal), Lv), 0.0), 140.0) * (0.12 + 0.5 * smoothstep(0.5, 0.9, vnoise(vWPr.xz * 7.0 + uTime * 0.9))) * (1.0 - uIceR); // (des paillettes : une tache pleine blanchissait l'eau et la rive)
           #endif`)
@@ -276,8 +284,11 @@ export class Rivers {
    *  sur les berges est celle du moteur. */
   setTint({ flood = 0, dirty = 0, ice = 0, winter = 0 } = {}) {
     this.waterMat.color.copy(EAU).lerp(HIVER, Math.max(ice, winter)).lerp(GEL, ice * 0.6).lerp(CRUE, flood * 0.7).lerp(SALE, dirty * 0.65);
-    this.u.uIceR.value = Math.min(1, ice * 1.2);
+    this.u.uIceR.value = Math.min(1, ice * 1.2); this.u.uBoueR.value = Math.max(flood, dirty) * 0.8;
   }
+
+  /** La hauteur de l'eau du fleuve le plus proche de (x, z), à moins de r (sinon rien) : celle du miroir de la réflexion plane. */
+  hauteur(x, z, r) { let y; for (const l of this.lits.values()) { const o = l[l.length >> 1]; if (!o) continue; const d = Math.hypot(o[0] - x, o[1] - z); if (d < r) { r = d; y = o[2]; } } return y; }
 }
 
 /** Un bouquet de roseaux haut de 1 : des feuilles fines qui s'écartent, deux massettes. */
