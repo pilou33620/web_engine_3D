@@ -66,6 +66,11 @@ const R = await p.evaluate(async () => {
   // éclairage d'environnement : recuit (autre heure) dans la même texture
   const A = e.ambiance, t0 = e.scene.environment; A.setHour(A.hour + 3); A.envT = -1e9; A.update(0);
   r.env = [!!t0, e.scene.environment === t0];
+  // flou de maquette : le haut d'une tour au point de netteté reste net (sa vraie distance, pas celle du sol derrière elle), une tour lointaine est floue
+  { const T = await import('three'), m = [0, 30].map(() => { const o = new T.Mesh(new T.BoxGeometry(0.5, 3, 0.5), new T.MeshBasicMaterial({ color: 0xff0000, fog: false })); e.scene.add(o); return o; }), gl = R.getContext(), v = new T.Vector3(), W = R.domElement.width, H = R.domElement.height;
+    const c = e.camera, cible = e.rig.target.clone(); e.rig.target.set(0, 50, 0); c.position.set(0, 50.5, 9); c.near = 0.36; c.far = 454; c.lookAt(0, 50, 0); c.updateProjectionMatrix(); c.updateMatrixWorld(); m[0].position.set(-1, 50.5, 0); m[1].position.set(4, 50.5, -30); m[1].scale.setScalar(3);
+    const bord = (o) => { o.updateMatrixWorld(); v.set(0, 0.9, 0).applyMatrix4(o.matrixWorld).project(c); const n = 120, px = new Uint8Array(n * 4); gl.readPixels(Math.round((v.x * 0.5 + 0.5) * W) - n / 2, Math.round((v.y * 0.5 + 0.5) * H), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); let k = 0; for (let i = 1; i < n; i++) k = Math.max(k, Math.abs(px[i * 4 + 1] - px[i * 4 - 3])); return k; };
+    const vue = (a) => { P.dofAmount = a; P.taa.neuf = true; P.taa.repos = 99; P.render(0.016, 1); return m.map(bord); }; const net = vue(0), flou = vue(1); r.flou = flou.map((x, i) => x / net[i]); P.dofAmount = undefined; for (const o of m) e.scene.remove(o); e.rig.target.copy(cible); e.rig.apply(true); }
   e.ambiance.setHour(0); P.dofEnabled = false; P.build(); await images(2); r.nuit = P.fx.enabled; // (sans flou ni rayons : pas de passe)
   e.setQuality('basse'); await images(2);
   r.basse = [P.bloom === null, co !== P.composer, P.composer.renderTarget1.depthBuffer, P.composer.passes.some(x => x.constructor.name === 'UnrealBloomPass')];
@@ -83,6 +88,7 @@ const tests = [
   ['lot : places réutilisées, liste gardée tant que rien ne bouge, juste sinon', R.lot.join() === '1,3,5,5,true,4,0', R.lot.join()],
   ['occlusion et arêtes lisent la même passe normales + profondeur', R.gbuffer.join() === 'false,true,true,true', R.gbuffer.join()],
   ['pixels plafonnés à ceux d\'un écran 4K', R.pixels],
+  ['flou de maquette : une tour au point de netteté est nette jusqu\'en haut, une tour lointaine est floue', R.flou[0] > 0.85 && R.flou[1] < 0.6, R.flou.map(x => x.toFixed(2)).join()],
   ['nuit sans flou : la passe flou + rayons n\'est pas dessinée', R.nuit === false],
   ['végétation : tout de près, de loin herbes cachées et arbres simplifiés', R.veg.join() === 'true,true,true,false,false', R.veg.join()],
   ['Ultra : chaîne sans MSAA ni profondeur, une seule cible MSAA (rendu de la scène)', R.cibles.join() === '0,0,false,4', R.cibles.join()],

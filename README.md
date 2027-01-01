@@ -363,6 +363,8 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 - **Passes regroupées (`PostFX.js`) :** une seule passe normales + profondeur (`GBufferPass`) pour l'occlusion ambiante et les arêtes ; flou de
   maquette et rayons de soleil dans la même passe (pas dessinée quand ni l'un ni l'autre n'agit) ; sortie (tonemapping, sRGB) et finition
   dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.
+- **Flou de maquette :** d'après la profondeur de la passe principale (le haut d'une tour visée reste net), calculé à demi-taille en deux
+  couches, derrière et devant le point visé ; le motif tourne d'un pixel à l'autre. `e.post.fx.uniforms.uPoints` : 32, plus pour un film.
 - **Pixels plafonnés :** au plus ceux d'un écran 4K (4 millions sur iOS), suréchantillonnage compris : Ultra 2K sur un écran Retina ne rend
   plus 9 fois les pixels de l'écran.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
