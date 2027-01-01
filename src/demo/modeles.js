@@ -8,10 +8,12 @@ import { setSaison } from '../engine/Epoques.js';
 import { carteArchipel, villesArchipel, ILES } from '../archipel/carte.js';
 import { tracerEaux, raccorderEaux } from '../archipel/fleuves.js';
 import { installerModeles } from '../modeles/index.js';
+import { Diagnostic } from '../engine/Diagnostic.js';
 
 const P = new URLSearchParams(location.search), nav = document.querySelector('nav');
 const g = carteArchipel({ terrasses: true }); tracerEaux(g);
 const e = window.hexa = creerVille(document.getElementById('app'), g, { quality: P.get('qualite') || 'haute' });
+new Diagnostic(e); // (touche I)
 raccorderEaux(e); e.ambiance.setHour(10);
 villesArchipel(e, g);
 window.modeles = installerModeles(e, ILES);

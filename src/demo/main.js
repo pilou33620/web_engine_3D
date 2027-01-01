@@ -34,6 +34,7 @@ import { Houlomoteur } from '../engine/Houlomoteur.js';
 import { Travaux } from '../engine/Travaux.js';
 import { Ambiances } from '../engine/Ambiances.js';
 import { Horizon } from '../engine/Horizon.js';
+import { Diagnostic } from '../engine/Diagnostic.js';
 import { Ambient } from '../engine/Ambient.js';
 import { BuildTool } from '../engine/BuildTool.js';
 import { populateDemo } from '../engine/Populate.js';
@@ -379,6 +380,7 @@ $('#opt-dof').addEventListener('change', (ev) => { e.post.dofEnabled = ev.target
 e.post.aoEnabled = store.get('ao', true); e.post.raysEnabled = store.get('rays', true); e.post.dofEnabled = store.get('dof', true); e.post.build();
 $('#opt-fx').addEventListener('change', (ev) => { e.particles.enabled = ev.target.checked; });
 $('#opt-photo').addEventListener('click', () => { document.body.classList.add('photo'); closePanels(); });
+const diag = new Diagnostic(e); $('#opt-diag').addEventListener('click', () => diag.basculer());
 $('#unphoto').addEventListener('click', () => document.body.classList.remove('photo'));
 
 // Fiche d'information

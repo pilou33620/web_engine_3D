@@ -59,6 +59,12 @@ const R = await p.evaluate(async () => {
   // retirer : plus de bâtiment, le feuillage peut repousser
   V.retirer(a); await image();
   r.retire = [!a.building, B.items.has(a.i), dessines('moderne_q_residentiel')];
+  // panneau de diagnostic : ouvert, il répartit tous les triangles de l'image entre les étapes ; fermé, rien ne reste branché
+  const D = new M.Diagnostic(e), R0 = e.renderer, f0 = R0.renderBufferDirect, o0 = R0.shadowMap.render; D.basculer(); e.setQuality('haute');
+  for (let n = 0; n < 200 && !(D.mesure?.etapes.ombres?.t && D.mesure.etapes['lissage temporel']); n++) await image(); // (l'ombre n'est pas refaite à chaque image)
+  const m = D.mesure, S = (o) => Object.values(o).reduce((s, x) => s + x.t, 0);
+  r.diag = [S(m.objets) > 1000, Math.abs(S(m.etapes) - m.triangles * m.images) < 1, m.etapes.ombres.t > 0, !!m.etapes.ambiance, m.pire > 0, D.el.textContent.includes('scène'), D.pris.size < 90];
+  D.basculer(); r.diagFerme = [R0.renderBufferDirect === f0, R0.shadowMap.render === o0, R0.info.autoReset, !D.el.isConnected, !Object.hasOwn(e.terrain, 'update'), !Object.hasOwn(e.post.fx, 'render')];
   return r;
 });
 await p.screenshot({ path: '/tmp/scene.png' });
@@ -77,6 +83,8 @@ const tests = [
   ['spécialité sans dessin : le quartier de base', R.inconnue === 'moderne_q_industrie', R.inconnue],
   ['état inconnu refusé', R.refus],
   ['événement (cortège au gouvernement)', R.evenement],
+  ['diagnostic : triangles répartis par étape', R.diag.every(Boolean), R.diag.join()],
+  ['diagnostic fermé : plus rien de branché', R.diagFerme.every(Boolean), R.diagFerme.join()],
   ['route posée et dessinée, remplacée par un quartier', R.route && R.routeRemplacee],
   ['quartier retiré', R.retire.join() === 'true,false,0', R.retire.join()],
 ];
