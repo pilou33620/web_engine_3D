@@ -92,7 +92,7 @@ export class Diagnostic {
     const e = this.e, I = e.renderer.info, n = this.n, c = e.renderer.domElement, L = [];
     const col = (...x) => x.map((v, i) => i ? String(v).padStart(8) : String(v).slice(0, 20).padEnd(20)).join('');
     const g = (v) => this.ext ? (v / n).toFixed(1) : '–', T = { a: 0, t: 0, z: 0, g: 0 }, P = Object.entries(this.P);
-    for (const [, x] of P) for (const k in T) T[k] += x[k];
+    for (const [e, x] of P) for (const k in T) if (k !== 'z' || e !== 'reste') T[k] += x[k];
     this.mesure = { fps: n / duree * 1e3, pire: this.pire, appels: T.a / n, triangles: T.t / n, etapes: this.P, objets: this.O, images: n };
     L.push(`${this.mesure.fps.toFixed(0)} i/s · pire image ${this.pire.toFixed(0)} ms · ${e.q.name} · ${c.width}×${c.height}`);
     L.push(`${I.programs.length} programmes · ${I.memory.geometries} géométries · ${I.memory.textures} textures${performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1e6)} Mo (JS)` : ''}`, '');
