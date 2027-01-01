@@ -1,6 +1,6 @@
 // La scène prête à l'emploi et l'API des quartiers (Ville.js) dans Chromium, depuis src/ (three par importmap) : creerVille sur une
 // petite île, puis e.ville pose, change de niveau, d'état et de spécialité, retire un quartier, pose et retire une route, joue un
-// événement ; on vérifie les bâtiments posés (catalogue, variante, instances dessinées) et le feuillage. Échoue à la moindre erreur.
+// événement ; on vérifie les bâtiments posés (catalogue, variante, instances dessinées), le feuillage, et que l'ombre gardée du décor fixe (Ombres.js) n'a pas de fantôme. Échoue à la moindre erreur.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -59,6 +59,16 @@ const R = await p.evaluate(async () => {
   // retirer : plus de bâtiment, le feuillage peut repousser
   V.retirer(a); await image();
   r.retire = [!a.building, B.items.has(a.i), dessines('moderne_q_residentiel')];
+  // l'ombre en deux couches : après chaque changement, la carte gardée est celle d'un calcul entier ; et sans changement, le décor fixe n'est pas redessiné
+  const T = await import('three'), { FullScreenQuad } = await import('three/examples/jsm/postprocessing/Pass.js'), O = e.ambiance.ombres, G = e.renderer, N = 512, rt = new T.WebGLRenderTarget(N, N, { type: T.FloatType });
+  const q = new FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(t, u).x); }' }));
+  const carte = () => { G.shadowMap.needsUpdate = true; e.post.render(0, e.time); G.copyTextureToTexture(e.ambiance.sun.shadow.map.depthTexture, O.garde.depthTexture); O.carte = null; q.material.uniforms.t.value = O.garde.depthTexture; G.setRenderTarget(rt); q.render(G); G.setRenderTarget(null); const P = new Float32Array(N * N * 4); G.readRenderTargetPixels(rt, 0, 0, N, N, P); return P; };
+  const ecart = () => { const x = carte(), y = carte(); let n = 0; for (let i = 0; i < x.length; i += 4) if (x[i] !== y[i]) n++; G.shadowMap.needsUpdate = true; e.post.render(0, e.time); return n; };
+  e.rig.focus(c2.x, c2.z, 12); for (let k = 0; k < 12; k++) await image();
+  const boite = new T.Mesh(new T.BoxGeometry(1, 3, 1), B.bodyMat.userData.plain); boite.castShadow = true; boite.position.set(c2.x + 1, 1, c2.z); let vide = carte();
+  r.fantomes = []; for (const f of [() => e.scene.add(boite), () => { boite.position.x -= 2; }, () => { boite.visible = false; }, () => { boite.visible = true; }, () => e.scene.remove(boite), () => V.retirer(c2), () => V.poser(c2, 'centre', { etat: 'niveau3', animer: false }), () => window.M.setSaison(e, 0)]) { f(); await image(); await image(); r.fantomes.push(ecart()); }
+  const plein = carte(); r.ombreLue = plein.some((z, i) => i % 4 === 0 && z !== vide[i]); // (la mesure voit bien les ombres changer)
+  for (let k = 0; k < 20; k++) await image(); const n0 = O.n, f0 = O.refaites; for (let k = 0; k < 15; k++) await image(); r.gardee = [O.n - n0, O.refaites - f0];
   return r;
 });
 await p.screenshot({ path: '/tmp/scene.png' });
@@ -78,6 +88,8 @@ const tests = [
   ['état inconnu refusé', R.refus],
   ['événement (cortège au gouvernement)', R.evenement],
   ['route posée et dessinée, remplacée par un quartier', R.route && R.routeRemplacee],
+  ['ombre gardée : sans fantôme (ajout, déplacement, caché, montré, retrait, quartier retiré puis posé, hiver)', R.fantomes.every(n => n === 0) && R.ombreLue, R.fantomes.join() + ' points faux, ombres lues : ' + R.ombreLue],
+  ['ombre gardée : le décor fixe n\'est pas redessiné quand rien ne change', R.gardee[0] >= 4 && R.gardee[1] === 0, R.gardee.join(' calculs, décor fixe refait ')],
   ['quartier retiré', R.retire.join() === 'true,false,0', R.retire.join()],
 ];
 let echecs = 0;

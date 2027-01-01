@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { U, CHALEUR, FINESSE, SAISON } from './shared.js';
 import { clamp, lerp, smoothstep } from './noise.js';
+import { Ombres } from './Ombres.js';
 
 const K = (h, o) => ({ h, ...o });
 // exp : exposition pour le tonemapping ACES (Engine) ; sat : saturation (ACES ternit un peu verts et ocres)
@@ -39,13 +40,16 @@ export const PRESETS = [
 ];
 
 const _c = new THREE.Color(), _blanc = new THREE.Color(1, 1, 1), _c2 = new THREE.Color(), _ca = new THREE.Color(), _cb = new THREE.Color();
-const _gris = new THREE.Color(), _jour = new THREE.Vector3(), _zero = new THREE.Vector3(); // (objets de travail : rien d'alloué à chaque image)
+const _gris = new THREE.Color(), _jour = new THREE.Vector3(), _zero = new THREE.Vector3(), _ox = new THREE.Vector3(), _oy = new THREE.Vector3(); // (objets de travail : rien d'alloué à chaque image)
 const C = (...a) => new THREE.Color(...a), COUVERT = C(0.8, 0.86, 1), OCRE = C(1, 0.8, 0.55), CANICULE = C(1, 0.9, 0.72), CHAUD = C(0xf4e2c0), FROID = C(0.82, 0.9, 1);
 const LUNE = { zen: C(0x24427e), hor: C(0x6f93c8), fog: C(0x6d8fc4), sun: C(0xc8dcff), hs: C(0xa9c0f2), hg: C(0x4c5874), deep: C(0x1f4a8c), shal: C(0x4d9ac4), tint: C(0xd4e0ff) };
 const AURORE_HS = C(0.25, 1, 0.6), AURORE_HG = C(0.6, 0.35, 1), AURORE = C(0.6, 1, 0.85), AURORE_EAU = C(0.3, 1, 0.65);
-// ombre recalculée si le soleil a tourné de plus de 0,2°, sinon au moins toutes les OMBRE_N images : ce qui bouge (voitures, bateaux) garde
-// son ombre à quelques images près, invisible ; et une moyenne sur 5 images (tests/eau.mjs) compte toujours autant d'appels de dessin
+// ombre recalculée au moins toutes les OMBRE_N images : ce qui bouge (voitures, bateaux) garde son ombre à quelques images près, invisible ;
+// son décor fixe (Ombres.js), seulement s'il a changé, si le soleil a tourné de plus de 0,2° ou si le cadre a bougé
 const OMBRE_N = 5, COS_OMBRE = Math.cos(0.2 * Math.PI / 180);
+/** Le cadre de l'ombre, d'après la demi-largeur voulue (selon le zoom) : refait à AISE fois cette largeur quand elle en sort (trop petit, ou plus de LACHE
+ *  fois trop grand), recentré quand le point visé s'éloigne du centre de BORD fois sa taille. Entre deux, la caméra bouge sans rien redessiner. */
+const AISE = 1.15, LACHE = 1.4, BORD = 0.12, OMBRE_MAX = 70;
 const MOON = new THREE.Vector3(-0.45, 0.75, -0.35).normalize(); // la lune (et la lumière de la nuit)
 const COLOR_KEYS = ['zen', 'hor', 'fog', 'sun', 'hs', 'hg', 'deep', 'shal', 'tint'];
 const NUM_KEYS = ['sunI', 'hi', 'night', 'bloom', 'sat', 'exp', 'haze', 'ton']; // haze : voile d'air (lointains noyés dans la couleur de la brume)
@@ -69,7 +73,7 @@ export class Ambiance {
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.02;
-    this.sun.shadow.radius = (engine.q?.taps ?? 16) >= 16 ? 3.5 : 2; // (en texels, sur le cadre resserré : voir update ; 5 échantillons sur un grand rayon font du grain)
+    this.flou = (engine.q?.taps ?? 16) >= 16 ? 3.5 : 2; // (en texels du cadre voulu : voir cadrer ; 5 échantillons sur un grand rayon font du grain)
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x445544, 1.2);
     scene.add(this.hemi);
@@ -157,7 +161,8 @@ export class Ambiance {
           gl_FragColor = vec4(c, 1.0); }`,
     })));
     this.envRT = null; this.envSig = new Float32Array(15); this.envV = new Float32Array(15); this.envT = 0;
-    this.ombre = { n: 0, x: NaN, z: NaN, half: 0, dir: new THREE.Vector3() }; // (le dernier calcul de l'ombre)
+    this.ombre = { n: 0, x: 0, z: 0, half: 0, dir: new THREE.Vector3() }; // (le cadre de l'ombre, et le soleil de son dernier calcul)
+    this.ombres = new Ombres(engine, this.sun);
     this.flash = 0;
     this.update(0);
   }
@@ -206,6 +211,25 @@ export class Ambiance {
     const n = this.clairDeLune * this.s.night, s = this.s; if (!n) return; // (une nuit claire et bleutée, où l'on voit la ville pour jouer)
     for (const k in LUNE) s[k].lerp(LUNE[k], n * 0.75);
     s.sunI *= 1 + 0.9 * n; s.hi *= 1 + 0.55 * n; s.exp *= 1 + 0.12 * n; s.sat = lerp(s.sat, 1.12, n);
+  }
+
+  /** Place le cadre de l'ombre autour du point visé T (voir AISE), et demande son calcul si besoin. */
+  cadrer(T, dist) {
+    const o = this.ombre, { shadow } = this.sun, sc = shadow.camera, voulu = clamp(dist * 1.05, 5, OMBRE_MAX); // (serré : les ombres des petits bâtiments restent nettes de près)
+    const dx = T.x - o.x, dz = T.z - o.z, l = Math.hypot(dx, dz) / (o.half || 1), taille = voulu > o.half || voulu * LACHE < o.half, tourne = this.sunDir.dot(o.dir) < COS_OMBRE;
+    shadow.radius = this.flou * voulu / (taille ? Math.min(voulu * AISE, OMBRE_MAX) : o.half); // (la pénombre garde sa largeur d'un cadre à l'autre)
+    const neuf = taille || tourne || l > BORD;
+    if (neuf) {
+      if (taille) { o.half = Math.min(voulu * AISE, OMBRE_MAX); sc.left = sc.bottom = -o.half; sc.right = sc.top = o.half; sc.near = 1; sc.far = 260; sc.updateProjectionMatrix(); }
+      if (tourne) o.dir.copy(this.sunDir);
+      if (taille || l > BORD) { const k = l < BORD * 2 ? 0.8 : 0; o.x = T.x + dx * k; o.z = T.z + dz * k; } // (la vue glisse : le cadre la devance, et tient deux fois plus longtemps)
+      // accroché à la grille de texels dans le plan de l'ombre : recentré, il redonne les mêmes ombres au texel près, sans sautiller
+      const t = 2 * o.half / shadow.mapSize.x, P = this.sun.target.position.set(o.x, 0, o.z), X = _ox.set(o.dir.z, 0, -o.dir.x).normalize(), Y = _oy.crossVectors(o.dir, X);
+      const u = P.dot(X), v = P.dot(Y); P.addScaledVector(X, Math.round(u / t) * t - u).addScaledVector(Y, Math.round(v / t) * t - v);
+      this.sun.position.copy(P).addScaledVector(o.dir, 120); this.sun.target.updateMatrixWorld(); this.ombres.carte = null;
+    }
+    const sm = this.e.renderer.shadowMap;
+    if (neuf || !shadow.map || ++o.n >= OMBRE_N) { sm.needsUpdate = true; o.n = 0; }
   }
 
   update(dt) {
@@ -266,22 +290,7 @@ export class Ambiance {
     this.hemi.intensity = this.hemiI * (ibl ? lerp(0.25, 0.6, s.night) : 1);
     this.majEnv(ibl, overcast);
 
-    // Ombres qui suivent la caméra (cadre accroché à la grille de texels pour éviter le scintillement)
-    const tgt = rig ? rig.target : _zero;
-    const half = clamp((rig ? rig.dist : 40) * 1.05, 5, 70); // (serré : les ombres des petits bâtiments restent nettes de près)
-    const sc = this.sun.shadow.camera;
-    if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 260; sc.updateProjectionMatrix(); }
-    const texel = (2 * half) / this.sun.shadow.mapSize.x;
-    const tx = Math.round(tgt.x / texel) * texel, tz = Math.round(tgt.z / texel) * texel;
-    this.sun.target.position.set(tx, 0, tz);
-    this.sun.position.set(tx + this.sunDir.x * 120, this.sunDir.y * 120, tz + this.sunDir.z * 120);
-    this.sun.target.updateMatrixWorld();
-    // l'ombre n'est recalculée que si besoin (voir OMBRE_N), ou si son cadre a bougé d'un texel ou changé de taille
-    const sm = e.renderer.shadowMap, o = this.ombre;
-    sm.autoUpdate = false;
-    if (!this.sun.shadow.map || ++o.n >= OMBRE_N || tx !== o.x || tz !== o.z || half !== o.half || this.sunDir.dot(o.dir) < COS_OMBRE) {
-      sm.needsUpdate = true; o.n = 0; o.x = tx; o.z = tz; o.half = half; o.dir.copy(this.sunDir);
-    }
+    this.cadrer(rig ? rig.target : _zero, rig ? rig.dist : 40);
 
     // Ciel + brouillard
     this.skyU.uZen.value.copy(s.zen); this.skyU.uHor.value.copy(s.hor);
