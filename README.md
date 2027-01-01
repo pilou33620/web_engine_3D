@@ -357,10 +357,14 @@ fort ou camp de siège sur un bâtiment ; flotte ou balise à terre ; cargo sur 
 voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests/audit.mjs [graines] [époques] [forme]`.
 
 ## Performances
-- **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 16 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
-- **Végétation de loin :** au-delà de 70 unités (× `vegetation.scale`) d'un secteur, les petites plantes sans ombre ne sont plus dessinées ;
-  au-delà de 45, les arbres ronds prennent une forme simple (80 triangles au lieu de 420 : `lo` de l'espèce). Cités de l'archipel, qualité
-  haute : 7,5 → 5,0 millions de triangles par image de près, 11,4 → 5,6 en vue large, 17,2 → 6,3 sur tout l'archipel.
+- **Végétation en secteurs :** chaque espèce est découpée en maillages instanciés de 32 unités de côté, écartés du champ de vision et du cadre des ombres ; les petites plantes sans ombre restent hors de la passe d'occlusion ambiante. En qualité haute, la démo dessine environ deux fois moins de triangles par image.
+- **Végétation de loin :** au-delà de 26 unités (× `vegetation.scale`) d'un secteur, les espèces qui pèsent prennent une forme simple (`lo` : un triangle
+  par brin d'herbe, des arbres 2 à 4 fois plus légers) ; de 55 à 85, les petites plantes sans ombre s'éclaircissent une à une puis disparaissent. Démo,
+  qualité haute : 1,96 → 0,89 million de triangles de végétation par image à 18 unités, 1,76 → 0,74 à 60.
+- **Rives et rivières en secteurs (`Rivers.js`) :** galets, roseaux et touffes par secteurs de 16 unités, clairsemés puis cachés entre 22 et 40 ; l'eau et
+  son lit par secteurs de 32 (Paris, de près : 515 000 → 43 000 triangles par image).
+- **Un seul miroir pour la mer et les fleuves (eau 2) :** la réflexion plane (`Terrain.renderReflet`) se met à la hauteur du fleuve le plus proche du point visé
+  (`Rivers.hauteur`), sinon à celle de la mer ; rivières et fleuves y lisent leur ville, ses fenêtres et ses lampes, sans rendu de plus. Ni sous la glace ni dans la boue.
 - **Passes regroupées (`PostFX.js`) :** la scène n'est dessinée qu'une fois ; l'occlusion ambiante, les arêtes, l'anticrénelage
   dans le temps et le flou lisent sa profondeur, d'où `NormalesPass` déduit les normales (un objet transparent qui doit y figurer, comme la mer,
   écrit sa profondeur ; le feuillage s'écarte des arêtes par un alpha négatif, `uFeuillage`) ; flou de

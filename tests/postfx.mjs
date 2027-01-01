@@ -56,7 +56,7 @@ const R = await p.evaluate(async () => {
   // végétation : de près tout est là, de loin les herbes sont cachées et les arbres ronds simplifiés
   const V = e.vegetation, S = Object.values(V.secteurs), herbes = S.filter(m => m.k.herbe && m.crown.count), ronds = S.filter(m => m.k.lo && m.crown.count);
   const vue = (d) => { e.camera.position.set(0, d, d); V.update(); return [herbes.every(m => m.crown.visible), ronds.every(m => m.crown.geometry === m.k.crown)]; };
-  r.veg = [herbes.length > 0 && ronds.length > 0, ...vue(3), ...vue(400)]; vue(3);
+  r.veg = [herbes.length > 0 && ronds.length > 0, ...vue(3), ...vue(400)]; vue(48); r.rares = [herbes.some(m => m.crown.count > 0 && m.crown.count < m.n), S.filter(m => !m.k.herbe && m.n).every(m => m.crown.count === m.n)]; vue(3); r.rares.push(herbes.every(m => m.crown.count === m.n));
   r.cibles = [co.renderTarget1.samples, co.renderTarget2.samples, co.renderTarget1.depthBuffer, co.passes[0].ms?.samples];
   // ombres : calculs (l'ombre dessinée) par image, caméra et soleil immobiles
   let ombres = 0, img = 0; const sm = R.shadowMap.render, I = R.info.render;
@@ -98,6 +98,7 @@ const tests = [
   ['flou de maquette : une tour au point de netteté est nette jusqu\'en haut, une tour lointaine est floue', R.flou[0] > 0.85 && R.flou[1] < 0.6, R.flou.map(x => x.toFixed(2)).join()],
   ['nuit sans flou : la passe flou + rayons n\'est pas dessinée', R.nuit === false],
   ['végétation : tout de près, de loin herbes cachées et arbres simplifiés', R.veg.join() === 'true,true,true,false,false', R.veg.join()],
+  ['végétation : à mi-distance les herbes s\'éclaircissent une à une, pas les arbres ; revenues de près', R.rares.join() === 'true,true,true', R.rares.join()],
   ['Ultra : chaîne sans MSAA ni profondeur, une seule cible MSAA (rendu de la scène)', R.cibles.join() === '0,0,false,4', R.cibles.join()],
   ['ombre : au plus une fois par image, pas à chaque image quand rien ne bouge', R.ombres[1] >= 8 && R.ombres[0] <= Math.ceil(R.ombres[1] / 2) && R.ombres[0] >= 1, R.ombres.join(' ombres en ') + ' images'],
   ['éclairage d\'environnement recuit dans la même cible', R.env.join() === 'true,true', R.env.join()],
