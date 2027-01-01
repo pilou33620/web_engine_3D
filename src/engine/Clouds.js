@@ -113,7 +113,7 @@ export class Clouds {
     const b = new THREE.PlaneGeometry(2, 2), g = this.vol = new THREE.InstancedBufferGeometry(); g.index = b.index; g.attributes.position = b.attributes.position; g.instanceCount = CUMULUS;
     this.vPos = new THREE.InstancedBufferAttribute(new Float32Array(CUMULUS * 3), 3).setUsage(THREE.DynamicDrawUsage); this.vData = new THREE.InstancedBufferAttribute(new Float32Array(CUMULUS * 4), 4); // taille, graine, genre (hauteur), angle
     g.setAttribute('iPos', this.vPos); g.setAttribute('iData', this.vData);
-    const mat = new THREE.ShaderMaterial({ uniforms: { ...this.u, uSunDir: U.uSunDir, tBruit: { value: bourgeons() } }, transparent: true, depthWrite: false, fog: true,
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...this.u, uSunDir: U.uSunDir, uNight: U.uNight, tBruit: { value: bourgeons() } }, transparent: true, depthWrite: false, fog: true,
       vertexShader: `attribute vec3 iPos; attribute vec4 iData; varying vec3 vP; varying vec4 vData; varying vec3 vC;
         #include <fog_pars_vertex>
         void main(){ vData = iData; vC = iPos;
@@ -122,7 +122,7 @@ export class Clouds {
           vec4 mvPosition = viewMatrix * vec4(vP, 1.0); gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,
-      fragmentShader: `precision highp sampler3D; uniform sampler3D tBruit; uniform vec3 uLitHi, uShadeHi, uRim, uSunDir; uniform float uHigh, uTime; varying vec3 vP; varying vec4 vData; varying vec3 vC;
+      fragmentShader: `precision highp sampler3D; uniform sampler3D tBruit; uniform vec3 uLitHi, uShadeHi, uRim, uSunDir; uniform float uHigh, uTime, uNight; varying vec3 vP; varying vec4 vData; varying vec3 vC;
         #include <fog_pars_fragment>
         vec3 E; float base(vec3 p){ vec3 q = p / E; q.y *= q.y < 0.0 ? 2.6 : 1.0; return 1.0 - length(q); } // (le dessous, aplati)
         float dens(vec3 p){ float b = base(p); if (b < 0.0) return 0.0; vec2 n = texture(tBruit, p * 0.62 + vData.y * 7.0 + vec3(uTime * 0.004, 0.0, 0.0)).rg; return clamp((b * 1.5 + n.r * 0.75 + n.g * 0.3 - 0.95) * 5.0, 0.0, 1.0); }
@@ -132,13 +132,14 @@ export class Clouds {
           float a = dot(dq, dq), b = dot(oq, dq), h = b * b - a * (dot(oq, oq) - 1.0); if (h <= 0.0) discard; h = sqrt(h);
           float t = max((-b - h) / a, 0.0), fin = (-b + h) / a, pas = (fin - t) / 10.0, T = 1.0; if (fin <= t) discard; vec3 c = vec3(0.0);
           t += pas * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // (départ tramé : pas de tranches)
-          float rim = pow(max(dot(rd, uSunDir), 0.0), 6.0);
+          float rim = pow(max(dot(rd, uSunDir), 0.0), 6.0), bas = 1.0 - smoothstep(0.1, 0.5, uSunDir.y), dore = bas * (1.0 - uNight);
+          vec3 clair = mix(uLitHi, uLitHi * uLitHi * vec3(1.5, 1.35, 1.25), dore), ombre = uShadeHi * 0.86 * mix(vec3(1.0), vec3(0.95, 0.72, 0.85), dore); // (soleil bas : dorés d'un côté, mauves de l'autre)
           for (int i = 0; i < 10; i++) { vec3 p = o + d * t; t += pas; float k = dens(p); if (k <= 0.0) continue;
             float s = exp(-(dens(p + l * 0.13) * 1.3 + dens(p + l * 0.32) * 1.8)), y = smoothstep(-0.35, 0.9, p.y / E.y); k = 1.0 - exp(-k * pas * 20.0);
-            c += T * k * (mix(uShadeHi * 0.86, uLitHi, clamp(s * 1.05 + y * 0.3 - 0.1, 0.0, 1.0)) * mix(0.88, 1.08, y) + uRim * rim * s * 2.0 * T); T *= 1.0 - k; if (T < 0.03) break; }
+            c += T * k * (mix(ombre, clair, clamp(s * 1.05 + y * 0.3 - 0.1, 0.0, 1.0)) * mix(0.88, 1.08, y) + uRim * rim * s * 2.0 * T); T *= 1.0 - k; if (T < 0.03) break; }
           float al = 1.0 - T; if (al < 0.004) discard; c /= al;
           #ifdef USE_FOG
-            c = mix(c, fogColor * 1.1, smoothstep(fogNear, fogFar, vFogDepth) * 0.12 + 0.4 * (1.0 - smoothstep(0.1, 0.5, uSunDir.y))); // (soleil bas : ils prennent la teinte de l'horizon)
+            c = mix(c, fogColor * 1.1, smoothstep(fogNear, fogFar, vFogDepth) * 0.12 + 0.4 * bas - 0.28 * dore); // (soleil bas : ils prennent la teinte de l'horizon)
           #endif
           gl_FragColor = vec4(c, al * (0.55 + 0.45 * uHigh));
         }` });

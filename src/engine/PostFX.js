@@ -199,7 +199,7 @@ class TAAPass extends Pass {
 }
 /** Le flou d'un pixel, en pixels : |1 − mise au point / distance|, négatif devant le point visé. */
 const DISTANCE = `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFocus, uAmt; varying vec2 vUv; ${PROFONDEUR}
-    float flou(float z){ float e = 1.0 - uFocus / z; return sign(e) * uAmt * smoothstep(0.06, 0.8, abs(e)) * uRes.y * 0.017; }
+    float flou(float z){ float e = 1.0 - uFocus / z; return (e < 0.0 ? -0.6 : 1.0) * uAmt * smoothstep(0.06, 0.8, abs(e)) * uRes.y * 0.017; }
     vec2 tour(){ float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return vec2(cos(a), sin(a)); } // le motif tourne d'un pixel à l'autre : pas de contours répétés
     vec2 spirale(float i, float n, vec2 t){ float a = i * 2.39996; return sqrt((i + 0.5) / n) * vec2(cos(a) * t.x - sin(a) * t.y, sin(a) * t.x + cos(a) * t.y); }`;
 /** Le flou d'un pixel, les contours de ce qui est flou devant élargis de deux pixels : la couleur (lissée, balancée par le vent) y déborde de la profondeur,
