@@ -61,7 +61,7 @@ const ARBRES_NORD = ['feuillu_olive', 'feuillu_dore', 'feuillu_prune', 'feuillu_
 const idVille = (nom) => 'centre_ville_' + nom.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
 
 /** options : graine (le hasard du décor), tousLesModeles (une maquette : chaque autre modèle de quartier posé une fois hors des villes). */
-export function installerModeles(e, iles = [], { graine = 'archipel', tousLesModeles = false } = {}) {
+export function installerModeles(e, iles = [], { graine = 'archipel', tousLesModeles = false, nature: taille = 1 } = {}) {
   const g = e.grid, B = e.buildings;
   const cat = createCatalogue(THREE), lib = createTreeLibrary(THREE), IDS = new Set(cat.CATALOG.map(it => it.id));
   Object.assign(cat.builders, creerMerveilles(cat)); // (les merveilles : à toutes les étapes de leur chantier)
@@ -264,11 +264,13 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   let defriche = false;
   const prendre = (c) => { if (e.vegetation.items.some(it => it.cell === c)) { e.vegetation.clearCell(c); defriche = true; } }; // (sous un décor : pas d'arbre du moteur)
   const v4 = () => Math.floor(rng() * VARIANTES);
-  const foret = (t, c, s = 1) => { const v = v4(); poser(type(`foret_${t}_${v}`, () => creerForet(t, 101 + v * 37, c)), matrice(c.x, HAUT(c), c.z, ry6(), s), { niv: VEG, cell: c }); };
-  const arbre = (id, c, x, y, z, s = 1, niv = VEG) => { const v = v4(); poser(type(`${id}_${v}`, () => creerPlante(id, 11 + v * 53, v)), matrice(x, y, z, rng() * 6.283, s), { niv, cell: c }); };
+  const foret = (t, c) => { const v = v4(), tf = type(`foret_${t}_${v}`, () => creerForet(t, 101 + v * 37, c)), bosquet = (x, z, s) => poser(tf, matrice(x, HAUT(c), z, ry6(), s), { niv: VEG, cell: c });
+    if (taille === 1) return bosquet(c.x, c.z, 1);
+    for (let k = 0, a = rng() * 6.283; k < 3; k++, a += 2.094) bosquet(c.x + Math.cos(a) * (1 - taille) * 0.75, c.z + Math.sin(a) * (1 - taille) * 0.75, taille); }; // (une nature plus petite : trois bosquets remplissent la case)
+  const arbre = (id, c, x, y, z, s = 1, niv = VEG) => { const v = v4(); poser(type(`${id}_${v}`, () => creerPlante(id, 11 + v * 53, v)), matrice(x, y, z, rng() * 6.283, s * taille), { niv, cell: c }); };
   const objet = (id, c, x, y, z, s = 1, niv = PETIT) => { const v = v4(); utilises.add(id); poser(type(`q_${id}_${v}`, () => cat.createById(id, 7 + v * 31, { includeBase: false })), matrice(x, y, z, rng() * 6.283, s), { niv, cell: c }); };
   const unique = (src, c, x, y, z, ry = 0, s = 1) => poser(preparer(src), matrice(x, y, z, ry, s), { cell: c });
-  const plusieurs = (c, liste, n = 2, niv = VEG) => { for (let k = 0; k < n; k++) arbre(rng.pick(liste), c, c.x + (rng() - 0.5) * 1.1, HAUT(c), c.z + (rng() - 0.5) * 1.1, 0.8 + rng() * 0.3, niv); };
+  const plusieurs = (c, liste, n = 2, niv = VEG) => { for (let k = 0; k < Math.round(n / taille); k++) arbre(rng.pick(liste), c, c.x + (rng() - 0.5) * 1.1, HAUT(c), c.z + (rng() - 0.5) * 1.1, 0.8 + rng() * 0.3, niv); };
   const versMer = (c) => { const n = c.n.find(n => n && n.h < 0); return n ? Math.atan2(n.x - c.x, n.z - c.z) : ry6(); };
   const occupee = (c) => !!(c.road || c.building || c.rail || c.gisement || (c.ligne && c.h >= 0));
 
@@ -443,11 +445,11 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     sauts.push({ o: f, r, rm, x, y, z, ph: k * 1.41, a: rng() * 6.28 });
   });
   const large = g.cells.filter(c => c.biome === 'shallow' && !c.estuaire && !c.reserve);
-  for (let k = 0; k < 90 && large.length; k++) {
+  for (let k = 0, pas = Math.max(1, Math.round(360 / Math.max(1, large.length))); k < 90 && large.length; k += pas) { // (une petite mer en a moins)
     const c = large[Math.floor(rng() * large.length)];
     if (k < 25) objet('corail', null, c.x, EAU - 0.1, c.z);
     else if (k < 50) objet('algues', null, c.x, EAU - 0.12, c.z);
-    else { const id = k < 70 ? 'bouee' : 'barque', o = mobile(figer(cat.createById(id, k, { includeBase: false })), c.x, EAU + 0.01, c.z, rng() * 6.28); bouchons.push({ o, y: EAU + 0.01, ph: rng() * 6.28 }); utilises.add(id); }
+    else { const id = k < 70 ? 'bouee' : 'barque', o = mobile(figer(cat.createById(id, k, { includeBase: false })), c.x, EAU + 0.01, c.z, rng() * 6.28); bouchons.push({ o, c, y: EAU + 0.01, ph: rng() * 6.28 }); utilises.add(id); }
   }
   villes.forEach((v, i) => {
     for (let k = 0; k < 2; k++) bateaux.push({ o: mobile(figer(lib.createById('voilier', i * 2 + k + 3)), v.x, EAU, v.z, 0, 1.1), x: v.x, z: v.z, r: v.rad * 1.35 + 2 + rng() * 3, a: rng() * 6.28, v: (0.04 + rng() * 0.04) * (k ? 1 : -1) });
@@ -489,7 +491,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       for (const b of bouchons) { b.o.position.y = b.y + Math.sin(t * 1.7 + b.ph) * 0.022; b.o.rotation.z = Math.sin(t * 1.2 + b.ph) * 0.05; }
       // les objets mobiles et les pièces animées, petits : seulement de près (comme la nature)
       const C = e.camera.position, pres = (o, d) => { o.visible = (o.position.x - C.x) ** 2 + (o.position.y - C.y) ** 2 + (o.position.z - C.z) ** 2 < d * d; };
-      for (const b of bateaux) pres(b.o, LOIN_MOBILES); for (const b of bouchons) pres(b.o, LOIN_MOBILES);
+      for (const b of bateaux) pres(b.o, LOIN_MOBILES); for (const b of bouchons) { pres(b.o, LOIN_MOBILES); if (b.c.building) b.o.visible = false; }
       for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') if (o.name === 'avion' && e.vols?.has(o.userData.c)) o.visible = false; else pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
       for (const f of sauts) {
         const u = (t * 0.55 + f.ph) % 2.6;
