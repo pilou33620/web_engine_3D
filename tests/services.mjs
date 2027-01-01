@@ -6,6 +6,12 @@ import { creerCentrales } from '../src/modeles/centrales.js';
 import { ANNEXES, annexes, AVEC_ANNEXES, creerServices } from '../src/modeles/services.js';
 import { CATALOG } from '../src/engine/Buildings.js';
 import { typeSpecialise } from '../src/engine/Quartiers.js';
+import { TYPES } from '../src/ville/donnees.js';
+import { specialitesDe } from '../src/ville/specialites.js';
+
+// la simulation de ville ne voit que des spécialités qui ont un prix : une annexe achetée sans prix fausserait l'argent d'une île
+for (const id in TYPES) for (const s of specialitesDe(id)) assert.ok(s.cout > 0, `${id}~${s.id} : sans prix`);
+assert.ok(CATALOG.moderne_q_barrage.fleuve > 0, 'le barrage ne se tourne plus vers son fleuve');
 
 const cat = createCatalogue(THREE); Object.assign(cat.builders, creerCentrales(cat), creerServices(cat));
 // (la centrale thermique d'origine a des pièces accolées : seules ses annexes comptent)
