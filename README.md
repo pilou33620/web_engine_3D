@@ -48,7 +48,7 @@ src/engine/                   le moteur (réutilisable)
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
   PostFX.js      occlusion ambiante (GTAO), arêtes en espace écran, flou de maquette (`e.post.dofEnabled`, `e.post.dofAmount`), rayons de soleil, halo, étalonnage (ombres violettes), voile, grain
-  Diagnostic.js  panneau de mesure (touche I) : images/s, appels, triangles, temps CPU et GPU par passe et par système ; `new Diagnostic(engine)`
+  Diagnostic.js  panneau de mesure (touche I) : images/s, appels, triangles, temps CPU et GPU par passe et par système ; `new Diagnostic(engine)` (2e argument : une autre touche, ou `null`)
   FogOfWar.js    brouillard de guerre (zones inexplorées délavées)
   Lights.js      halos de lumière au sol la nuit
   Horizon.js     îles et villes lointaines dans la brume
