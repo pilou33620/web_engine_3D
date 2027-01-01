@@ -338,7 +338,7 @@ export class PostFX {
     this.composer.addPass(sc);
     const ao = this.q.ao && this.aoEnabled !== false, edges = this.q.edges && this.edgesEnabled !== false;
     const gb = ao || edges ? new NormalesPass(this.e, sc.ms.depthTexture) : null;
-    if (gb) this.composer.addPass(gb);
+    this.normales = gb; if (gb) this.composer.addPass(gb);
     this.ao = null;
     if (ao) {
       this.ao = new HexaAOPass(scene, camera, size.x, size.y, { depthTexture: gb.profondeur, normalTexture: gb.rt.texture });
