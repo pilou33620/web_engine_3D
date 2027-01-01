@@ -394,8 +394,8 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 - **Ombres en deux couches (`Ombres.js`) :** le cadre de l'ombre a une marge et ne suit la caméra que par bonds ; le décor fixe n'y est
   redessiné que s'il a changé, ce qui bouge l'est toutes les 5 images par-dessus. Rien à déclarer : tout ce qui porte ombre est relu (matrice,
   géométrie, instances, visibilité). Seule exception : une forme animée par son shader doit avoir un `customDepthMaterial`, qui la classe
-  avec ce qui bouge. Paris, qualité haute, à 60 : 5 990 000 → environ 3 000 000 de triangles par image en déplacement ; caméra immobile, la pire image
-  passe de 6 130 000 à 2 600 000.
+  avec ce qui bouge. Paris, qualité haute, à 60 : 4 600 000 → 1 830 000 triangles par image en déplacement ; caméra immobile, la pire image
+  passe de 4 760 000 à 1 270 000.
 - **Démarrage :** `start()` monte la scène, compile ses programmes en parallèle sans figer la page (`precompiler`), puis lance la boucle.
 - **Bâtiments en lots (`Buildings.js`, classe `Lot`) :** tous les corps et toutes les pièces animées partagent un seul objet par matériau (`THREE.BatchedMesh`),
   donc un appel de dessin par passe (couleur, ombres, occlusion) au lieu d'un par modèle et par pièce. Ce qui sort de la vue n'est pas dessiné. L'image est la même.
