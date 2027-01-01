@@ -200,6 +200,7 @@ export class Weather {
     else U.uSnow.value = Math.max(0, U.uSnow.value - dt * melt);
     const wetting = Math.max(s.rain, s.hail * 0.6);
     U.uWet.value = clamp(U.uWet.value + (wetting > 0.3 ? dt * 0.2 * wetting : -dt * (0.04 + s.heat * 0.08)), 0, 1);
+    U.uFlaque.value.set(e.qualityId === 'basse' ? 0 : U.uWet.value, s.rain);
     U.uDry.value = s.heat > 0.5 ? Math.min(CHALEUR, U.uDry.value + dt * 0.03) : Math.max(0, U.uDry.value - dt * (0.015 + s.rain * 0.06));
     const frostT = Math.max(s.frost, s.snow * 0.45);
     U.uFrost.value += (frostT - U.uFrost.value) * (1 - Math.exp(-dt * 0.12));

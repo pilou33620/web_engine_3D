@@ -80,7 +80,7 @@ function lireSol(tris, moteur, ville) { // (ville : ses maisons vont jusqu'au bo
 
 export function creerRaccords(e, monde) {
   const W = demiLargeurRoute(), K = BORDURE_ROUTE, neuf = (nom, mat) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), mat); o.name = nom; o.receiveShadow = true; o.frustumCulled = false; monde.add(o); return o; };
-  const mesh = neuf('raccords', surfaceMaterial({ snow: true, roughness: 0.9 })), sols = neuf('sols', e.buildings.bodyMat), lisiere = neuf('lisiere', matLisiere()), lus = new WeakMap(), places = new Map(), seules = []; // (seules : les rues qui n'aboutissent ni à une autre ni à un parking, pour l'essai)
+  const mesh = neuf('raccords', surfaceMaterial({ snow: true, roughness: 0.9, flaques: true })), sols = neuf('sols', e.buildings.bodyMat), lisiere = neuf('lisiere', matLisiere()), lus = new WeakMap(), places = new Map(), seules = []; // (seules : les rues qui n'aboutissent ni à une autre ni à un parking, pour l'essai)
   const pre = new THREE.Color(0x83b03e), PRE = [pre.r, pre.g, pre.b]; // (autour des champs : de l'herbe, pas la terre des labours)
   const cols = [TROTTOIR, CHAUSSEE, TIRETS, CHEMIN].map(h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }), [, , , TERRE] = cols, teintes = new Map();
   /** Le bord, la chaussée et les tirets des accès d'une époque : ceux des routes au moderne, la rue du quartier avant (sans tirets). */

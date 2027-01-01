@@ -72,7 +72,9 @@ const R = await p.evaluate(async () => {
   const clarte = () => { Lu.update(); const [x, z, h] = U.uLum.value; R.readRenderTargetPixels(Lu.rt, Math.floor(((cq.x - x) / h * 0.5 + 0.5) * 1024), Math.floor(((cq.z - z) / h * 0.5 + 0.5) * 1024), 1, 1, px); return px[0] > 0 && px[3] > 0; };
   e.ville.poser(cq, 'commerce', { animer: false }); e.ville.poser(sol.at(-1), 'commerce', { animer: false }); e.rig.focus(cq.x, cq.z, 12); await images(3); const allumee = clarte(), n0 = dessins; await images(3); const fixe = dessins === n0; e.rig.target.x += 20; Lu.update(); const suit = dessins === n0 + 1; e.rig.target.x -= 20;
   e.ville.eteindre([cq.i]); const noire = !clarte(); e.ville.eteindre([]); const force = U.uLum.value.w; e.ambiance.setHour(12); e.ambiance.update(0); Lu.update(); r.lampes = [allumee, fixe, suit, noire, force > 0, U.uLum.value.w === 0]; e.ambiance.setHour(0); e.ambiance.update(0);
-  e.setQuality('basse'); await images(2); r.lampesBasse = [U.uLum.value.w === 0, Lu.mesh.visible];
+  // flaques : rien au sec, elles viennent avec la pluie et sèchent après
+  const We = e.weather, eau = (id, n) => { We.set(id); for (let i = 0; i < n; i++) We.update(0.1, i * 0.1); return U.uFlaque.value.x; }; r.flaques = [eau('clair', 1) === 0, eau('pluie', 150) > 0.9]; const pleine = U.uFlaque.value.x, apres = eau('clair', 100); r.flaques.push(apres > 0 && apres < pleine, eau('clair', 400) === 0); eau('pluie', 150);
+  e.setQuality('basse'); await images(2); r.lampesBasse = [U.uLum.value.w === 0, U.uFlaque.value.x === 0, Lu.mesh.visible]; We.set('clair');
   r.basse = [P.bloom === null, co !== P.composer, P.composer.renderTarget1.depthBuffer, P.composer.passes.some(x => x.constructor.name === 'UnrealBloomPass')];
   return r;
 });
@@ -94,7 +96,8 @@ const tests = [
   ['ombre : au plus une fois par image, pas à chaque image quand rien ne bouge', R.ombres[1] >= 8 && R.ombres[0] <= Math.ceil(R.ombres[1] / 2) && R.ombres[0] >= 1, R.ombres.join(' ombres en ') + ' images'],
   ['éclairage d\'environnement recuit dans la même cible', R.env.join() === 'true,true', R.env.join()],
   ['lampes : la carte éclaire le quartier, pas le quartier sans courant, rien le jour ; redessinée seulement quand la vue bouge', R.lampes.join() === 'true,true,true,true,true,true', R.lampes.join()],
-  ['Basse : pas de carte de lumière, les halos au sol', R.lampesBasse.join() === 'true,true', R.lampesBasse.join()],
+  ['flaques : rien au sec, pleines sous la pluie, elles sèchent après', R.flaques.join() === 'true,true,true,true', R.flaques.join()],
+  ['Basse : ni carte de lumière ni flaques, les halos au sol', R.lampesBasse.join() === 'true,true,true', R.lampesBasse.join()],
   ['Basse : pas de halo (ni ses cibles), chaîne avec profondeur', R.basse.join() === 'true,true,true,false', R.basse.join()],
 ];
 let echecs = 0;
