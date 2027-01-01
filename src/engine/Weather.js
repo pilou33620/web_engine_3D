@@ -254,7 +254,7 @@ export class Weather {
         R.pos[i * 3] = x; R.pos[i * 3 + 1] = y; R.pos[i * 3 + 2] = z;
       }
       R.done();
-      mu.uTrait.value.set(-wx * slant / sp * L, L, -wz * slant / sp * L); e.renderer.getDrawingBufferSize(mu.uRes.value); mu.uScale.value = scale; mu.uOpacity.value = rainAmt * 0.8; mu.uColor.value.copy(lit).multiplyScalar(1.25);
+      mu.uTrait.value.set(-wx * slant / sp * L, L, -wz * slant / sp * L); e.renderer.getDrawingBufferSize(mu.uRes.value); mu.uScale.value = scale; mu.uOpacity.value = rainAmt * (e.q.taa ? 0.8 : 0.42); /* (l'anticrénelage dans le temps n'en garde qu'un tiers) */ mu.uColor.value.copy(lit).multiplyScalar(1.25);
       if (P) { const n = Math.round(rainAmt * 38 * Math.min(1, B / 25)); for (let i = 0; i < n; i++) { const x = cx + (Math.random() * 2 - 1) * B * 0.8, z = cz + (Math.random() * 2 - 1) * B * 0.8; P.emit('splash', x, this.groundY(x, z) + 0.02, z); } }
     }
     // Neige (et blizzard : flocons presque horizontaux)
