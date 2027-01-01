@@ -41,7 +41,7 @@ src/engine/                   le moteur (réutilisable)
   Weather.js     12 météos + ombres de nuages, flaques, crue, glace, arc-en-ciel, aurores
   Particles.js   fumées, vapeur, braises, flammes
   Pollution.js   pollution d'un jeu de gestion : brume, eau sale, sol terne, vent des fumées
-  Clouds.js      nappes de brume et cumulus
+  Clouds.js      nappes de brume et cumulus (en volume au niveau de ciel 2)
   Vehicles.js    trains, camionnettes, cargos, voiliers, montgolfières
   Labels.js      bulles « +10 ⚡ »
   BuildTool.js   construire, routes, terrain, arbres, démolir, annuler
@@ -361,13 +361,19 @@ voie ferrée qui longe une route ; pont qui arrive sur un bâtiment. `node tests
 - **Végétation de loin :** au-delà de 70 unités (× `vegetation.scale`) d'un secteur, les petites plantes sans ombre ne sont plus dessinées ;
   au-delà de 45, les arbres ronds prennent une forme simple (80 triangles au lieu de 420 : `lo` de l'espèce). Cités de l'archipel, qualité
   haute : 7,5 → 5,0 millions de triangles par image de près, 11,4 → 5,6 en vue large, 17,2 → 6,3 sur tout l'archipel.
-- **Passes regroupées (`PostFX.js`) :** une seule passe normales + profondeur (`GBufferPass`) pour l'occlusion ambiante et les arêtes ; flou de
+- **Passes regroupées (`PostFX.js`) :** la scène n'est dessinée qu'une fois ; l'occlusion ambiante, les arêtes, l'anticrénelage
+  dans le temps et le flou lisent sa profondeur, d'où `NormalesPass` déduit les normales (un objet transparent qui doit y figurer, comme la mer,
+  écrit sa profondeur ; le feuillage s'écarte des arêtes par un alpha négatif, `uFeuillage`) ; flou de
   maquette et rayons de soleil dans la même passe (pas dessinée quand ni l'un ni l'autre n'agit) ; sortie (tonemapping, sRGB) et finition
   dans la même passe (`FinishPass`). Test : `node tests/postfx.mjs`.
+- **Flou de maquette :** d'après la profondeur de la passe principale (le haut d'une tour visée reste net), calculé à demi-taille en deux
+  couches, derrière et devant le point visé ; le motif tourne d'un pixel à l'autre. `e.post.fx.uniforms.uPoints` : 32, plus pour un film.
+- **Ciel 2 (Ultra, Ultra 2K) :** brume de vallée en volume (`BrumePass` : 12 pas à demi-taille jusqu'à la profondeur ; le brouillard des
+  matériaux lui cède 60 % de sa force) et 18 cumulus en volume (`Clouds.volumes` : 10 pas, 30 lectures d'une texture 3D de 32³ au plus).
 - **Pixels plafonnés :** au plus ceux d'un écran 4K (4 millions sur iOS), suréchantillonnage compris : Ultra 2K sur un écran Retina ne rend
   plus 9 fois les pixels de l'écran.
 - **Qualité haute :** anticrénelage ×2 (la résolution ×1,5 lisse déjà les bords) ; ultra garde ×4.
-- **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes : une passe normales + profondeur de plus, ultra et haute), `ibl` (éclairage
+- **Rendu par qualité (`QUALITY` d'`Engine.js`) :** `edges` (arêtes, ultra et haute), `ibl` (éclairage
   d'environnement, sauf en basse, qui garde la lumière d'hémisphère entière), `taps` (échantillons du filtrage des ombres : 16, 5 en basse ;
   fixé au chargement). Les motifs procéduraux des bâtiments, du bitume et de l'herbe sont de toutes les qualités.
 - **Réglages (`new Engine(el, { quality, reglages })`, `engine.setReglages`) :** un préréglage de `QUALITY` (basse, moyenne, haute, ultra,
