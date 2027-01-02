@@ -9,8 +9,8 @@ const supporter = (couleur, brandie) => (haut) => geoDe(g => {
   if (!brandie) { g.cyl(0.0068, 0.0072, 0.004, 8, couleur, { y: 0.0295 }); g.box(0.004, 0.005, 0.0015, BLANC, { x: 0.003, y: 0.0245, z: 0.0055 }); g.box(0.004, 0.008, 0.0015, couleur, { x: 0.003, y: 0.0165, z: 0.0055 }); return; }
   for (const s of [-1, 1]) g.box(0.003, 0.019, 0.003, haut, { x: s * 0.0085, y: 0.029 }); for (let i = 0; i < 5; i++) g.box(0.0052, 0.0065, 0.0014, i % 2 ? BLANC : couleur, { x: (i - 2) * 0.0052, y: 0.0475 });
 });
-/** Le stade un soir de match. Rend les faisceaux des projecteurs (allumés le soir). */
-export function matchDuSoir(decor, lueur, rayon, gens, couleur) {
+/** Le stade un soir de match ; sans terrain (une salle de spectacles), le match passe sur deux écrans géants. Rend les faisceaux des projecteurs (allumés le soir). */
+export function matchDuSoir(decor, lueur, rayon, gens, couleur, terrain = true) {
   const MATS = [1, 2, 4, 5].map(k => { const a = k * Math.PI / 3; return [Math.sin(a) * 0.72, Math.cos(a) * 0.72, a + Math.PI]; }), H = 0.42; // (aux coins de la case, loin des rues ; tournés vers le milieu)
   decor(p => {
     for (const [x, z, ry] of MATS) {
@@ -19,11 +19,16 @@ export function matchDuSoir(decor, lueur, rayon, gens, couleur) {
     }
   });
   decor(p => { for (const [x, z, ry] of MATS) for (let i = 0; i < 8; i++) { const u = (i % 4 - 1.5) * 0.023, n = 0.0052; p.cyl(0.0088, 0.0088, 0.003, 10, 0xfff6dc, { x: x + Math.cos(ry) * u + Math.sin(ry) * n, y: SOL + H + 0.005 + (i >> 2) * 0.026, z: z - Math.sin(ry) * u + Math.cos(ry) * n, rx: Math.PI / 2, ry: 0, q: undefined }); } }, lueur);
+  if (!terrain) for (const fond of [true, false]) decor(p => { // (un écran par mât, recto et verso : la pelouse, ses lignes, les joueurs et le score)
+    for (const [x, z, ry] of [MATS[0], MATS[2]]) { const P = (u, v, n = 0) => ({ x: x + Math.cos(ry) * u + Math.sin(ry) * n, y: SOL + H - 0.145 + v, z: z - Math.sin(ry) * u + Math.cos(ry) * n, ry });
+      if (fond) { p.box(0.2, 0.118, 0.01, NOIR, P(0, 0)); p.box(0.208, 0.004, 0.03, ACIER, P(0, -0.004)); continue; }
+      for (const s of [-1, 1]) { const E = (w, h, c, u, v, e = 0) => p.box(w, h, 0.0006, c, P(u * s, v, s * (0.0056 + e))); E(0.19, 0.088, 0x3f9a44, 0, 0.005); for (let i = 0; i < 5; i += 2) E(0.038, 0.088, 0x4cae50, (i - 2) * 0.038, 0.005, 0.0004); for (const u of [-0.07, 0, 0.07]) E(0.0016, 0.088, BLANC, u, 0.005, 0.0008); E(0.19, 0.016, 0x1a2230, 0, 0.096); E(0.06, 0.011, couleur, -0.055, 0.0985, 0.0006); E(0.06, 0.011, BLANC, 0.055, 0.0985, 0.0006); for (let i = 0; i < 9; i++) E(0.005, 0.011, i % 2 ? couleur : BLANC, ((i * 5) % 9 - 4) * 0.018, 0.016 + ((i * 7) % 9) * 0.0075, 0.0012); } }
+  }, fond ? undefined : lueur);
   const F = decor(p => { for (const [x, z] of MATS) p.tris(cone([x, SOL + H + 0.02, z], [-x * 0.1, SOL + 0.03, -z * 0.1], 0.04, 0.27), 0xfff0cc, {}); }, rayon); F.renderOrder = 5;
   const rue = (k) => (k % 6 + 0.5) * Math.PI / 3, vers = (k) => { const a = rue(k) + (k % 3 - 1) * 0.07, v = 0.045 + (k % 4) * 0.008; return (s) => { const u = (k * 0.137 + s * v) % 1, d = 1 - u * 0.46; return [Math.sin(a) * d, Math.cos(a) * d]; }; }; // (toujours de nouveaux supporters)
   gens(36, [couleur, 0xf4f1ea, 0x3a4a6a], vers, supporter(couleur, false)); gens(18, [couleur, 0x5b4a3a], k => vers(k * 5 + 2), supporter(couleur, true));
   const joue = (k) => { const c = k % 2 ? 1 : -1, x0 = c * (0.02 + (k % 5) * 0.022), z0 = ((k * 7) % 10 - 4.5) * 0.015; return (s) => { const b = Math.sin(s * 0.45) * 0.07; return [Math.max(-0.14, Math.min(0.14, x0 + b + Math.sin(s * 1.7 + k * 2.1) * 0.018)), z0 * (1 - 0.35 * Math.sin(s * 0.9 + k) ** 2) + Math.cos(s * 1.3 + k * 1.3) * 0.012]; }; }; // (les deux équipes, autour du ballon qui va et vient)
-  gens(20, [couleur, couleur === 0xf4f1ea ? 0x3a6fd8 : 0xf4f1ea], k => joue(k), (c) => supporter(c, false)(c));
+  if (terrain) gens(20, [couleur, couleur === 0xf4f1ea ? 0x3a6fd8 : 0xf4f1ea], k => joue(k), (c) => supporter(c, false)(c));
   return F;
 }
 /** Un faisceau : un cône ouvert, du projecteur a (rayon ra) au sol b (rayon rb). */

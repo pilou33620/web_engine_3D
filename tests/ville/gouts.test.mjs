@@ -30,7 +30,7 @@ const poser = (m, i, type, o = {}) => { const c = i.quartiers.flatMap(q => C[q.c
 }
 // 4. le match : un score de rugby, le même à chaque lecture, autant de victoires qu'il faut ; l'opinion n'en dépend pas
 {
-  let v = 0, nul = 0; const N = 600; for (let k = 0; k < N; k++) { const i = { id: k % 13, opinion: 50, lois: [], evts: {}, mandat: {} }, L = []; P.mois(i, k + 1, () => 0.1, t => L.push(t), { stade: true, clubs: ['Lyon', 'Brest'] }); const [a, b] = i.match.score; assert.ok(a >= 0 && b >= 0 && Number.isInteger(a + b) && a < 60 && b < 60); assert.ok(L.some(t => /Soir de match au stade contre (Lyon|Brest)/.test(t))); v += a > b; nul += a === b; assert.equal(i.match.mois, k + 1); }
+  let v = 0, nul = 0; const N = 600; for (let k = 0; k < N; k++) { const i = { id: k % 13, opinion: 50, lois: [], evts: {}, mandat: {} }, L = []; P.mois(i, k + 1, () => 0.1, t => L.push(t), { stade: true, clubs: ['Lyon', 'Brest'] }); const [a, b] = i.match.score; assert.ok(a >= 0 && b >= 0 && Number.isInteger(a + b) && a < 60 && b < 60); assert.ok(L.some(t => /Soir de match contre (Lyon|Brest)/.test(t))); v += a > b; nul += a === b; assert.equal(i.match.mois, k + 1); }
   assert.ok(v / N > 0.45 && v / N < 0.65 && nul / N < 0.15 && nul > 0, `${v} victoires, ${nul} nuls`);
   const seul = { id: 0, opinion: 50, lois: [], evts: {}, mandat: {} }; P.mois(seul, 1, () => 0.1, () => {}, { stade: true }); assert.equal(seul.match.contre, null);
 }

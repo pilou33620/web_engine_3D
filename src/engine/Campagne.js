@@ -109,7 +109,7 @@ export class Campagne {
     const fin = performance.now() + ms; for (const [c, K] of this.cache) if (!this.cases.has(c)) { this.ranger(K); this.cache.delete(c); this.tourne = true; }
     let reste = 0; for (const [c, x] of this.cases) {
       const s = `${SAISON.v}|${x.t}|${x.n || 0}|${[...x.liens].sort()}`, K = this.cache.get(c); if (K?.s === s) continue; if (performance.now() > fin) { reste++; continue; }
-      const rng = makeRng('campagne:' + c.i), o = crayon(rng); o.face = rng() * 6.283; if (x.t === 'hameau') hameau(o, x.liens, x.n || 3, rng); else if (x.t === 'moulin') moulin(o, x.liens, x.n, rng);
+      const rng = makeRng(`campagne:${c.q},${c.r}`), o = crayon(rng); o.face = rng() * 6.283; if (x.t === 'hameau') hameau(o, x.liens, x.n || 3, rng); else if (x.t === 'moulin') moulin(o, x.liens, x.n, rng);
       else { const loin = chemins(o, x.liens, rng); for (let i = 0; i < 5; i++) { const a = rng() * 6.283, r = 0.35 + rng() * 0.4, p = [Math.cos(a) * r, Math.sin(a) * r]; if (loin(p, 0.15)) o.arbre(p[0], p[1], 1 + rng() * 0.6); } }
       if (K) this.ranger(K); this.cache.set(c, { s, t: x.t, face: o.face, poses: [this.poser(0, o.g, c), this.poser(1, o.win, c)] }); this.tourne = true;
     }
