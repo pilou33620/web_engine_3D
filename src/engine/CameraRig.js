@@ -188,8 +188,9 @@ export class CameraRig {
   }
   _down(e) {
     if (!this.enabled) return;
+    const pen = e.pointerType === 'pen'; if (pen) this.pointers.clear(); else if ([...this.pointers.values()].some(p => p.pen)) return; // (le stylet posé, la paume ne compte pas)
     d_capture(this.dom, e);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button, shift: e.shiftKey });
+    this.pointers.set(e.pointerId, { pen, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button, shift: e.shiftKey });
     this.vel.set(0, 0, 0);
     if (this.pointers.size === 1) {
       this.moved = 0;
@@ -203,7 +204,7 @@ export class CameraRig {
 
   _move(e) {
     const p = this.pointers.get(e.pointerId);
-    if (!p) { if (e.pointerType === 'mouse') this.e.emit('hover', { x: e.clientX, y: e.clientY }); return; }
+    if (!p) { if (e.pointerType !== 'touch' && !e.buttons) this.e.emit('hover', { x: e.clientX, y: e.clientY, pointerType: e.pointerType }); return; } // (la souris, ou le stylet tenu juste au-dessus)
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     this.moved += Math.abs(dx) + Math.abs(dy);

@@ -124,4 +124,4 @@ export function faire(cat, dessins, sols, out = {}, plan = { rue: true }) { // (
   for (const id in dessins) for (let n = 1; n <= 3; n++) out[`${id}_n${n}`] = Object.assign((seed = 1, opts = {}) => { const F = [], g = centre(id, (v) => { v.fumee = (x, y, z, type, rate) => F.push({ x, y: y - 0.004, z, type, rate }); v.kit = cat.kit; dessins[id](v, n, cat.pieces, opts); }, seed, opts, { ...plan, sol: sols[id] ?? 0xc4c0b8 }); g.userData.fumees = F; return g; }, { refait: true, anneau: !!plan.rue });
   return out;
 }
-export const creerCentrales = (cat) => faire(cat, DESSINS, SOLS);
+export const creerCentrales = (cat) => { const out = faire(cat, DESSINS, SOLS); for (let n = 1; n <= 3; n++) out[`eolien_n${n}`].saisons = true; return out; }; // (ses champs suivent les saisons)

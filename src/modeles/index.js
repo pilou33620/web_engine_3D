@@ -178,16 +178,23 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     }
     return b;
   }
-  function inscrire(b, geo) {
-    const n = geo.attributes.position.count;
+  const PLACE_SAISON = 1.6; // (un champ n'a pas le même nombre de faces en toute saison : la place gardée dans le lot, voir resaisonner)
+  const pourLot = (b, geo) => compacter(classer(geo, b.material === B.winMat || b.material.name === 'Mat_Fenetre'));
+  function inscrire(b, geo, k = 1) {
+    const n = Math.ceil(geo.attributes.position.count * k);
     if (b.unusedVertexCount < n) b.setGeometrySize(Math.max(Math.ceil(b._maxVertexCount * 1.25), b._maxVertexCount + n), 0); // (d'un quart, et non du double : la place vide se paie deux fois, en mémoire et sur la carte graphique)
-    return b.addGeometry(compacter(classer(geo, b.material === B.winMat || b.material.name === 'Mat_Fenetre'))); // (sans garder geo, copiée dans le lot)
+    return b.addGeometry(pourLot(b, geo), n); // (sans garder geo, copiée dans le lot)
   }
-  /** Un modèle prêt à poser : ses maillages inscrits dans les lots, et ses pièces animées (copiées à chaque pose). */
-  function preparer(src, eau) { // (eau : un quartier, au bord de l'eau ou non ; s'il n'a pas de rue, une y entre du côté de chaque route : acces.js)
+  /** Les maillages d'un modèle, un par matériau, et les pièces animées à part ; A : les rues qui y entrent. */
+  function decouper(src, eau) {
     src.updateMatrixWorld(true);
     const garde = new Set(); src.traverse(o => { if (ANIMES.has(o.name)) garde.add(o); });
-    const F = fusionner(src, garde), mer = src.userData.entree === null && eau, A = eau === undefined || (src.userData.entree !== undefined && !mer) || src.userData.champs ? null : couloirs(F, eau, src.userData.place, false, mer), P = A?.parts || F, libre = eau === undefined ? null : occupation(P); ombrager(P.filter(p => !p.mat.transparent && p.mat !== B.winMat && p.mat !== B.neonMat).map(p => p.geo)); const parts = P.map(({ geo, mat, petit, masque = 0 }) => { const b = lot(mat); return { b, gid: inscrire(b, geo), petit, masque }; });
+    const F = fusionner(src, garde), mer = src.userData.entree === null && eau, A = eau === undefined || (src.userData.entree !== undefined && !mer) || src.userData.champs ? null : couloirs(F, eau, src.userData.place, false, mer), P = A?.parts || F; ombrager(P.filter(p => !p.mat.transparent && p.mat !== B.winMat && p.mat !== B.neonMat).map(p => p.geo));
+    return { garde, A, P };
+  }
+  /** Un modèle prêt à poser : ses maillages inscrits dans les lots, et ses pièces animées (copiées à chaque pose). */
+  function preparer(src, eau, k) { // (eau : un quartier, au bord de l'eau ou non ; s'il n'a pas de rue, une y entre du côté de chaque route : acces.js)
+    const { garde, A, P } = decouper(src, eau), libre = eau === undefined ? null : occupation(P); const parts = P.map(({ geo, mat, petit, masque = 0 }) => { const b = lot(mat); return { b, gid: inscrire(b, geo, k), petit, masque }; });
     // la source ne sert plus qu'à lire son sol (raccords, passants) : positions et couleurs suffisent (les pièces animées, dessinées telles quelles, gardent tout)
     src.traverse((o) => {
       if (!o.isMesh || !o.geometry.attributes.position) return; for (let p = o; p && p !== src; p = p.parent) if (garde.has(p)) return;
@@ -196,7 +203,12 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     return { src, garde, parts, eau, fin: A?.fin, ronde: A?.ronde, arc: A?.arc, relie: A?.relie, parcs: A?.parcs, masque: A?.masque, libre, ouvrir };
   }
   const types = new Map();
-  const type = (cle, fabrique, eau) => types.get(cle) || types.set(cle, preparer(fabrique(), eau)).get(cle);
+  const type = (cle, fabrique, eau, saisons) => { let t = types.get(cle); if (!t) { types.set(cle, t = preparer(fabrique(), eau, saisons ? PLACE_SAISON : 1)); if (saisons) Object.assign(t, { fabrique, saison: SAISON.v }); } return t; };
+  /** La saison a changé : un quartier à champs est redessiné à la même place dans ses lots (rien à reposer, pas de mémoire en plus). */
+  function resaisonner(t) {
+    t.saison = SAISON.v;
+    for (const { geo, mat, petit, masque = 0 } of decouper(t.fabrique(), t.eau).P) { const q = t.parts.find((x) => x.b.material === mat && !x.petit === !petit && x.masque === masque); if (q && geo.attributes.position.count <= q.b.getGeometryRangeAt(q.gid).reservedVertexCount) { q.b.setGeometryAt(q.gid, pourLot(q.b, geo)); q.b._visibilityChanged = true; } else console.warn('[modeles] saison : plus de place', mat.name, geo.attributes.position.count); }
+  }
   const matrice = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(s, s, s));
 
   const raccords = creerRaccords(e, monde), gens = e.modeles.gens = creerGens(e, monde);
@@ -291,7 +303,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
     }
     const etape = etapeDe(it);
     const d = CATALOG[it.type], S = AVEC_ANNEXES.has(d.quartier) && d.specialites || [], cotes = cat.builders[id].riviere && cotesDe(it);
-    const v = it.cell.i % VARIANTES_Q, niveau = cat.builders[id].parNiveau ? it.variant + 1 : 0, nu = cat.builders[id].nu, t = type(`quartier_${id}_${niveau || etape || ''}_${nu ? `${it.cell.i}_${it.rot}` : v}_${S}${cotes ? '_' + cotes : ''}`, () => cat.createById(id, 7 + v * 131, { includeBase: false, mer: false, ...(S.length && { annexes: annexes(d.quartier, S) }), ...(cotes && { cotes }), ...(niveau && { niveau }), ...(etape && { etape }), ...(nu && surPlace(it)) }), CATALOG[it.type].rule === 'coast'), m = matrice(it.cell.x, HAUT(it.cell), it.cell.z, it.rot), p = poser(t, m);
+    const v = it.cell.i % VARIANTES_Q, niveau = cat.builders[id].parNiveau ? it.variant + 1 : 0, nu = cat.builders[id].nu, t = type(`quartier_${id}_${niveau || etape || ''}_${nu ? `${it.cell.i}_${it.rot}` : v}_${S}${cotes ? '_' + cotes : ''}`, () => cat.createById(id, 7 + v * 131, { includeBase: false, mer: false, ...(S.length && { annexes: annexes(d.quartier, S) }), ...(cotes && { cotes }), ...(niveau && { niveau }), ...(etape && { etape }), ...(nu && surPlace(it)) }), CATALOG[it.type].rule === 'coast', cat.builders[id].saisons), m = matrice(it.cell.x, HAUT(it.cell), it.cell.z, it.rot), p = poser(t, m);
     p.fumees = fumeesDe(t, m); p.t = t; const F = t.src.userData.fleuves; if (F?.length) for (const o of t.fleuve ||= e.rivers.traverser(it.cell, F)) { m.decompose(o.position, o.quaternion, o.scale); monde.add(o); p.anim.push(o); } // (une ville, une case : jamais deux fois le même modèle)
     return p;
   };
@@ -472,18 +484,19 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   }
 
   // ── Chaque image
-  let saison = -1;
+  let saison = -1, tourSaison = 0;
   e.add({
     update(dt, t) {
       enJeu = true;
       if (sale) synchroniser(); else { border(); if (banlieue) nature(); }
       if (defriche) { defriche = false; e.vegetation.rebuild(); }
       lod(); gens.update(dt, t);
+      if (++tourSaison % 3 === 0) for (const x of types.values()) if (x.fabrique && x.saison !== SAISON.v) { resaisonner(x); break; } // (les champs : un dessin toutes les trois images)
       for (const [p, ne] of pousses) { const u = (t - ne) / POUSSE, v = u - 1; if (u >= 1 || !p.parts.length) { pousses.delete(p); if (p.parts.length) pousser(p, 1); } else pousser(p, Math.max(0.02, 1 + 2.7 * v ** 3 + 1.7 * v ** 2)); } // (un petit rebond)
       for (const q of quartiers.values()) if (!q.it.calme) for (const f of q.fumees || VIDE) if (!(f.masque & q.p.rues)) { f.acc += dt * f.rate; while (f.acc >= 1) { f.acc -= 1; e.particles?.emit(f.type, f.pos.x, f.pos.y, f.pos.z); } } // (les cheminées des fusions, comme celles du moteur ; it.calme : une centrale à l'arrêt ne fume pas)
       for (const f of fumerolles) if (!occupee(f.c) && (f.acc += dt * 0.7) >= 1) { f.acc -= 1; e.particles?.emit('smoke', f.pos.x, f.pos.y, f.pos.z); }
       const n = U.uNight.value; cat.kit.nuit(n); lib.nuit(n);
-      if (SAISON.v !== saison) { saison = SAISON.v; cat.kit.saison(saison); lib.saison(saison); }
+      if (SAISON.v !== saison) { saison = SAISON.v; cat.kit.saison(saison); lib.saison(saison); aligner(); } // (les arbres des rues : tout de suite, sans attendre les raccords)
       for (const o of animes) {
         if (o.name === 'mobile') { const u = o.userData, P = u.pose.elements, C = e.camera.position; o.visible = (P[12] - C.x) ** 2 + (P[13] - C.y) ** 2 + (P[14] - C.z) ** 2 < LOIN_ANIMES ** 2; if (o.visible) { suivreTrajet(o, t + u.phase); o.position.applyMatrix4(u.pose); o.rotation.y += u.ry; } }
         else if (o.name === 'helice') o.rotation.y += dt * 14; else if (o.name === 'radar') o.rotation.y += dt * 1.15; else if (o.name === 'roue') o.rotation.z += dt * 0.42; else if (o.name === 'grue') o.rotation.y += dt * 0.12; else if (o.name !== 'avion') o.rotation.z -= dt * (1 + U.uWind.value * 2); }
@@ -496,9 +509,9 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
       for (const b of ballons) pres(b.o, LOIN_MOBILES * 1.6); for (const o of animes) if (o.parent === monde && o.name !== 'mobile') if (o.name === 'avion' && e.vols?.has(o.userData.c)) o.visible = false; else pres(o, o.name === 'helice' ? LOIN_ANIMES : LOIN_MOBILES);
       for (const f of sauts) {
         const u = (t * 0.55 + f.ph) % 2.6;
-        f.o.visible = u < 1;
+        f.o.visible = u < 1 && !(e.weather?.s.ice > 0.2); // (sous la glace, pas de poisson qui saute)
         if (u < 1) { const d = (u - 0.5) * 0.22; f.o.position.set(f.x + Math.cos(f.a) * d, f.y + Math.sin(u * Math.PI) * 0.14, f.z + Math.sin(f.a) * d); f.o.rotation.set((0.5 - u) * 1.9, -f.a + Math.PI / 2, 0); f.rm.opacity = 0; }
-        else { const s = (u - 1) / 0.7; f.rm.opacity = s < 1 ? (1 - s) * 0.58 : 0; f.r.scale.setScalar((0.6 + Math.min(s, 1) * 3.8) * POISSON); }
+        else { const s = (u - 1) / 0.7; f.rm.opacity = s < 1 && !(e.weather?.s.ice > 0.2) ? (1 - s) * 0.58 : 0; f.r.scale.setScalar((0.6 + Math.min(s, 1) * 3.8) * POISSON); }
       }
     },
   });
