@@ -12,6 +12,7 @@ import { choixElec } from '../centrales.js';
 import * as B from './batisseur.js';
 import * as T from './tresorier.js';
 import * as N from './negociant.js';
+import { envies } from '../gouts.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('fr-FR'), pct = (x) => `${Math.round(Math.min(x || 0, 2) * 100)} %`;
 const nomType = (t) => TYPES[t]?.nom || t;
@@ -55,6 +56,7 @@ function besoins(m, ile) {
   const a = (type) => ile.quartiers.some(q => q.type === type), net = revenuNet(ile), res = reserve(m, ile), P = priorites(m, ile), max = Math.max(...Object.values(P));
   const bati = (type, tag, u, raison) => ({ tag, u, texte: `Bâtir : ${nomType(type)}`, raison, action: { action: 'construire', type } });
   const elec = m.vie ? choixElec(ile, (t) => !verrou(ile, t) && (!TYPES[t].tech || ile.techs.includes(TYPES[t].tech)), ile.malVue) : 'energie';
+  const parcs = m.vie && ile._t && envies(m, ile).find(e => e.id === 'parcs'), envie = parcs ? Math.max(0, parcs.poids - 0.1) * (1 - parcs.comble) * 1.5 : 0;
   const l = [
     bati(elec, 'infrastructure', b((1.15 - r.elec) / 0.5), `L’électricité est à ${pct(r.elec)} : ${elec === 'energie' ? 'un quartier électrique près du centre' : `${nomType(elec)}, à brancher sur votre quartier électrique`}`),
     bati(a('aqueduc') && !a('dessalement') ? 'dessalement' : 'aqueduc', 'infrastructure', b((1.15 - r.eau) / 0.5), `L’eau est à ${pct(r.eau)} : ${a('aqueduc') ? 'du dessalement sur la côte' : 'un château d’eau près du centre'}`),
@@ -62,7 +64,7 @@ function besoins(m, ile) {
     bati('residentiel', 'expansion', b(d.r), 'Des logements sont demandés : un quartier résidentiel loin des nuisances'),
     bati(d.c >= d.i ? 'commerce' : 'industrie', 'economie', b(Math.max(d.c, d.i)) * 0.8, `Des emplois sont demandés : une zone ${d.c >= d.i ? 'commerciale' : 'industrielle'}`),
     bati('agricole', 'economie', ile._meteo?.saison === 'hiver' ? 0 : b((1 - (r.alimentation ?? 1)) / 0.5) * 0.7, `L’alimentation est à ${pct(r.alimentation)} : un quartier agricole sur terre fertile`),
-    bati('parc', 'bonheur', b((68 - ile.bonheur) / 25) * 0.8, `Le bonheur est à ${Math.round(ile.bonheur)} : un parc près des logements`),
+    b((68 - ile.bonheur) / 25) * 0.8 >= envie ? bati('parc', 'bonheur', b((68 - ile.bonheur) / 25) * 0.8, `Le bonheur est à ${Math.round(ile.bonheur)} : un parc près des logements`) : bati('parc', 'bonheur', envie, 'Les goûts changent : les habitants veulent des parcs'),
     bati('epuration', 'infrastructure', ile.pop > 2000 ? b((0.95 - (ile.traite ?? 1)) * 3) : 0, `Seuls ${pct(ile.traite ?? 1)} des égouts sont traités : une station d’épuration`),
     bati('port', 'commerce', a('port') ? 0 : 0.3, 'Pas encore de port : ferries, contrats et touristes passent par lui'),
     bati('campus', 'science', a('campus') || ile.pop < 2000 ? 0 : 0.3, 'Pas de campus : la recherche et le niveau 3 des logements en ont besoin'),

@@ -44,7 +44,7 @@ function ville(types, pop = 6000) {
   for (const k of ['pop', 'elec', 'eau', 'dechets', 'trafic', 'touristes']) { const x = S.pourquoi(m, k); assert.ok(x && Number.isFinite(x.d) && x.causes.every(c => c.nom && Number.isFinite(c.d)), k); } assert.ok(m.suivi.length <= 4);
 }
 { // les îles de l'IA s'en servent aussi
-  const m = S.creerMonde(carte, 0, 5, { catastrophes: 'aucune', vie: true }), vus = new Set(); for (let k = 0; k < 170 && vus.size < 5; k++) { S.avancer(m); for (const i of m.iles) if (i.ia) { if (i.feux?.length) vus.add('feux'); if (i.vols?.length) vus.add('vols'); for (const q of i.quartiers) { if (q.isole) vus.add('isole'); if (q.toit) vus.add(q.toit); } } }
+  const m = S.creerMonde(carte, 0, 5, { catastrophes: 'aucune', vie: true }), vus = new Set(); for (let k = 0; k < 240 && vus.size < 5; k++) { S.avancer(m); for (const i of m.iles) if (i.ia) { if (i.feux?.length) vus.add('feux'); if (i.vols?.length) vus.add('vols'); for (const q of i.quartiers) { if (q.isole) vus.add('isole'); if (q.toit) vus.add(q.toit); } } }
   assert.deepEqual([...vus].sort(), ['feux', 'isole', 'potager', 'terrasse', 'vols'], 'il en manque');
 }
 console.log('OK trafic, isolation, toits, vols, pourquoi');

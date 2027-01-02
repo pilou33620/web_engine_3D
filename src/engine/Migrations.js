@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Geo } from './models.js';
 import { makeRng } from './noise.js';
 
-const VOLS = [17, 11, 13, 9, 15], LONG = 44, LARGE = 30; // (les oies de chaque vol ; la fenêtre du ciel, autour du point visé, où ils passent et repassent)
+const VOLS = [17, 11, 13, 9, 15], LONG = 36, LARGE = 24; // (les oies de chaque vol ; la fenêtre du ciel, autour du point visé, où ils passent et repassent)
 const PLUME = 0x8f8070, SOMBRE = 0x5e5248, NOIR = 0x26242a, BLANC = 0xf3efe6;
 const mod = (a, n) => ((a % n) + n) % n;
 function oie() { // (nez vers +z, l'envergure : 0,2)
@@ -42,7 +42,7 @@ export class Migrations {
     const T = rig.target, d = rig.dist, gros = 0.9 + d / 20, s = gros * this.parti, k0 = 0.11 * gros, cap = this.cap; let i = 0; // (de loin, plus grandes : on les voit toujours)
     Q.setFromAxisAngle(UP, cap > 0 ? 0 : Math.PI);
     for (const o of this.vols) {
-      const X = T.x + mod(o.x - T.x + LARGE / 2, LARGE) - LARGE / 2, Z = T.z + mod(o.z + cap * t * o.v - T.z + LONG / 2, LONG) - LONG / 2, bord = Math.min(1, (LONG / 2 - Math.abs(Z - T.z)) / 6), h = T.y + 1.7 + o.h * 0.7 + d * 0.07;
+      const X = T.x + mod(o.x - T.x + LARGE / 2, LARGE) - LARGE / 2, Z = T.z + mod(o.z + cap * t * o.v - T.z + LONG / 2, LONG) - LONG / 2, bord = Math.min(1, (LONG / 2 - Math.abs(Z - T.z)) / 5, (LARGE / 2 - Math.abs(X - T.x)) / 2), h = T.y + 1.7 + o.h * 0.7 + d * 0.07;
       for (let k = 0; k < o.n; k++, i++) {
         const [ph, ec] = o.L[k], r = Math.ceil(k / 2), c = k % 2 ? 1 : -1, tour = Math.sin(t * 0.9 - r * 0.35 + o.ph); // (le V ondule : chacune suit celle de devant)
         V.set(X + c * r * k0 * 1.15 + tour * 0.05 + ec * 0.03, h + Math.sin(t * 0.7 + ph) * 0.03 - r * 0.012, Z - cap * (r * k0 * 1.35 + ec * 0.05)); M.compose(V, Q, E1.setScalar(Math.max(0.001, s * bord)));

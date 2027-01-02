@@ -284,7 +284,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   const unique = (src, c, x, y, z, ry = 0, s = 1) => poser(preparer(src), matrice(x, y, z, ry, s), { cell: c });
   const plusieurs = (c, liste, n = 2, niv = VEG) => { for (let k = 0; k < Math.round(n / taille); k++) arbre(rng.pick(liste), c, c.x + (rng() - 0.5) * 1.1, HAUT(c), c.z + (rng() - 0.5) * 1.1, 0.8 + rng() * 0.3, niv); };
   const versMer = (c) => { const n = c.n.find(n => n && n.h < 0); return n ? Math.atan2(n.x - c.x, n.z - c.z) : ry6(); };
-  const occupee = (c) => !!(c.road || c.building || c.rail || c.gisement || (c.ligne && c.h >= 0));
+  const occupee = (c) => !!(c.road || c.building || c.rail || c.gisement || c.campagne || (c.ligne && c.h >= 0));
 
   // ── Les quartiers : synchronisés avec ceux du moteur
   /** Ce qu'une merveille posée sur sa rivière doit savoir de sa case, dans son repère : le cours de l'eau, la hauteur du sol à ses deux bouts (un viaduc : tourné vers ses routes). */
@@ -328,7 +328,7 @@ export function installerModeles(e, iles = [], { graine = 'archipel', tousLesMod
   const pousses = new Map(), POUSSE = 0.9, MP = new THREE.Matrix4(), MH = new THREE.Matrix4();
   const pousser = (p, h) => { MP.multiplyMatrices(p.m, MH.makeScale(1, h, 1)); for (const [b, id] of p.parts) b.setMatrixAt(id, MP); for (const o of p.anim) o.visible = h >= 1; };
   let sale = true, enJeu = false, tourner = false, casesMer = new Set(); // (casesMer : les quartiers de bord de mer dont le modèle laisse entrer la mer, voir Terrain.avecMer)
-  e.on('buildings', () => { sale = true; }); e.on('roads', () => { sale = true; }); e.on('rails', () => { sale = true; }); e.on('liaisons', () => { banlieue = true; }); let bords = null, banlieue = false, rivage = false; // (banlieue : elle a changé, la nature lui laisse la place) (bords : les raccords en cours, étalés sur plusieurs images)
+  e.on('buildings', () => { sale = true; }); e.on('roads', () => { sale = true; }); e.on('rails', () => { sale = true; }); e.on('liaisons', () => { banlieue = true; }); e.on('campagne', () => { banlieue = true; }); let bords = null, banlieue = false, rivage = false; // (banlieue : elle a changé, la nature lui laisse la place) (bords : les raccords en cours, étalés sur plusieurs images)
   let herbe = e.terrain?.season; e.on('frame', () => { if (e.terrain && e.terrain.season !== herbe) { herbe = e.terrain.season; sale = true; } }); e.on('bus', () => { sale = true; });
   /** Un quartier présente à ses routes, puis aux quartiers voisins, ses côtés ouverts : s'il le faut, il tourne d'un ou plusieurs côtés. */
   const seTourner = (it, t) => {

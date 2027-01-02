@@ -33,6 +33,8 @@ import * as Fri from './friches.js';
 import * as Pe from './peche.js';
 import * as Sech from './secheresse.js';
 import * as Car from './caractere.js';
+import * as Gou from './gouts.js';
+import * as Cam from './campagne.js';
 import * as Esp from './espace.js';
 import * as An from './annee.js';
 import * as Chal from './chaleur.js';
@@ -73,6 +75,8 @@ import * as Dip from './ia/diplomate.js'; // ia
 export { coutDepollution, pollutionCases, environnementEn, etat as environnement, engrais } from './environnement.js';
 export { fixerBudget, emprunter, rembourser, offreEmprunt, plafondEmprunt, coutRemboursement, coutReparation, detteDe, serviceDe, efficacite, SERVICES, DIFFICULTES, CATASTROPHES } from './gestion.js';
 export { EXERCICE, aEvacuer, amisSinistres, couverture, coutExercice, danger, entraine, equipes, evacue, evacuer, menaces, raisonAide } from './secours.js';
+export { GOUTS, envies } from './gouts.js';
+export { CAMPAGNE, maisons as maisonsHameau } from './campagne.js';
 export { LIVREES, livree, reglerLivree, FREQUENCES, BILLETS, CAMIONS, AVENUE, PIETONNE, pietonnes, peutPietonniser, pietonniser, rouvrir, CYCLABLE, cyclables, peutCycler, cycler, decycler, velos, RELAIS, LIGNES, cleLigne, frequenceDe, avenues, coutAvenue, peutElargir, elargir, camionsEn, peutRelais, poserRelais, retirerRelais, reglerBillet, reglerCamions, reglerFrequence } from './transports.js'; // transports
 export { MERVEILLES, ETAPES, MOIS_ETAPE, coutEtape, merveilleDe, possibles, avancement, course, refus as refusMerveille, peutPoursuivre, poursuivre, manqueTxt, viaducRelie } from './merveilles.js'; // merveilles
 export { STADES, stadeDe, verrou, verrouNiveau } from './stades.js';
@@ -285,7 +289,7 @@ export function calculer(m, ile, reparti = false) { // (reparti : les coupures d
     if (A) { const v = V.get(q), o = v.voisinage.trafic || [0, 0], k = Tr.rendementEn(C, ile, A === ARRETS.tram ? 'tram' : 'bus', A === ARRETS.tram ? tram : bus, q.c); v.transport += A.transport * q.niveau * G.efficacite(G.budgetDe(ile, 'transports')) * k; v.voisinage.trafic = [o[0] - A.trafic * k, o[1]]; } // transports (k : fréquence et billet)
     if (q.relais) { const v = V.get(q), o = v.voisinage.trafic || [0, 0]; v.transport += Tr.capaciteRelais(ile, q, A || gareDesservie(ile, q, serv)); v.voisinage.trafic = [o[0] - Tr.RELAIS.trafic, 2]; } // transports
   }
-  const logement = actifs.reduce((s, q) => s + V.get(q).logement, 0), velos = Tr.velos(m, ile, { logement }, V, actifs), rues = m.vie ? { actifs, V, serv, logement, velos } : null;
+  const logement = actifs.reduce((s, q) => s + V.get(q).logement, 0), velos = Math.round(Tr.velos(m, ile, { logement }, V, actifs) * (m.vie ? Gou.elan(m) : 1)), rues = m.vie ? { actifs, V, serv, logement, velos } : null;
   if (rues) rues.facteur = Cir.rouler(m, ile, rues, { camions: (c) => Tr.camionsEn(C, ile, c), travaux: (c) => Rue.enTravaux(ile, c), accident: (c) => !!ile.accidents?.includes(c), ecoles: Acc.ecoles(sources), lignes: (q) => { const pres = (S) => S.has(q.c) || C[q.c].v.some(n => S.has(n)); return (pres(st) ? Cir.TRAFIC.tram : pres(sb) ? Cir.TRAFIC.bus : 0) + (gareDesservie(ile, q, serv) ? Cir.TRAFIC.tram : 0); } });
   const bonus = {}; for (const q of actifs) for (const [b, x] of Object.entries(V.get(q).bonus)) bonus[b] = (bonus[b] || 0) + x;
   for (const [b, x] of Object.entries(P.effets(ile.lois).bonus)) bonus[b] = (bonus[b] || 0) + x; // politique
@@ -916,7 +920,7 @@ export function compteQuartier(m, ile, q) {
 function humeur(m, ile, t = ile._t, r = ile.ratio) {
   const manque = (x) => 1 - Math.min(1, x), h = { base: 52, cadre: clamp(t.cadreHabitat * 1.2, -25, 25), loisirs: Math.min(15, t.loisir * 4000 / Math.max(ile.pop, 2000)), impots: (8 - ile.taux) * 2.5, courant: m.vie ? -Coup.gene(ile) : -manque(r.elec) * 40, eau: -manque(r.eau) * 40, dechets: -manque(r.dechets) * 25,
     chomage: -t.chomage * 35, bouchons: -clamp((t.congestion - 1) * 40, 0, 25), produits: (t.satisf - 0.6) * 12, bonus: ile.bonus.bonheur || 0, soins: 3 * t.educ.soin, billet: Tr.bonheurBillet(ile) }; // (un hôpital à portée rassure)
-  if (m.vie) { h.services = Vie.bonheur(t.vie, ile.pop, ile); h.touristes = -Tou.gene(ile); h.vivres = -Viv.gene(ile); } return h;
+  if (m.vie) { h.services = Vie.bonheur(t.vie, ile.pop, ile); h.touristes = -Tou.gene(ile); h.vivres = -Viv.gene(ile); h.gouts = Gou.bonheurGouts(m, ile, t); } return h;
 }
 const bonheurVise = (m, ile) => clamp(Object.values(humeur(m, ile)).reduce((s, x) => s + x, 0), 0, 100);
 export const popVisee = (t, bonheur) => Math.min(t.logement * clamp(0.35 + bonheur / 90, 0.35, 1.1), t.emplois * 2.2 + 1500);
@@ -932,7 +936,7 @@ function moisIle(m, ile) {
   F.impots = impotsDe(m, ile); F.ventes = ventesDe(m, ile);
   F.entretien = -Math.round(t.entretien);
   if (m.vie) for (const [k, x] of [['sejour', Tou.taxe(ile)], ['robots', Rob.recette(ile)], ['mine', Min.recette(m, ile)], ['licences', Dec.recette(m, ile)], ['neige', -Fro.frais(ile)], ['vols', Air.recettes(m, ile) - Air.entretien(ile)]]) if (x) { F[k] = x; ile.tresor += x; }
-  if (m.vie) { const dire = (texte, genre) => noter(m, texte, genre, ile.id), r = Gis.mois(m, ile, dire), rues = Rue.mois(m, ile, dire); if (r.ventes) F.mines = r.ventes; if (r.achats) F.combustible = -r.achats; if (rues) F.rues = -rues; ile.tresor += r.ventes - r.achats; Met.mois(ile, dire); }
+  if (m.vie) { const dire = (texte, genre) => noter(m, texte, genre, ile.id), r = (Gou.mois(m, ile, dire), Cam.mois(m, ile), Gis.mois(m, ile, dire)), rues = Rue.mois(m, ile, dire); if (r.ventes) F.mines = r.ventes; if (r.achats) F.combustible = -r.achats; if (rues) F.rues = -rues; ile.tresor += r.ventes - r.achats; Met.mois(ile, dire); }
   F.billets = t.lignes.recettes; F.lignes = 0 - t.lignes.frais; ile.tresor += F.billets + F.lignes; // transports (au billet et aux fréquences normaux : zéro à eux deux)
   F.interets = ile.tresor < 0 ? Math.round(ile.tresor * 0.02) : 0;
   F.emprunts = G.prelever(ile); if (ile.evts.greve) F.impots = Math.round(F.impots * 0.8);
@@ -981,7 +985,7 @@ function moisIle(m, ile) {
   }
   Sec.secourir(m, ile, (texte, genre, i) => noter(m, texte, genre, i)); // (incendies et accidents)
   changer(m); calculer(m, ile); // (l'IA décide sur l'état de fin de mois)
-  P.mois(ile, m.mois, () => alea(m), (texte, genre) => noter(m, texte, genre, ile.id), { ia: ile.ia, stade: ile.quartiers.some(q => q.type === 'divertissement' && q.etat === 'actif'), tresor: ile.tresor, pop: ile.pop, confinee: !!ile.mesures?.confinement, loi: ile.dirigeant?.cle === 'savante' && 'education_gratuite' }); // politique
+  P.mois(ile, m.mois, () => alea(m), (texte, genre) => noter(m, texte, genre, ile.id), { ia: ile.ia, stade: ile.quartiers.some(q => q.type === 'divertissement' && q.etat === 'actif'), clubs: m.iles.filter(i => i !== ile).map(i => i.nom), tresor: ile.tresor, pop: ile.pop, confinee: !!ile.mesures?.confinement, loi: ile.dirigeant?.cle === 'savante' && 'education_gratuite' }); // politique
 }
 
 // ── Les îles IA (ia/) ────────────────────────────────────────

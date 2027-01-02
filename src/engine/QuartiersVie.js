@@ -14,12 +14,13 @@ import { QUARTIERS, ETATS, MOB } from './Quartiers.js';
 import { smoothstep } from './noise.js';
 import { BONUS } from './Liaisons.js';
 import { expo, jeux } from './GrandsEvenements.js'; // idees
+import { matchDuSoir, victoire } from './SoirDeMatch.js';
 
 /** Les événements, et le quartier où chacun se joue. */
-export const EVENEMENTS = { match: 'divertissement', marche: 'centre', cortege: 'gouvernement', lancement: 'spatioport', fete: 'centre', noel: 'centre', carnaval: 'centre', musique: 'centre', epidemie: 'hopital' };
+export const EVENEMENTS = { match: 'divertissement', marche: 'centre', cortege: 'gouvernement', lancement: 'spatioport', fete: 'centre', noel: 'centre', carnaval: 'centre', musique: 'centre', epidemie: 'hopital', victoire: 'centre' };
 const MATIN = [7, 13]; // (de quand à quand le marché est là)
-const DUREES = { marche: 60, match: 16, cortege: 14, fete: 16, noel: 60, carnaval: 32, musique: 24, epidemie: 60 }; // secondes
-const RAYONS = { marche: 0.34, fete: 0.23, noel: 0.24, carnaval: 0.3, musique: 0.18 }; // la place que prend chaque fête (rayon)
+const DUREES = { marche: 60, match: 16, cortege: 14, fete: 16, noel: 60, carnaval: 32, musique: 24, epidemie: 60, victoire: 30 }; // secondes
+const RAYONS = { marche: 0.34, fete: 0.23, noel: 0.24, carnaval: 0.3, musique: 0.18, victoire: 0.3 }; // la place que prend chaque fête (rayon)
 const TRICOLORE = [0x3a6fd8, 0xffffff, 0xff4a4a], VIFS = [0xff5a5a, 0xffd54a, 0x5ab4ff, 0x7aff8a, 0xff7ae0];
 Object.assign(EVENEMENTS, { jeux: 'divertissement', expo: 'centre' }); Object.assign(DUREES, { jeux: 60, expo: 60 }); RAYONS.expo = 0.28; // idees (les grands événements)
 /** L'icône de chaque quartier dans la vue « carte ». */
@@ -135,7 +136,7 @@ export class QuartiersVie {
   }
   /** Joue un événement (EVENEMENTS) sur la case donnée, ou sur le premier quartier qui convient, dans `delai` secondes, pendant `duree`. Rend vrai s'il a lieu.
    *  Une seule chose à la fois dans un quartier : une fête remplace la précédente, le marché du matin attend, le même événement se prolonge. */
-  evenement(type, cell, { delai = 0, duree = DUREES[type], rate = false, ou: id = EVENEMENTS[type] } = {}) { // (rate : la fusée explose peu après le décollage ; ou : un autre quartier que le sien, pour un jeu sans quartier du gouvernement)
+  evenement(type, cell, { delai = 0, duree = DUREES[type], rate = false, ou: id = EVENEMENTS[type], couleur = 0xd8433a, gagne = true, heures = null } = {}) { // (rate : la fusée explose peu après le décollage ; ou : un autre quartier que le sien, pour un jeu sans quartier du gouvernement ; match et victoire : couleur, celle du club, gagne, le feu d'artifice à la fin ; heures : [de, à], visible à ces heures-là seulement)
     if (!EVENEMENTS[type]) return false;
     const it = cell?.building && CATALOG[cell.building.type]?.quartier === id ? cell.building : this.quartiers(id).find(x => x.variant <= 2);
     if (!it) return false;
@@ -145,19 +146,20 @@ export class QuartiersVie {
     if (deja && type === 'marche') return false;
     if (deja && !delai) deja.duree = 0;
     const g = new THREE.Group(); g.matrixAutoUpdate = false; this.repere(it, type, g.matrix); this.group.add(g);
-    const ev = { type, it, g, t0: this.e.time + delai, gens: [], duree };
+    const ev = { type, it, g, t0: this.e.time + delai, gens: [], duree, heures, attend: !!heures };
     const taille = type === 'marche' ? 0.72 : MOB, geo = (c) => passant(c).scale(taille, taille, taille), Y = 0.025;
-    const gens = (n, cols, trajet) => cols.forEach((c, j) => { // (une foule par couleur : un seul appel de dessin chacune)
+    const gens = (n, cols, trajet, forme = geo) => cols.forEach((c, j) => { // (une foule par couleur : un seul appel de dessin chacune)
       const ks = []; for (let k = j; k < n; k += cols.length) ks.push(k);
-      const foule = new THREE.InstancedMesh(geo(c), this.mat, ks.length); foule.frustumCulled = false; g.add(foule);
+      const foule = new THREE.InstancedMesh(forme(c), this.mat, ks.length); foule.frustumCulled = false; g.add(foule);
       ks.forEach((k, i) => ev.gens.push({ foule, i, k, f: trajet(k) }));
     });
     const decor = (f, mat = this.mat) => { const m = new THREE.Mesh(geoDe(f), mat); g.add(m); return m; };
     const danse = (r0, dr) => (k) => { const a = k * 2.4, d = r0 + (k % 5) * dr; return (s) => [Math.sin(a + Math.sin(s * 2 + k) * 0.05) * d, Math.cos(a + Math.sin(s * 2 + k) * 0.05) * d]; }; // (sur place, en rond)
     const rues = (k) => (k + 0.5) * Math.PI / 3; // les six rues d'un quartier sortent au milieu des bords (repère du modèle : x = sin, z = cos)
     if (type === 'match') { // la foule arrive par les six rues et entre dans le stade, puis le feu d'artifice
-      gens(36, [0xd8433a, 0x3a6fd8, 0xf2c94c, 0xffffff], k => { const a = rues(k % 6) + (k % 3 - 1) * 0.08, d0 = 0.95 + (k % 4) * 0.1; return (s) => { const d = Math.max(0.5, d0 - s * 0.09); return [Math.sin(a) * d, Math.cos(a) * d, d <= 0.5]; }; });
-      ev.feux = [];
+      ev.faisceaux = matchDuSoir(decor, this.lueur, this.faisceau(), gens, couleur); if (gagne) { ev.feux = []; ev.couleurs = [couleur, 0xffffff, 0xffd54a]; ev.nuit = !!heures; }
+    } else if (type === 'victoire') { // le défilé des vainqueurs : le bus à impériale et sa coupe, les supporters derrière, confettis et feu d'artifice
+      ev.defile = victoire(decor, gens, couleur); ev.confettis = this.confettis(g, [couleur, 0xffffff, 0xffd54a]); ev.feux = []; ev.couleurs = [couleur, 0xffffff, 0xffd54a]; ev.nuit = true;
     } else if (type === 'marche') { // des étals sur la place, des chalands qui vont de l'un à l'autre
       const f = this.e.modeles?.repere?.(it)?.fete, R = f ? f.r / (f.r < 0.12 ? 0.75 : 1) : RAYONS.marche, T = tour(R), m = decor(etals(R)); m.castShadow = m.receiveShadow = true;
       gens(T.n * 3, [0x8a5a3a, 0x3a6fd8, 0xd8433a, 0x6a6a72, 0xe8d8b8], k => (s) => { const a = k * 2.4 + s * (0.12 + (k % 3) * 0.04) * (k % 2 ? 1 : -1), d = (T.d - 0.045) * (1 - (k % 4) * 0.2); return [Math.sin(a) * d, Math.cos(a) * d]; });
@@ -230,6 +232,7 @@ export class QuartiersVie {
     // événements en cours
     for (const ev of [...this.actifs]) {
       const s = t - ev.t0;
+      if (ev.heures) { const [a, b] = ev.heures, la = h == null || (a < b ? h >= a && h < b : h >= a || h < b); if (la && ev.attend) { ev.attend = false; ev.duree += t - ev.t0; ev.t0 = t; continue; } if (!la && s <= ev.duree) { ev.g.visible = false; continue; } } // (l'événement du soir attend son heure)
       ev.g.visible = s >= 0; if (s < 0) continue;
       if (s > ev.duree || !this.e.buildings.items.has(ev.it.cell.i)) { this.group.remove(ev.g); ev.g.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); this.actifs.splice(this.actifs.indexOf(ev), 1); continue; }
       this.repere(ev.it, ev.type, ev.g.matrix);
@@ -237,6 +240,8 @@ export class QuartiersVie {
         else { const [x, z, cache] = p.f(s); p.m.visible = !cache; p.m.position.set(x, 0.025 + Math.abs(Math.sin(s * 9 + p.k)) * 0.004, z); p.m.rotation.y = s * 0.5 + p.k; }
       while (ev.feux?.[0] && s - ev.feux[0].t0 > 1.7) { const { p } = ev.feux.shift(); ev.g.remove(p); p.geometry.dispose(); p.material.dispose(); } // idees (un bouquet éteint s'en va : la fête dure un mois)
       if (ev.feux && !(ev.nuit && h > 5 && h < 21) && s > (ev.type === 'match' ? 6 : 1) && s < ev.duree - 1 && Math.floor(s * 1.6) !== ev.dernier) { ev.dernier = Math.floor(s * 1.6); ev.feux.push(this.bouquet(ev.g, s, ev.couleurs)); } // un bouquet toutes les 0,6 s
+      if (ev.defile) { const a = s * 0.16; ev.defile.position.set(Math.sin(a) * 0.235, 0.025, Math.cos(a) * 0.235); ev.defile.rotation.y = a + Math.PI / 2; }
+      if (ev.faisceaux) { ev.faisceaux.visible = h == null || h >= 17.5 || h < 6.5; this.projecteur.opacity = 0.12 * Math.min(1, (this.e.rig?.dist ?? 4) / 4); } // (en plein jour, les projecteurs ne se voient pas ; de tout près, leur lumière ne voile pas le jeu)
       if (ev.chars) ev.chars.forEach((m, k) => { const a = k * Math.PI / 2 + s * 0.12; m.position.set(Math.sin(a) * 0.235, 0.025, Math.cos(a) * 0.235); m.rotation.y = a + Math.PI / 2; });
       if (ev.confettis) { const pos = ev.confettis.p.geometry.attributes.position; ev.confettis.v.forEach(([x, y, z, u], i) => pos.setXYZ(i, x + Math.sin(s * 2 + i) * 0.02, 0.03 + (y + 4 - s * u) % 0.4, z)); pos.needsUpdate = true; }
       if (ev.spots) ev.spots.forEach((m, k) => { m.position.set((k - 1) * 0.07, 0.33, -0.09); m.rotation.set(-0.5 + Math.sin(s * 1.7 + k * 2) * 0.2, 0, Math.sin(s * 1.3 + k) * 0.35); });
@@ -244,12 +249,13 @@ export class QuartiersVie {
     }
   }
   /** Une pluie de confettis au-dessus de la place : [x, y, z, vitesse] de chacun. */
-  confettis(g) {
+  confettis(g, C = VIFS) {
     const n = 160, v = Array.from({ length: n }, () => [(Math.random() - 0.5) * 0.8, Math.random() * 0.4, (Math.random() - 0.5) * 0.8, 0.05 + Math.random() * 0.05]), col = new Float32Array(n * 3), c = new THREE.Color();
-    v.forEach((_, i) => c.set(VIFS[i % 5]).toArray(col, i * 3));
+    v.forEach((_, i) => c.set(C[i % C.length]).toArray(col, i * 3));
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const p = new THREE.Points(geo, this.papier ??= new THREE.PointsMaterial({ size: 0.022, vertexColors: true })); p.frustumCulled = false; g.add(p); return { p, v };
   }
+  faisceau() { return this.projecteur ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }); }
   bouquet(g, t0, couleurs = VIFS) {
     const n = 90, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [], c = new THREE.Color(couleurs[Math.floor(Math.random() * couleurs.length)]);
     const ox = (Math.random() - 0.5) * 0.6, oz = (Math.random() - 0.5) * 0.6;

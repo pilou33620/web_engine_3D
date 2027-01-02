@@ -5,6 +5,7 @@
 import { TYPES } from './donnees.js';
 import { dangers, nomRue, radars } from './accidents.js';
 import { bouchons, feux, partEcole } from './trafic.js';
+import { envies } from './gouts.js';
 
 export const MESSAGES = { parMois: 3, repos: 6 }; // (repos : les mois avant de reparler de la même chose)
 const QUI = ['Léa', 'Karim', 'Jeanne', 'Hugo', 'Inès', 'Paul', 'Fatou', 'Marcel', 'Chloé', 'Yanis', 'Rose', 'Émile', 'Nina', 'Louis', 'Aya', 'Victor', 'Manon', 'Samir', 'Odette', 'Théo'];
@@ -27,7 +28,10 @@ const MAL = [
   ['bruit', 23, (m, i) => logis(i).filter(q => q.recu?.bruit >= 4).sort((a, b) => b.recu.bruit - a.recu.bruit), ['Impossible de dormir avec ce bruit !']],
   ['air', 9, (m, i) => logis(i).filter(q => q.recu?.pollution >= 4).sort((a, b) => b.recu.pollution - a.recu.pollution), ['Le linge étendu ce matin est déjà gris…', 'Ça sent la fumée jusque dans la cuisine.']],
   ['loyer', 19, (m, i) => logis(i).filter(q => q.loyer > 135).sort((a, b) => b.loyer - a.loyer), ['Mon loyer a encore augmenté. Je vais finir sous la tente.']],
+  ['veloenvie', 8, si((m, i) => envies(m, i).some(e => e.id === 'velos' && e.poids > 0.12 && e.comble < 0.3), (m, i) => logis(i)), ['J’irais bien au travail à vélo… s’il y avait des pistes cyclables.', 'À quand une piste cyclable devant chez nous ?']],
+  ['parcenvie', 17, si((m, i) => envies(m, i).some(e => e.id === 'parcs' && e.poids > 0.15 && e.comble < 0.4), (m, i) => logis(i)), ['On étouffe, ici. Un parc, un vrai, avec des arbres !']],
 ], BON = [
+  ['pavillon', 18, si((m, i) => m.mois < 120, (m, i) => logis(i).filter(q => q.niveau < 3)), ['Une maison, un bout de jardin, la voiture devant la porte : le rêve !']],
   ['arrete', 11, (m, i) => (i.casseHier?.arrete ? [i.casseHier] : []), ['Ils ont eu le voleur, sirène hurlante, juste sous mes fenêtres !', 'Bravo la police : dix minutes, et le voleur était menotté.']],
   ['radar', 18, (m, i) => rue(radars(i)), ['Flashé {r}… Bon, d’accord, on roule mieux maintenant.']],
   ['feux', 8, (m, i) => rue(feux(i)), ['Les feux intelligents {r}, quel changement !']],
