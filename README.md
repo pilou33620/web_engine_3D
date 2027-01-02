@@ -110,8 +110,9 @@ plus `graine` (le décor). Puis `e.ville` pose les quartiers sans connaître le 
 | `quartier(cell)` | `{ base, specialites, etat }` ou `null` |
 | `niveau(cell, n)`, `etat(cell, etat)` | niveau 1 à 3 ; état `'niveau1'`…`'niveau3'`, `'chantier'`, `'ruine'`, `'friche'` |
 | `ajouterSpecialite(cell, id)`, `retirerSpecialite(cell, id)` | change le modèle (deux spécialités au plus sont dessinées) |
-| `evenement(type, cell, { delai, duree, ou })` | `'match'`, `'marche'`, `'cortege'`, `'lancement'`, les fêtes `'fete'`, `'noel'`, `'carnaval'`, `'musique'` et l'hôpital de campagne `'epidemie'` (sans case : le premier quartier qui convient ; `ou` : l'id d'un autre quartier que le sien, `'cortege'` au `'centre'`) |
+| `evenement(type, cell, { delai, duree, ou })` | `'match'` (et `'victoire'`, le défilé ; `{ couleur, gagne, heures }`), `'marche'`, `'cortege'`, `'lancement'`, les fêtes `'fete'`, `'noel'`, `'carnaval'`, `'musique'` et l'hôpital de campagne `'epidemie'` (sans case : le premier quartier qui convient ; `ou` : l'id d'un autre quartier que le sien, `'cortege'` au `'centre'`) |
 | `route(cell, oui = true)` | pose ou retire une route (case défrichée, ou rendue à la nature) |
+| `campagne([{ c, t, n }])` | la campagne habitée (`Campagne.js`) : `c` l'indice de la case, `t` `'hameau'` ou `'moulin'`, `n` maisons ; les chemins bordés de haies vont seuls à la ville, et une case bâtie les fait partir |
 | `refaire()` | refait tout de suite le feuillage et les routes changés (sinon fait à l'image suivante) |
 | `rng` | le hasard des arbres qui repoussent (`makeRng`), à remplacer par celui du jeu |
 
